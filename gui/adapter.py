@@ -127,15 +127,15 @@ DATA_FIELDS = ('format', 'datDim', 'datSep', 'trFile', 'teFile', 'vlFile', 'trSh
 # options) 'pick',
 # Mdl categories shown in its Parameters view, default setup script (run settings + config of the mode)
 MODES = {
-    'RC': dict(title='RC network (Foster)', section='Mdl', extra=['Par'], icon=':material/electrical_services:',
+    'RC': dict(title='RC network (Foster)', section='Mdl', extra=['Exp', 'Par'], icon=':material/electrical_services:',
                text="Thermal RC network: K Foster pairs (Rth, τ) per output fitted to the measured temperature "
                     "response. Fast, physical, but only for the operating point it was fitted on.",
                cats=['gen', 'rc'], script='setup/tutorial/tutorial_RC.py'),
-    'SS': dict(title='State space', section='Mdl', extra=['Par'], icon=':material/linear_scale:',
+    'SS': dict(title='State space', section='Mdl', extra=['Exp', 'Par'], icon=':material/linear_scale:',
                text="Linear state-space model x' = A·x + B·u, T = C·x + D·u identified from the data (subspace "
                     "N4SID/MOESP + output-error fit). Multi-input multi-output, cross-coupling included.",
                cats=['gen', 'ss'], script='setup/tutorial/tutorial_SS.py'),
-    'SF': dict(title='Nodal network (SF)', section='Mdl', extra=['Par'], icon=':material/hub:',
+    'SF': dict(title='Nodal network (SF)', section='Mdl', extra=['Exp', 'Par'], icon=':material/hub:',
                text="Thermal network of M coupled heat sources C·dT/dt = P - G·T. Coupled Cauer network: one RC "
                     "ladder per source plus coupling resistances between the sources, fitted to any profiles "
                     "(default). Nodal Foster: the MATLAB method, needs one single-source experiment per source.",
@@ -149,18 +149,18 @@ MODES = {
                text="POD modes as states of an identified state-space model: the modal coordinates are fitted with "
                     "the SS identification. Works for 2D and 3D fields.",
                pick=('selPS', {1: '2D field', 2: '3D field'}), cats=['gen', 'pod', 'ss'], script='start3D.py'),
-    'ML': dict(title='Machine learning', section='Mdl', extra=['Par'], icon=':material/scatter_plot:',
+    'ML': dict(title='Machine learning', section='Mdl', extra=['Exp', 'Par'], icon=':material/scatter_plot:',
                text="Regression of the temperatures from the (rolling) input features: linear, tree, SVR, GPR, "
                     "ensemble or MLP. No dynamics unless rolling features are used.",
                pick=('selML', {1: 'Linear regression', 2: 'Regression tree', 3: 'Support vector regression',
                               4: 'Gaussian process', 5: 'Ensemble', 6: 'Neural network (MLP)'}),
                cats=['gen', 'knn', 'dt', 'svm', 'gpr', 'en', 'nn'], script='setup/tutorial/tutorial_ML.py'),
-    'DL': dict(title='Deep learning', section='Mdl', extra=['Par'], icon=':material/neurology:',
+    'DL': dict(title='Deep learning', section='Mdl', extra=['Exp', 'Par'], icon=':material/neurology:',
                text="Sequence networks (CNN, LSTM, CNN+LSTM) on windows of the inputs, seq2seq or seq2point. "
                     "Training on CPU can take long.",
                pick=('selDL', {1: 'CNN', 2: 'LSTM', 3: 'CNN + LSTM'}), cats=['gen', 'dl'],
                script='setup/tutorial/tutorial_DL.py'),
-    'PI': dict(title='Physics-informed DL', section='Mdl', extra=['Par'], icon=':material/science:',
+    'PI': dict(title='Physics-informed DL', section='Mdl', extra=['Exp', 'Par'], icon=':material/science:',
                text="Sequence network (CNN, LSTM, CNN+LSTM or own architecture) that predicts the states of a "
                     "thermal network (Foster terms or Cauer nodes, one or several outputs); the loss adds the "
                     "physics residual (α·data + β·physics + γ·initial condition).",
