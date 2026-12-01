@@ -54,6 +54,11 @@ Outputs:    1) mdl:     model (Rth, Gth, Cth, Nr, type and the parameters of the
 V1.1: 07.11.2026, Pascal Schirmer
 - Coupled Cauer network fitted to any profiles (sel = 2); the Foster method falls back to it instead of stopping
   when there are fewer single-source experiments than nodes
+
+V1.2: 01.12.2026, Pascal Schirmer
+- Any time grid (time vector per profile, start values of τ from the smallest step) and ladder resistances that
+  depend on an operating parameter x (Mdl.sf.dep, depIdx, depLaw, setup['dep']): R_ik(x) = R_ik·f(x; b_ik), the
+  law coefficients b are fitted together with the network (b appended to p, |b| ≤ 5)
 """
 
 #######################################################################################################################
@@ -63,6 +68,7 @@ V1.1: 07.11.2026, Pascal Schirmer
 # Internal
 # ==============================================================================
 from src.py.model.SF.sfNet import sfNet
+from src.py.general.calcDep import depCfg, depNum, LAWS
 
 # ==============================================================================
 # External
@@ -114,16 +120,20 @@ def _fitFoster(Pv, Tm, Tc, t, M, E, Nr, maxIter, tol):
             'Cth_rc': Cf, 'Rth': Rth, 'Gth': Gth, 'Cth': np.diag(Cf.ravel()), 'Nr': Nr}
 
 
-def _fitNet(Pv, Tm, Tc, Ts, M, Nr, maxIter, bnd, Nmax):
+def _fitNet(Pv, Tm, Tc, t2, M, Nr, maxIter, bnd, Nmax, dep=None):
     # ==============================================================================
     # Data (temperature rises, decimated)
     # ==============================================================================
     Y2 = [np.asarray(y, dtype=float) - np.asarray(r, dtype=float) for y, r in zip(Tm, Tc)]
     P2 = [np.asarray(p, dtype=float) for p in Pv]
+    if np.isscalar(t2):                                                     # uniform sampling time Ts (V1.0 call)
+        t2 = [np.arange(len(p)) * float(t2) for p in P2]
     L = sum(len(p) for p in P2)
     ds = max(1, int(np.ceil(L / max(Nmax, 100))))
     P2d = [p[::ds] for p in P2]
     Y2d = [y[::ds] for y in Y2]
+    t2d = [np.asarray(t, dtype=float)[::ds] for t in t2]
+    X2d = [np.asarray(x, dtype=float)[::ds] for x in dep['x2']] if dep is not None else None
     T0 = [y[0] for y in Y2d]
     yAll = np.concatenate(Y2d)
     if ds > 1:
@@ -138,7 +148,9 @@ def _fitNet(Pv, Tm, Tc, Ts, M, Nr, maxIter, bnd, Nmax):
     Rsum = np.mean(yEnd, axis=0) / max(np.mean(np.sum(pEnd, axis=1)), 1e-9)
     Rtot = np.where(np.diag(Rls) > 0, np.diag(Rls), Rsum)
     Rtot = np.where(np.isfinite(Rtot) & (Rtot > 0), Rtot, 1.0)
-    tEnd = np.mean([len(p) for p in P2]) * Ts
+    dt = np.concatenate([np.diff(np.asarray(t, dtype=float)) for t in t2])
+    Ts = float(np.min(dt[dt > 0])) if np.any(dt > 0) else 1.0
+    tEnd = np.mean([float(t[-1] - t[0]) for t in t2])
     tau = np.logspace(np.log10(0.5 * Ts), np.log10(max(tEnd / 3, 30 * Ts)), Nr)
     R0 = np.repeat((Rtot / Nr)[:, None], Nr, axis=1)
     C0 = tau[None, :] / R0
@@ -147,12 +159,36 @@ def _fitNet(Pv, Tm, Tc, Ts, M, Nr, maxIter, bnd, Nmax):
     # ==============================================================================
     # Output-Error Fit (bounded)
     # ==============================================================================
-    def res(p):
-        return (np.concatenate(sfNet(p, M, Nr, P2d, Ts * ds, T0)) - yAll).ravel()
+    nP = len(p0)
+    nb = 0 if dep is None else M * len(dep['idx']) * depNum(dep['law'])
 
-    lb, ub = p0 - np.log(bnd), p0 + np.log(bnd)
-    sol = least_squares(res, p0, bounds=(lb, ub), method='trf', x_scale='jac', max_nfev=min(maxIter, 2000))
-    p = sol.x
+    def depOf(p, X):
+        if dep is None:
+            return None
+        b = p[nP:].reshape(M, len(dep['idx']), depNum(dep['law']))
+        return dict(dep, b=b, x2=X)
+
+    def res(p):
+        return (np.concatenate(sfNet(p[0:nP], M, Nr, P2d, t2d, T0, depOf(p, X2d))) - yAll).ravel()
+
+    lb = np.r_[p0 - np.log(bnd), np.full(nb, -5.0)]
+    ub = np.r_[p0 + np.log(bnd), np.full(nb, 5.0)]
+    if nb == 0:
+        sol = least_squares(res, p0, bounds=(lb, ub), method='trf', x_scale='jac', max_nfev=min(maxIter, 2000))
+    else:
+        # stage 1: constant network (b = 0), stage 2: law coefficients free, several start values of b
+        sol = least_squares(lambda q: res(np.r_[q, np.zeros(nb)]), p0, bounds=(lb[0:nP], ub[0:nP]), method='trf',
+                            x_scale='jac', max_nfev=min(maxIter, 2000))
+        best = None
+        for b0 in (0.0, -0.5, 0.5):
+            s2 = least_squares(res, np.clip(np.r_[sol.x, np.full(nb, b0)], lb + 1e-9, ub - 1e-9), bounds=(lb, ub),
+                               method='trf', x_scale='jac', max_nfev=min(maxIter, 2000))
+            if best is None or s2.cost < best.cost:
+                best = s2
+        sol = best
+    pAll = sol.x
+    p = pAll[0:nP]
+    lb, ub = lb[0:nP], ub[0:nP]
     atB = np.isclose(p, lb, atol=1e-6) | np.isclose(p, ub, atol=1e-6)
     nAct = int(np.sum(atB[0:2 * M * Nr]))                                   # R and C at the bounds
     nOff = int(np.sum(np.isclose(p[2 * M * Nr:], lb[2 * M * Nr:], atol=1e-6)))
@@ -179,14 +215,30 @@ def _fitNet(Pv, Tm, Tc, Ts, M, Nr, maxIter, bnd, Nmax):
             for j in range(i + 1, M):
                 Rcpl[k, i, j] = Rcpl[k, j, i] = np.exp(-p[2 * n + c])
                 c = c + 1
-    return {'type': 'net', 'p': p, 'p0': p0, 'bnd': bnd, 'nAct': nAct, 'Rth': Rth, 'Gth': G, 'Cth': np.diag(C),
-            'Rlad': Rlad, 'Clad': Clad, 'Rcpl': Rcpl, 'Nr': Nr, 'M': M}
+    mdl = {'type': 'net', 'p': p, 'p0': p0, 'bnd': bnd, 'nAct': nAct, 'Rth': Rth, 'Gth': G, 'Cth': np.diag(C),
+           'Rlad': Rlad, 'Clad': Clad, 'Rcpl': Rcpl, 'Nr': Nr, 'M': M, 'dep': None}
+    if dep is not None:
+        d = depOf(pAll, None)
+        d.pop('x2')
+        d['xRange'] = [float(np.min(np.concatenate(X2d))), float(np.max(np.concatenate(X2d)))]
+        mdl['dep'] = d
+        print("INFO: Dependence law %s of stage(s) %s fitted (x0 = %.4g), b per source: %s" %
+              (LAWS[dep['law']], ', '.join(str(k + 1) for k in dep['idx']), dep['x0'],
+               np.array2string(d['b'].squeeze(), precision=4)))
+    return mdl
+
+
+def _depX(d, dep, M):
+    """Dependence variable per profile (Nt x M): data column setup['dep'] or the absolute node temperatures ('T')."""
+    if dep['var'] == 'T':
+        return [np.asarray(y, dtype=float) + np.asarray(o, dtype=float) for y, o in zip(d['y2'], d['off2'])]
+    return [np.repeat(np.asarray(p, dtype=float)[:, 0:1], M, axis=1) for p in d['p2']]
 
 
 #######################################################################################################################
 # Main Function
 #######################################################################################################################
-def sfFit(data, val, para, legacy=0, sel=1):
+def sfFit(data, val, para, legacy=0, sel=1, setup=None):
     ###################################################################################################################
     # MSG IN
     ###################################################################################################################
@@ -224,9 +276,15 @@ def sfFit(data, val, para, legacy=0, sel=1):
     # Calculation
     ###################################################################################################################
     if sel == 1:
+        if setup is not None and depCfg(para, 'sf', setup, Nr) is not None:
+            print("WARN: Dependent resistances are only available for the coupled Cauer network (selSF = 2)")
         mdl = _fitFoster(Pv, Tm, Tc, t, M, E, Nr, maxIter, tol)
     else:
-        mdl = _fitNet(Pv, Tm, Tc, float(data['Ts']), M, Nr, maxIter, bnd, Nmax)
+        dep = depCfg(para, 'sf', setup, Nr) if (setup is not None and legacy == 0) else None
+        if dep is not None:
+            dep['x2'] = _depX(data, dep, M)
+            dep['x0'] = float(np.mean(np.concatenate(dep['x2'])))
+        mdl = _fitNet(Pv, Tm, Tc, data['t2'], M, Nr, maxIter, bnd, Nmax, dep)
 
     ###################################################################################################################
     # Post-Processing

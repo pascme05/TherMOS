@@ -101,7 +101,7 @@ def _pre(f, cfg):
     """Common pre-processing chain of main(): data → load/resample → offset → loss correction → normalise → dim."""
     G = _g(cfg)
     dim = int(G.get('datDim', 1))
-    files = f"train {len(G.get('trFile') or [])} · test {G.get('teFile')}"
+    files = f"train {len(G.get('trFile') or [])} · test {G.get('teFile') or 'none (training fit)'}"
     f.node('dat', 'Data', [f"{dim}D · .{G.get('format')}", files], kind='inp')
     f.node('cfg', 'Config', ["Exp · Dat · Mdl · Par"], kind='inp')
     f.same('dat', 'cfg')

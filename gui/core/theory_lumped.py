@@ -14,8 +14,8 @@
 # Function Description
 #######################################################################################################################
 """
-Theory views of the lumped models: RC (Foster network fitted with the toolkit's output-error fit rcFit._fitSim and
-simulated with rcSim), SS (state space identified with fitN4sid from a known 3-node network) and SF (nodal Foster
+Theory views of the lumped models: RC (Foster network fitted with the toolkit's robust fit fitFoster and simulated
+with simFoster), SS (state space identified with fitN4sid from a known 3-node network) and SF (nodal Foster
 model C·dT/dt = P − G·T with self- and cross-heating). Each view: question, equations with symbols, an explorer on a
 known reference system (so the identified model can be compared with the truth) and an interpretation.
 """
@@ -32,8 +32,8 @@ from scipy.linalg import expm
 from gui.core.style import table, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import sketch
-from src.py.model.RC.rcSim import rcSim
-from src.py.model.RC.rcFit import _fitSim
+from src.py.numeric.simFoster import simFoster
+from src.py.numeric.fitFoster import fitFoster
 from src.py.numeric.fitN4sid import fitN4sid
 
 #######################################################################################################################
@@ -76,13 +76,15 @@ def _rc_fit(kind, noise, Kmax):
     Ts, tEnd = 0.005, 40.0
     t = np.arange(0, tEnd, Ts)
     P = np.full(len(t), 10.0) if kind == 'step' else np.where((t % 8.0) < 4.0, 10.0, 0.0)
-    T, _ = rcSim(R_TRUE, TAU_TRUE, P, Ts)
+    T, _ = simFoster(R_TRUE, TAU_TRUE, P, Ts)
     Tm = T + np.random.default_rng(42).normal(0, noise, len(t))
     out = {}
+    prof = [{'t': t, 'P': P[:, None], 'y': Tm}]
     for K in range(1, Kmax + 1):
-        p, _ = _fitSim([P], [Tm], Ts, K, 0.0, 400, 1e-10)
-        Tf, _ = rcSim(p[0:K], p[K:], P, Ts)
-        out[K] = {'R': p[0:K], 'tau': p[K:], 'T': Tf, 'rmse': float(np.sqrt(np.mean((Tf - T) ** 2)))}
+        fit = fitFoster(prof, K, {'neg': 0, 'wLog': 2, 'nStart': 2})
+        R, tau = fit['R'][0], fit['tau'][0]
+        Tf, _ = simFoster(R, tau, P, Ts)
+        out[K] = {'R': R, 'tau': tau, 'T': Tf, 'rmse': float(np.sqrt(np.mean((Tf - T) ** 2)))}
     return t, P, T, Tm, out
 
 
@@ -93,16 +95,32 @@ def theory_rc(cfg):
     cm.equations([
         ("Foster network", r"Z_{th}(t) = \sum_{k=1}^{K} R_k\left(1 - e^{-t/\tau_k}\right),\quad \tau_k = R_k C_k",
          "Thermal impedance: temperature rise per watt after a loss step."),
-        ("Response to any loss profile (rcSim)", r"T_k(i) = \frac{2\tau_k - T_s}{2\tau_k + T_s}T_k(i-1) + "
-                                                 r"\frac{R_k T_s}{2\tau_k + T_s}\left(P(i) + P(i-1)\right),\quad "
-                                                 r"T(i) = T_{ref}(i) + \sum_k T_k(i)",
-         "Trapezoidal (Tustin) update of every RC pair, exact for piecewise-linear losses."),
-        ("Fit (rcFit, legacy = 0)", r"\min_{\log R_k,\,\log\tau_k}\; \sum_{profiles}\sum_i \left(T_{sim}(i) - "
-                                    r"\Delta T_{meas}(i)\right)^2",
-         "Output-error fit on the measured temperature rise; log parameters keep R and τ positive."),
+        ("Response to any loss profile on any time grid (simFoster)",
+         r"T_k(i) = e^{-\Delta t_i/\tau_k}\,T_k(i-1) + R_k\left(1 - e^{-\Delta t_i/\tau_k}\right)P(i-1),\quad "
+         r"T(i) = T_{ref}(i) + \sum_k T_k(i)",
+         "Exact update of every RC pair for losses held over the step Δt_i = t(i) − t(i−1): works on uniform, "
+         "log-spaced (Exp › gen › grid = 2) and irregular grids."),
+        ("Robust fit (rcFit, legacy = 0)", r"\min_{\tau_1<\dots<\tau_K}\;\min_{R}\; \sum_i w_i\left("
+                                           r"\sum_k R_k h_k(t_i;\tau_k) - \Delta T_{meas}(i)\right)^2,\quad "
+                                           r"w_i \propto \Delta \ln t_i",
+         "For fixed τ the response is linear in R (h_k = response of pair k with R_k = 1), so R is solved exactly "
+         "(R ≥ 0, or signed with rc › neg = 1) and only the ordered τ are searched (start values from the "
+         "time-constant spectrum, nStart starts). The log-time weight gives every decade of time the same share."),
+        ("Zth matrix (rc › mimo = 2)", r"\Delta T_j(t) = \sum_i Z_{th,ji} * P_i,\quad "
+                                       r"Z_{th,ji}(t) = \sum_k R_{jik}\left(1 - e^{-t/\tau_{jik}}\right)",
+         "Self- (i = j) and cross-heating (i ≠ j) of several sources; mimo = 1 fits only the pairs P_j → T_j."),
+        ("Dependent Rth (rc › dep = 1)", r"R_k(x) = R_{k0}\,f(x;b),\quad f = 1 + b(x - x_0)\;|\;(x/x_0)^b\;|\;"
+                                         r"1 + b_1(x-x_0) + b_2(x-x_0)^2,\quad C_k = \tau_{k0}/R_{k0}",
+         "Only the pairs in rc › depIdx follow the operating parameter x (e.g. volume flow, column Run › dep); "
+         "C_k stays constant, so τ_k = R_k(x)·C_k changes with x too."),
     ], sym=[('R_k, τ_k, C_k', 'resistance, time constant, capacitance of RC pair k', 'K/W, s, Ws/K'),
-            ('K', 'number of RC pairs (Mdl › rc › K)', '–'), ('T_s', 'sampling time', 's'),
-            ('P', 'power loss', 'W'), ('T_ref', 'reference temperature (e.g. coolant)', '°C')], expanded=True)
+            ('K', 'number of RC pairs (Mdl › rc › K)', '–'), ('Δt_i', 'time step of sample i', 's'),
+            ('P, P_i', 'power loss (of source i)', 'W'), ('T_ref', 'reference temperature (e.g. coolant)', '°C'),
+            ('h_k', 'temperature rise of pair k with R_k = 1 for the measured losses', 'K·W/K'),
+            ('w_i', 'residual weight of sample i (rc › wLog)', '–'),
+            ('Z_th,ji', 'impedance from the losses of source i to temperature j', 'K/W'),
+            ('x, x_0, b', 'operating parameter, its mean in the training data, law coefficient(s)', 'unit of x, –')],
+                 expanded=True)
 
     cm.section(None, "Explorer: fit a Foster network to a known heat path")
     c = st.columns(3)
@@ -147,7 +165,237 @@ def theory_rc(cfg):
         "The total R_th is well determined by any K, the split into pairs is not unique: a Foster network is a fit, "
         "its inner nodes have no physical meaning (see Theory & Tools › Thermal networks for the Cauer form).",
         "A pulse profile excites the fast time constants better than a step; profiles shorter than the slowest τ "
-        "cannot identify it. The RC mode fits the first input/output pair only."])
+        "cannot identify it. Several sources: rc › mimo (pairs or the full Zth matrix); a negative Rth (rc › neg) "
+        "can describe the delayed rise of a cross-coupling Zth — see the tutorials 'Zth matrix' and 'Negative "
+        "Rth'."])
+    theory_rc_opts(cfg)
+
+
+#######################################################################################################################
+# RC: Foster options (grid, negative Rth, Zth matrix, dependent Rth)
+#######################################################################################################################
+R_LOG = np.array([0.05, 0.2, 0.4, 0.8])                                          # K/W, tutorial 'RC over nine decades'
+TAU_LOG = np.array([1e-5, 1e-3, 1e-1, 1e2])                                      # s
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _rc_neg(tauA, tauB, K):
+    """Cross-coupling Zth with a delayed rise, fitted with R ≥ 0 and with signed R (K pairs)."""
+    t = np.r_[0, np.logspace(-2, 3.3, 140)]
+    y = 0.6 * (1 - np.exp(-t / tauB)) - 0.6 * (1 - np.exp(-t / tauA)) + 0.3 * (1 - np.exp(-t / (8 * tauB)))
+    p = [{'t': t, 'P': np.ones((len(t), 1)), 'y': y}]
+    out = {}
+    for neg in (0, 1):
+        fit = fitFoster(p, int(K), {'neg': neg, 'wLog': 1, 'nStart': 3})
+        R, tau = fit['R'][0], fit['tau'][0]
+        out[neg] = {'R': R, 'tau': tau, 'z': np.sum(R[None, :] * (1 - np.exp(-t[:, None] / tau[None, :])), axis=1)}
+        out[neg]['rmse'] = float(np.sqrt(np.mean((out[neg]['z'] - y) ** 2)))
+    return t, y, out
+
+
+def _rcOpts(cfg):
+    """Settings of the Foster options in the current configuration (rows option, value, effect)."""
+    from gui.adapter import RUN_SECTION
+    from src.py.general.calcDep import LAWS
+    rc = _get(cfg, 'Mdl', 'rc', default={}) or {}
+    grid = int(_get(cfg, 'Exp', 'gen', 'grid', default=1) or 1)
+    var = (_get(cfg, RUN_SECTION, 'dep', default='') or '')
+    neg, mimo, dep = int(rc.get('neg', 0) or 0), int(rc.get('mimo', 1) or 1), int(rc.get('dep', 0) or 0)
+    nIn = len(_get(cfg, RUN_SECTION, 'inp', default=[]) or [])
+    rows = [
+        ("Time grid (Exp › gen › grid)", "native grid" if grid == 2 else "resample to Ts",
+         "every sample is used where it was measured (log-spaced data keep their µs samples)" if grid == 2 else
+         "all profiles are interpolated to the uniform Ts — fast time constants below Ts are lost"),
+        ("Negative Rth (rc › neg)", "allowed" if neg else "R ≥ 0",
+         "R may be negative: better fits of delayed (cross-coupling) responses, but no physical network" if neg else
+         "every pair is a physical RC element (convertible to Cauer)"),
+        ("Several sources (rc › mimo)", "Zth matrix" if mimo == 2 else "pairs",
+         f"every output from all {nIn} losses (self- and cross-heating)" if mimo == 2 else
+         "output j only from loss j (cross-heating ignored)"),
+        ("Dependent Rth (rc › dep)", "on" if dep else "off",
+         (f"pairs {rc.get('depIdx', '')} follow x = {var or '— (Setup › Data › Dependence variable)'} with the "
+          f"{LAWS.get(int(rc.get('depLaw', 2) or 2), '?')} law") if dep else "all R and τ are constant"),
+        ("Residual weight (rc › wLog)", {0: 'uniform', 1: 'log time'}.get(int(rc.get('wLog', 2) or 2), 'auto'),
+         "share of every sample in the fit (log time: every decade of time counts the same)"),
+    ]
+    return rows, rc, var, neg, mimo, dep, nIn
+
+
+def theory_rc_opts(cfg):
+    from src.py.general.calcDep import depFac, depParse, LAWS
+    cm.section(None, "Foster options: what the settings change in the model",
+               "The basic network above is extended by five settings. The table shows how they are set in the "
+               "current configuration; the tabs explain each one with a picture, the equation and a small example.")
+    rows, rc, var, neg, mimo, dep, nIn = _rcOpts(cfg)
+    table(pd.DataFrame(rows, columns=['option', 'current setting', 'effect on the model']), hide_index=True,
+          column_config={'effect on the model': st.column_config.TextColumn(width='large')})
+    tabs = st.tabs(["Log time grid", "Negative Rth", "Several sources (Zth matrix)", "Dependent Rth (flow, T)"])
+
+    # ==============================================================================
+    # Log time grid
+    # ==============================================================================
+    with tabs[0]:
+        st.markdown("**Why a native (log-spaced) time grid?** A Zth measurement from 1 µs to 1000 s spans nine "
+                    "decades. Resampling it to one uniform Ts either needs 10⁹ samples or throws away all samples "
+                    "below Ts — and with them every time constant shorter than Ts.")
+        st.latex(r"T_k(i) = e^{-\Delta t_i/\tau_k}\,T_k(i-1) + R_k\left(1 - e^{-\Delta t_i/\tau_k}\right)P(i-1),"
+                 r"\qquad \Delta t_i = t_i - t_{i-1}\ \text{(any spacing)}")
+        st.latex(r"w_i \propto \ln t_{i+1} - \ln t_{i-1}\quad\text{(rc › wLog = 1: every decade of time has the "
+                 r"same weight)}")
+        st.caption("The update is exact for losses held constant over each step, whatever Δt_i is, so no resampling "
+                   "is needed (Exp › gen › grid = 2). The weight w_i stops a long, densely sampled steady state from "
+                   "dominating the fit.")
+        c = st.columns(2)
+        Ts = c[0].select_slider("Uniform Ts of the resampled grid (s)", [1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0], 1e-2,
+                                key='thRCo|Ts', format_func=lambda v: f"{v:g}")
+        ppd = c[1].slider("Native samples per decade", 5, 40, 20, key='thRCo|ppd')
+        tl = np.logspace(-6, 3, 9 * ppd + 1)
+        tu = np.arange(Ts, 1e3 + Ts / 2, Ts) if 1e3 / Ts <= 2e5 else np.logspace(np.log10(Ts), 3, 200)
+        zf = np.logspace(-6.5, 3.5, 400)
+        z = lambda t: np.sum(R_LOG[None, :] * (1 - np.exp(-t[:, None] / TAU_LOG[None, :])), axis=1)  # noqa: E731
+        fig = go.Figure([line(zf, z(zf), 'true Zth (4 pairs)', 0, width=2.5)])
+        fig.add_trace(go.Scatter(x=tl, y=z(tl), mode='markers', name=f'native log grid ({len(tl)} samples)',
+                                 marker=dict(size=5)))
+        su = max(1, len(tu) // 400)
+        fig.add_trace(go.Scatter(x=tu[::su], y=z(tu[::su]), mode='markers',
+                                 name=f'resampled Ts = {Ts:g} s ({len(tu):,} samples)', marker=dict(size=5,
+                                                                                                    symbol='x')))
+        for k in TAU_LOG:
+            fig.add_vline(x=k, line=dict(dash='dot', width=1, color='grey'))
+        fig.update_layout(xaxis=dict(type='log', title='t (s)'), yaxis_title='Zth (K/W)')
+        lost = int(np.sum(TAU_LOG < Ts))
+        show(fig, key='thRCo|grid', info="**Samples of a log-spaced Zth measurement.** Dotted lines: the true time "
+             "constants. The uniform grid has no sample before t = Ts, so the time constants below Ts cannot be "
+             "identified.")
+        cm.findings([f"With Ts = {Ts:g} s, {lost} of the 4 time constants lie below the first resampled sample "
+                     f"and {len(tu):,} samples are needed; the native grid has {len(tl)} samples and covers all "
+                     "four." if lost else f"Ts = {Ts:g} s resolves all time constants but needs {len(tu):,} "
+                     f"samples instead of {len(tl)}.",
+                     "Tutorial 'RC over nine decades' fits exactly this curve both ways."])
+
+    # ==============================================================================
+    # Negative Rth
+    # ==============================================================================
+    with tabs[1]:
+        sketch.show(sketch.foster_dep(3, (), var, (1,)),
+                    "A pair with a negative R (violet) subtracts a fast rise: together with a positive pair of the "
+                    "same size it gives a curve that starts flat — the delayed heating of a neighbouring chip.")
+        st.latex(r"Z_{th,21}(t) = R_a\left(1-e^{-t/\tau_a}\right) - R_b\left(1-e^{-t/\tau_b}\right) + \dots,"
+                 r"\qquad R_k \in \mathbb{R}\ \ (\text{rc › neg} = 1)")
+        st.caption("With R ≥ 0 every Foster curve rises fastest at t = 0. A cross-coupling impedance (heat of chip 1 "
+                   "measured at chip 2) rises only after the heat has crossed the substrate: its slope is zero at "
+                   "t = 0. Only a negative pair can cancel the initial slope. The fit solves R by bounded least "
+                   "squares (|R| ≤ 10·ΣR) instead of NNLS.")
+        c = st.columns(3)
+        tB = num(c[0], "Delay τ_a of the crossing heat (s)", 5.0, 'thRCo|ta', min_value=0.1, max_value=100.0)
+        tA = num(c[1], "Main rise τ_b (s)", 50.0, 'thRCo|tb', min_value=1.0, max_value=500.0)
+        Kn = c[2].slider("Pairs K", 2, 4, 2, key='thRCo|Kn')
+        if tB >= tA:
+            st.warning("Choose τ_a < τ_b (the delay is faster than the main rise).")
+        else:
+            with st.spinner("Fitting with R ≥ 0 and with signed R …"):
+                t, y, o = _rc_neg(float(tB), float(tA), int(Kn))
+            fig = go.Figure([line(t, y, 'reference Z_th,21', 0, width=2.5),
+                             line(t, o[0]['z'], f"R ≥ 0 (RMSE {fmt(o[0]['rmse'])} K/W)", 1, dash='dot'),
+                             line(t, o[1]['z'], f"signed R (RMSE {fmt(o[1]['rmse'])} K/W)", 2, dash='dash')])
+            fig.update_layout(xaxis=dict(type='log', title='t (s)'), yaxis_title='Z_th,21 (K/W)')
+            show(fig, key='thRCo|neg', info="**Cross-coupling impedance with a delayed rise.** The R ≥ 0 fit "
+                 "rises too early; the signed fit follows the flat start.")
+            table(pd.DataFrame({'pair': np.arange(1, Kn + 1), 'R (R ≥ 0)': o[0]['R'], 'τ (R ≥ 0)': o[0]['tau'],
+                                'R (signed)': o[1]['R'], 'τ (signed)': o[1]['tau']}).round(4), hide_index=True)
+            cm.findings([f"Signed R lowers the error from {fmt(o[0]['rmse'])} to {fmt(o[1]['rmse'])} K/W with the "
+                         f"same K = {Kn}.",
+                         "A negative R has no capacitance (C = τ/R < 0): use it to describe Zth, not to build a "
+                         "physical or Cauer network. Tutorial 'Negative Rth' compares both on a test profile."])
+
+    # ==============================================================================
+    # Zth matrix
+    # ==============================================================================
+    with tabs[2]:
+        n = int(min(max(nIn, 2), 3))
+        c = st.columns(2)
+        with c[0]:
+            sketch.show(sketch.zth_matrix(n, 1))
+        with c[1]:
+            sketch.show(sketch.zth_matrix(n, 2))
+        st.latex(r"\Delta T_j(t) = \sum_{i=1}^{N_{in}} \int_0^t \frac{dZ_{th,ji}}{dt}(t-s)\,P_i(s)\,ds,\qquad "
+                 r"Z_{th,ji}(t) = \sum_{k=1}^{K} R_{jik}\left(1 - e^{-t/\tau_{jik}}\right)")
+        st.caption("Coupling: temperature j is the sum of the responses to all losses i. mimo = 1 (pairs) keeps "
+                   "only the diagonal Z_jj — right when the sources are thermally far apart or only one is heated. "
+                   "mimo = 2 (matrix) fits one Foster network per entry; all R_jik of one output are solved together "
+                   "(stacked regressors), the τ of each entry are searched separately. The training profiles must "
+                   "heat the sources independently (e.g. one at a time), otherwise the entries cannot be separated.")
+        cm.findings([f"Current configuration: {nIn} input(s), mimo = {mimo} → "
+                     + (f"{nIn}×{nIn} = {nIn * nIn} Foster networks (self- and cross-heating)." if mimo == 2 else
+                        f"{nIn} Foster network(s), one per pair P_j → T_j."),
+                     "Tutorial 'Zth matrix of three chips' shows the error of the pair model when the chips heat "
+                     "each other."])
+
+    # ==============================================================================
+    # Dependent Rth
+    # ==============================================================================
+    with tabs[3]:
+        K = int(rc.get('K', 3) or 3)
+        try:
+            idx = depParse(rc.get('depIdx', K), K)
+        except Exception:
+            idx = [K - 1]
+        sketch.show(sketch.foster_dep(min(K, 6), idx, var if var else 'Vdot'),
+                    f"Pairs {', '.join(str(k + 1) for k in idx)} (rc › depIdx) follow the dependence variable x = "
+                    f"{var or 'Vdot (example; set Setup › Data › Dependence variable)'}"
+                    + ("" if dep else " — currently switched off (rc › dep = 0)") + ".")
+        st.latex(r"R_k(x) = R_{k0}\,f(x;b),\qquad C_k = \frac{\tau_{k0}}{R_{k0}}\ \text{const.},\qquad "
+                 r"\tau_k(x) = R_k(x)\,C_k")
+        st.latex(r"f = \underbrace{1 + b\,(x-x_0)}_{\text{linear}}\;\Big|\;\underbrace{(x/x_0)^b}_{\text{power}}"
+                 r"\;\Big|\;\underbrace{1 + b_1(x-x_0) + b_2(x-x_0)^2}_{\text{quadratic}},\qquad x_0 = "
+                 r"\overline{x}_{\text{training}}")
+        st.caption("Only the selected pairs change, e.g. the heat sink → coolant pair with the volume flow: forced "
+                   "convection gives R ∝ V̇^−0.8 (power law, b ≈ −0.8). The capacitance (thermal mass) does not "
+                   "depend on the flow, so the time constant of the pair changes with R. With x = 'T' the "
+                   "resistance follows the (absolute) temperature of the output itself — e.g. the conductivity of "
+                   "a TIM or of the coolant — and the simulation iterates until R(T) and T agree. x may change "
+                   "within a profile; the network is updated every step.")
+        c = st.columns(3)
+        law = c[0].selectbox("Law", [1, 2, 3], index=int(rc.get('depLaw', 2) or 2) - 1, format_func=LAWS.get,
+                             key='thRCo|law')
+        b1 = num(c[1], "b (b₁)", -0.8 if law == 2 else -0.15, f'thRCo|b{law}', min_value=-3.0, max_value=3.0,
+                 step=0.05)
+        b2 = num(c[2], "b₂ (quadratic)", 0.01, 'thRCo|b2', min_value=-1.0, max_value=1.0, step=0.01) if law == 3 \
+            else 0.0
+        bb = [b1, b2] if law == 3 else [b1]
+        x0 = 4.0
+        xs = np.linspace(1.0, 10.0, 200)
+        Rk, Tk = R_TRUE * 10, TAU_TRUE * 10
+        kd = min(idx[-1] if idx else 3, len(Rk) - 1)
+        cc = st.columns(2)
+        with cc[0]:
+            fig = go.Figure(line(xs, Rk[kd] * depFac(xs, x0, bb, law), f"R{kd + 1}(x)", 0))
+            fig.add_vline(x=x0, line=dict(dash='dot', color='grey'))
+            fig.update_layout(xaxis_title='x (e.g. volume flow, l/min)', yaxis_title=f'R{kd + 1} (K/W)')
+            show(fig, height=300, key='thRCo|Rx', info=f"**R{kd + 1}(x) of the example network.** Dotted: x0 = "
+                 f"{x0:g} (mean of x in the training data, R = R0 there).")
+        with cc[1]:
+            tt = np.logspace(-2, 3, 300)
+            fig = go.Figure()
+            for n_, xv in enumerate((2.0, 4.0, 8.0)):
+                fac = np.ones(len(Rk))
+                fac[kd] = float(depFac(np.array([xv]), x0, bb, law)[0])
+                R, tau = Rk * fac, Tk * fac
+                fig.add_trace(line(tt, np.sum(R[None, :] * (1 - np.exp(-tt[:, None] / tau[None, :])), axis=1),
+                                   f"x = {xv:g}", n_))
+            fig.update_layout(xaxis=dict(type='log', title='t (s)'), yaxis_title='Zth (K/W)')
+            show(fig, height=300, key='thRCo|Zx', info="**Zth at three values of x.** Only the dependent pair "
+                 "changes: its height (R) and, through τ = R·C, the time where it rises.")
+        f2, f8 = (float(depFac(np.array([v]), x0, bb, law)[0]) for v in (2.0, 8.0))
+        cm.findings([f"Example: doubling x from 4 to 8 changes R{kd + 1} by a factor {f8:.2f} "
+                     f"({100 * (f8 - 1):+.0f} %), halving it to 2 by {f2:.2f}. The total Rth changes by "
+                     f"{fmt(Rk[kd] * (f8 - 1))} K/W.",
+                     "To identify b the training profiles must cover different x (e.g. three flows); a single x "
+                     "only gives R0. Tutorials 'Rth over the volume flow' (Foster) and 'Cauer network with a "
+                     "changing flow' (SF) recover b = −0.8.",
+                     "Temperature appears in two places: the losses P(T) (Mdl › gen › Rohm, ohmic losses rise "
+                     "with T) and — new — the resistances R_k(T) (dep = 1 with x = 'T'). Both are solved by the same "
+                     "fixed-point iteration."])
 
 
 #######################################################################################################################
@@ -355,9 +603,18 @@ def theory_sf(cfg):
          "Works with any profiles (single-chip steps or all chips loaded). The log-parameters keep every R and C "
          "positive; the bounds b (Mdl › sf › bnd) stop poorly excited parameters from drifting. Couplings that end "
          "at the lower bound are negligible."),
-        ("Exact simulation (sfNet)", r"S=C^{1/2},\; S^{-1}GS^{-1}=V\Lambda V^T:\quad z_k[n+1] = e^{-\lambda_k T_s}"
-                                     r"z_k[n] + \frac{1-e^{-\lambda_k T_s}}{\lambda_k}\,b_k[n]",
-         "Decoupled modes, exact for losses that are constant within a sample (zero-order hold)."),
+        ("Exact simulation (sfNet)", r"S=C^{1/2},\; S^{-1}GS^{-1}=V\Lambda V^T:\quad z_k[n+1] = "
+                                     r"e^{-\lambda_k \Delta t_n}z_k[n] + \frac{1-e^{-\lambda_k \Delta t_n}}"
+                                     r"{\lambda_k}\,b_k[n]",
+         "Decoupled modes, exact for losses that are constant within a sample (zero-order hold); Δt_n may change "
+         "from step to step (native time grid, Exp › gen › grid = 2)."),
+        ("Dependent ladder resistances (sf › dep = 1)",
+         r"R'_{ik}(x) = R'_{ik,0}\,f(x;b_{ik}),\quad k \in \text{depIdx}:\qquad G(x)\ \text{rebuilt},\quad "
+         r"T[n+1] = e^{-C^{-1}G(x_n)\Delta t_n}\,T[n] + \dots",
+         "The selected stages of every chip (e.g. 'last' = heat sink → coolant) follow x (volume flow or 'T'); the "
+         "couplings and capacitances stay constant. When x changes the network is integrated with exact matrix "
+         "exponentials (cached per x), so a flow step inside a profile is simulated exactly. Fitted are ln R'_ik,0 "
+         "and one law coefficient b per chip and stage."),
         ("Nodal Foster (selSF = 1, MATLAB)", r"R_{th,ik} = \frac{\Delta T_i(\infty)}{P_k}\Big|_{\text{only } k "
                                              r"\text{ heated}}",
          "Needs one single-source experiment per chip; the ODE time constants differ from the fitted Foster pairs "
@@ -367,7 +624,9 @@ def theory_sf(cfg):
             ("R'_ik, C'_ik", 'resistance / capacitance of stage k of chip i', 'K/W, Ws/K'),
             ('R_ij,k', 'coupling resistance between stage k of chips i and j', 'K/W'),
             ('R_th', 'steady-state resistance matrix of the junctions', 'K/W'),
-            ('b', 'bound factor (Mdl › sf › bnd)', '–')], expanded=True)
+            ('b', 'bound factor (Mdl › sf › bnd)', '–'),
+            ('x, f(x; b_ik)', "dependence variable (Setup › Data › dep) and law of a dependent stage (sf › depLaw)",
+             'unit of x, –'), ('Δt_n', 'time step n (uniform: T_s)', 's')], expanded=True)
 
     cm.section(None, "Explorer: full bridge with four chips — fit the coupled network to a known reference")
     c = st.columns(5)

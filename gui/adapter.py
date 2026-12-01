@@ -97,7 +97,7 @@ RUN = {'user': 'Pascal Schirmer', 'name': 'default', 'config': '/default/default
        'trFile': ['default'], 'teFile': 'default', 'vlFile': ['default'],
        'trSheet': ['train-1', 'train-2', 'train-3'], 'teSheet': 'test', 'vlSheet': ['val'],
        'trID': [], 'teID': [], 'vlID': [], 'rTr': 0.7, 'rVl': 0.2,
-       'inp': ['P1', 'P2', 'P3'], 'out': ['T1', 'T2', 'T3'], 'ref': ['R1', 'R2', 'R3'],
+       'inp': ['P1', 'P2', 'P3'], 'out': ['T1', 'T2', 'T3'], 'ref': ['R1', 'R2', 'R3'], 'dep': '', 'plotLog': 2,
        'selRC': 1, 'selSS': 1, 'selSF': 2, 'selPO': 1, 'selPS': 1, 'selML': 1, 'selDL': 1, 'selPI': 3,
        'featRoll': 0, 'EWMA': [5, 50], 'EWMS': [5, 50], 'legacy': 0, 'archDL': None, 'archPI': None, 'physPI': None}
 # (var, kind, label, help): kind 'text', 'toggle', 'int', 'select:a|b|c', 'expert:<kind>'; the data settings
@@ -108,6 +108,8 @@ RUN_FIELDS = [
     ('user', 'text', "User", "Name of the user (only printed)."),
     ('plotOut', 'select:0|1|2', "Plot model output", "0: no output figures, 1: all outputs in one figure, "
                                                      "2: one figure per output."),
+    ('plotLog', 'select:0|1|2', "Log time axis", "0: linear time axis, 1: logarithmic time axis, 2: auto (log for "
+                                                 "non-uniform time grids over more than 2 decades, e.g. Zth curves)."),
     ('legacy', 'select:0|1', "Numerics", "0: corrected numerics of the Python port (default), 1: behaviour of the "
                                          "MATLAB version (see docu/pythonPort.md)."),
     ('save', 'toggle', "Save output data", "Write result_*.pkl into results/<name>/."),
@@ -118,7 +120,7 @@ RUN_FIELDS = [
     ('featRoll', 'expert:toggle', "Rolling features (ML/DL)", "Adds EWMA/EWMS features of the inputs (ML, DL)."),
 ]
 DATA_FIELDS = ('format', 'datDim', 'datSep', 'trFile', 'teFile', 'vlFile', 'trSheet', 'teSheet', 'vlSheet', 'trID',
-               'teID', 'vlID', 'rTr', 'rVl', 'inp', 'out', 'ref')
+               'teID', 'vlID', 'rTr', 'rVl', 'inp', 'out', 'ref', 'dep')
 
 #######################################################################################################################
 # Operating modes
@@ -360,11 +362,14 @@ def compact(data, mode):
         nodes = y.reshape(len(y), -1).shape[1]
         n = 2000 if nodes <= 50 else max(10, min(200, int(2e7 // (8 * 2 * max(nodes, 1)))))   # fields: ≤ 160 MB
         step = max(1, int(np.ceil(len(y) / n)))
-        out['pred'][tag] = {'y': np.asarray(p['y'])[::step], 'Ts': g.get('Ts', 1) * step}
+        out['pred'][tag] = {'y': np.asarray(p['y'])[::step], 'Ts': g.get('Ts', 1) * step,
+                            'chOut': list(p.get('chOut', []))}
         D = g.get('Data')
         D = {k: v for k, v in D.items() if k in ('geo', 'k', 'rho', 'Cp', 'hc', 'dx', 'dy', 'dz', 'Lx', 'Ly', 'Lz')} \
             if isinstance(D, dict) else None
-        out['grt'][tag] = {'y': y[::step], 'Ts': g.get('Ts', 1) * step, 'Data': D}
+        tt = np.asarray(g.get('t', []), dtype=float).ravel()
+        out['grt'][tag] = {'y': y[::step], 'Ts': g.get('Ts', 1) * step, 'Data': D, 'uni': g.get('uni', True),
+                           'src': g.get('src', 'test'), 't': tt[::step] if len(tt) == len(y) else None}
     for tag, m in (data.get('mdls') or {}).items():
         out['mdls'][tag] = {k: v for k, v in m.items() if isinstance(v, (int, float, str, list, np.ndarray, dict,
                                                                          np.integer, np.floating))}

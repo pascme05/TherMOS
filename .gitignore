@@ -7,3 +7,8 @@ results/**/gui_*/
 data/board/
 config/gui/board_*.json
 .ai/
+
+# local folders (not versioned)
+dev/
+temp/
+tests/

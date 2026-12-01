@@ -12,7 +12,8 @@
       "dx": 0.01,
       "dy": 0.01,
       "dz": 0.0005,
-      "pad": 5
+      "pad": 5,
+      "grid": 1
     }
   },
   "Dat": {
@@ -42,7 +43,14 @@
     },
     "rc": {
       "K": 3,
-      "bc": 0
+      "bc": 0,
+      "mimo": 1,
+      "neg": 0,
+      "wLog": 2,
+      "nStart": 5,
+      "dep": 0,
+      "depIdx": "last",
+      "depLaw": 2
     },
     "ss": {
       "K": 2,
@@ -78,6 +86,7 @@
       "initLr": 0.005,
       "lrDropPr": 50,
       "lrDropFa": 0.2,
+      "lrAdapt": 0,
       "valFreq": 10,
       "batch": 64,
       "shu": 1,
@@ -114,11 +123,20 @@
       "const": 0,
       "TrefSrc": 0,
       "Tref": 25,
-      "node": 1
+      "node": 1,
+      "phys": 1,
+      "gamma": 0,
+      "warm": 50,
+      "pred": 1,
+      "x0": 1,
+      "col": 0
     },
     "sf": {
       "bnd": 10000,
-      "Nmax": 4000
+      "Nmax": 4000,
+      "dep": 0,
+      "depIdx": "last",
+      "depLaw": 2
     }
   },
   "Par": {
@@ -188,6 +206,8 @@
       "Tc",
       "Tc"
     ],
+    "dep": "",
+    "plotLog": 2,
     "selRC": 1,
     "selSS": 1,
     "selSF": 2,
@@ -205,6 +225,9 @@
       5,
       50
     ],
-    "legacy": 0
+    "legacy": 0,
+    "archDL": null,
+    "archPI": null,
+    "physPI": null
   }
 }

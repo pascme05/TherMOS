@@ -23,11 +23,17 @@ Outputs:    1) xOut:    resampled input data (Nt x ...)
             2) yOut:    resampled output data (Nt x ...)
             3) rOut:    resampled reference data (Nt x ...)
             4) tRef:    resampled time vector starting at 0 (sec)
+            5) pOut:    resampled dependence variable (Nt x 1) or None
 
 V1.0: 07.11.2026, Pascal Schirmer
 - Python port of resmpData.m, all spatial dimensions are resampled at once
 - The interpolation option is used (MATLAB always used linear interpolation, F-D5), the last sample is kept and the
   time axis is shifted to start at 0 (legacy: linear, last sample dropped)
+
+V1.1: 01.12.2026, Pascal Schirmer
+- Time grid option para['Exp']['gen']['grid']: (1) resample to the uniform Ts (as before), (2) keep the native time
+  grid of the data (any spacing, e.g. log-spaced step responses); repeated time stamps are removed
+- The dependence variable p (e.g. volume flow) is resampled like the inputs
 """
 
 #######################################################################################################################
@@ -78,17 +84,32 @@ def resmpData(data, para, legacy=0):
     Nt = data['y'].shape[0]
     tDat = tDat[0:Nt]
     TsDat = np.mean(np.diff(tDat))
+    pDat = np.asarray(data['p'], dtype=float) if data.get('p') is not None else None
+    grid = int(para['Exp']['gen'].get('grid', 1) or 1) if legacy == 0 else 1
 
     ###################################################################################################################
     # Pre-Processing
     ###################################################################################################################
+    # ==============================================================================
+    # Native Time Grid
+    # ==============================================================================
+    if grid == 2:
+        keep = np.r_[True, np.diff(tDat) > 0]
+        if not np.all(keep):
+            print('WARN: %d repeated or decreasing time stamps removed' % int(np.sum(~keep)))
+        tRef = tDat[keep] - tDat[0]
+        dt = np.diff(tRef)
+        print('INFO: Native time grid kept (%d samples, step %.3g ... %.3g sec)' % (len(tRef), np.min(dt), np.max(dt)))
+        return [np.asarray(data['X'])[keep], np.asarray(data['y'])[keep], np.asarray(data['r'])[keep], tRef,
+                None if pDat is None else pDat[keep]]
+
     # ==============================================================================
     # Sampling Check
     # ==============================================================================
     if abs(TsDat - Ts) / Ts < 1e-3:
         print('INFO: Data sampling period equals target: %.2f sec' % Ts)
         tRef = np.arange(Nt) * Ts
-        return [np.asarray(data['X']), np.asarray(data['y']), np.asarray(data['r']), tRef]
+        return [np.asarray(data['X']), np.asarray(data['y']), np.asarray(data['r']), tRef, pDat]
     print('INFO: Data sampling period: %.2f sec is not equal to target: %.2f sec' % (TsDat, Ts))
 
     # ==============================================================================
@@ -126,11 +147,12 @@ def resmpData(data, para, legacy=0):
     yOut = _interp(tDat, np.asarray(data['y'], dtype=float), tRef, kind)
     xOut = _interp(tDat, np.asarray(data['X'], dtype=float), tRef, kind)
     rOut = _interp(tDat, np.asarray(data['r'], dtype=float), tRef, kind)
+    pOut = None if pDat is None else _interp(tDat, pDat, tRef, kind)
 
     ###################################################################################################################
     # Return
     ###################################################################################################################
-    return [xOut, yOut, rOut, tRef]
+    return [xOut, yOut, rOut, tRef, pOut]
 
 
 #######################################################################################################################

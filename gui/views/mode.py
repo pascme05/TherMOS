@@ -151,7 +151,7 @@ def _summary(m):
         rows.append(('Model variant', opts.get(int(G.get(var) or 1), str(G.get(var)))))
     rows.append(('Data', f"{G.get('datDim')}D · .{G.get('format')} · split by {seps.get(int(G.get('datSep', 1)))}"))
     rows.append(('Training', ', '.join(map(str, G.get('trFile') or []))))
-    rows.append(('Testing', str(G.get('teFile'))))
+    rows.append(('Testing', str(G.get('teFile')) if G.get('teFile') else 'none — training fit'))
     if int(G.get('datDim', 1)) == 1:
         rows.append(('Inputs → outputs', f"{', '.join(map(str, G.get('inp') or []))}  →  "
                                          f"{', '.join(map(str, G.get('out') or []))}"))
@@ -180,7 +180,9 @@ def _checks(m):
         out.append(('error', f"The {A.MODES[m]['title']} model works on 1D signals; set Data Reduction to 1D."))
     if m == 'PS' and dim == 3 and int(G.get('selPS') or 1) != 2:
         out.append(('warning', "3D data with the 2D variant: choose the 3D variant under Parameters."))
-    names = [G.get('teFile')] + list(G.get('trFile') or [])
+    names = [n for n in [G.get('teFile')] + list(G.get('trFile') or []) + list(G.get('vlFile') or []) if n]
+    if not names:
+        out.append(('error', "No data set selected: choose the training data on the Setup page."))
     miss = [n for n in names if dataset.info(n, G.get('format', 'mat'))['kind'] in ('missing', 'error')]
     if miss:
         out.append(('error', f"Data set(s) not found under data/: {', '.join(map(str, miss))}"))

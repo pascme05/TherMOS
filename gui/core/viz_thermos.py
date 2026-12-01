@@ -61,6 +61,43 @@ def _is_field(grt):
     return isinstance(D, dict) and 'geo' in D and np.asarray(grt['y']).shape[1] > 20
 
 
+def _time(g, n):
+    """Time axis of the testing data (real time of non-uniform grids, else n·Ts)."""
+    t = g.get('t')
+    if t is not None and len(t) == n:
+        return np.asarray(t, dtype=float)
+    return np.arange(n) * float(g.get('Ts', 1))
+
+
+def _logTime(g, t, setup):
+    """True if the time axis is shown logarithmically (Run › plotLog: 1 = log, 2 = auto for non-uniform grids)."""
+    mode = int((setup or {}).get('Run', {}).get('plotLog', 2) or 0)
+    tp = t[t > 0]
+    span = np.log10(tp.max() / tp.min()) if len(tp) > 1 else 0
+    return mode == 1 or (mode == 2 and not g.get('uni', True) and span > 2)
+
+
+def _fosterChannels(m):
+    """Channels (output, inputs, R (nIn x K), tau (nIn x K), dep) of a Foster model (V1.0 models: one channel)."""
+    if 'ch' not in m:
+        R, tau = np.atleast_1d(m.get('Rth', [])).astype(float), np.atleast_1d(m.get('tau', [])).astype(float)
+        return [(0, [0], R[None, :], tau[None, :], None)] if len(R) else []
+    Rm, tm = np.asarray(m['Rm'], dtype=float), np.asarray(m['taum'], dtype=float)
+    return [(j, list(ins), Rm[j, ins, 0:k], tm[j, ins, 0:k], (m.get('dep') or [None] * len(m['ch']))[n])
+            for n, (j, ins, k) in enumerate(m['ch'])]
+
+
+def _depChart(curves, var, law, key, rng):
+    """Chart of dependent resistances R(x): curves = [(label, x, R)], rng = training range of x."""
+    fig = go.Figure([line(x, R, lab, i) for i, (lab, x, R) in enumerate(curves)])
+    fig.add_vrect(x0=rng[0], x1=rng[1], fillcolor=MUTED, opacity=0.15, line_width=0)
+    fig.update_layout(xaxis_title=f"Dependence variable x = {var}", yaxis_title="Rth (K/W)")
+    show(fig, height=320, key=key, info=f"**Dependent thermal resistances R(x)** ({law} law, shaded: range of x in "
+         "the training data). R0 is the resistance at x0 = mean of x over the training data; outside the shaded "
+         "range the law is extrapolated and less reliable.")
+
+
+
 def tiles(data, setup, key):
     """Key figures: average metrics over all outputs, table per output (all / transient / steady-state samples)."""
     tag = _tag(data)
@@ -97,7 +134,12 @@ def response(data, setup, key):
     p, g = data['pred'][tag], data['grt'][tag]
     yT, yP = np.asarray(g['y'], dtype=float), np.asarray(p['y'], dtype=float)
     yT, yP = yT.reshape(len(yT), -1), yP.reshape(len(yP), -1)
-    t = np.arange(len(yT)) * float(g.get('Ts', 1))
+    t = _time(g, len(yT))
+    logT = _logTime(g, t, setup)
+    src = 'training fit, no testing data' if g.get('src') == 'train' else 'testing data'
+    if g.get('src') == 'train':
+        st.caption(":material/info: No testing data was selected: the model is evaluated on its training data "
+                   "(training fit). The errors show how well the model fits, not how well it predicts.")
     field = _is_field(g)
     if field:
         idx = [int(np.argmax(np.max(yT, axis=0)))]
@@ -105,7 +147,9 @@ def response(data, setup, key):
                    f"shows all nodes.")
         names = [f"node {i}" for i in idx]
     else:
-        names = _names(setup, yT.shape[1])
+        names = _names(setup, max(yT.shape[1], max(p.get('chOut') or [0]) + 1))
+        ch = list(p.get('chOut') or [])
+        names = [names[c] for c in ch] if len(ch) == yT.shape[1] else names[0:yT.shape[1]]
         idx = list(range(yT.shape[1]))
         if len(idx) > 4:
             pick = st.multiselect("Outputs", names, default=names[:4], key=f"{key}|outs")
@@ -120,9 +164,11 @@ def response(data, setup, key):
     fig.update_layout(legend=dict(groupclick='togglegroup'))
     fig.update_yaxes(title_text="Temperature (°C)", row=1, col=1)
     fig.update_yaxes(title_text="T − T̂ (K)", row=2, col=1)
-    fig.update_xaxes(title_text="Time (s)", row=2, col=1)
+    fig.update_xaxes(title_text="Time (s, log scale)" if logT else "Time (s)", row=2, col=1)
+    if logT:
+        fig.update_xaxes(type='log')
     show(fig, height=520, key=f"{key}|resp",
-         info="**Temperature over time (testing data).** Solid: measured, dashed: predicted, bottom: error "
+         info=f"**Temperature over time ({src}).** Solid: measured, dashed: predicted, bottom: error "
               "T − T̂. The legend is grouped per output: a click on an entry hides or shows the measured and "
               "predicted temperature and the error of that output together (double click: only this output). An "
               "error that drifts with time points to a wrong steady-state resistance; an error that peaks at load "
@@ -162,27 +208,66 @@ def scatter(data, setup, key):
 #######################################################################################################################
 def rc_view(data, setup, key):
     m = data['mdls'].get('rc', {})
-    R, tau = np.atleast_1d(m.get('Rth', [])).astype(float), np.atleast_1d(m.get('tau', [])).astype(float)
-    if not len(R):
+    chs = _fosterChannels(m)
+    if not chs:
         return
-    o = np.argsort(tau)
-    R, tau = R[o], tau[o]
+    nIn = _names(setup, max(max(c[1]) for c in chs) + 1, 'inp', 'P')
+    nOut = _names(setup, max(c[0] for c in chs) + 1)
+    rows, curves, neg = [], [], False
+    t = np.logspace(np.log10(max(min(np.min(c[3]) for c in chs) / 20, 1e-9)),
+                    np.log10(max(np.max(c[3]) for c in chs) * 20), 300)
+    for (j, ins, R, tau, dep) in chs:
+        for n, i in enumerate(ins):
+            o = np.argsort(tau[n])
+            r, tt = R[n][o], tau[n][o]
+            ch = f"{nOut[j]} ← {nIn[i]}"
+            curves.append((ch, np.sum(r[:, None] * (1 - np.exp(-t[None, :] / tt[:, None])), axis=0)))
+            for k in range(len(r)):
+                neg = neg or r[k] < 0
+                rows.append({'channel': ch, 'pair': k + 1, 'Rth (K/W)': r[k], 'τ (s)': tt[k],
+                             'Cth (Ws/K)': tt[k] / r[k] if r[k] > 0 else np.nan})
     c1, c2 = st.columns([2, 3])
     with c1:
-        st.markdown("**Foster network**")
-        table(pd.DataFrame({'pair': np.arange(1, len(R) + 1), 'Rth (K/W)': R, 'τ (s)': tau, 'Cth (Ws/K)': tau / R}),
-              hide_index=True)
-        st.caption(f"Total Rth = {fmt(R.sum())} K/W: the steady-state temperature rise per watt. Pairs with small τ "
-                   f"describe the chip and solder, large τ the heat sink.")
+        st.markdown("**Foster network**" + (f" ({len(chs)} channels, " + ('matrix' if m.get('mimo') == 2 else 'pairs')
+                                            + ")" if len(chs) > 1 else ""))
+        table(pd.DataFrame(rows), hide_index=True)
+        tot = sum(np.sum(R) for (_, _, R, _, _) in chs) if len(chs) == 1 else None
+        st.caption((f"Total Rth = {fmt(tot)} K/W: the steady-state temperature rise per watt. " if tot is not None
+                    else "Σ Rth of a channel = steady-state temperature rise of the output per watt of the input. ") +
+                   "Pairs with small τ describe the chip and solder, large τ the heat sink.")
+        if neg:
+            st.warning("Negative Rth (Parameters › rc › Negative Rth = 1): the network reproduces Zth, but it is not "
+                       "a physical network — Cth = τ/Rth is no capacitance (shown empty) and no Cauer network can be "
+                       "derived from it. A pair (R, −R) with neighbouring τ describes a delayed rise.")
     with c2:
-        t = np.logspace(np.log10(max(tau.min() / 20, 1e-4)), np.log10(tau.max() * 20), 300)
-        fig = go.Figure(line(t, np.sum(R[:, None] * (1 - np.exp(-t[None, :] / tau[:, None])), axis=0), 'Zth(t)', 0))
-        for i in range(len(R)):
-            fig.add_vline(x=tau[i], line=dict(color=MUTED, dash='dot', width=1))
-        fig.update_layout(xaxis=dict(type='log', title='Time (s)'), yaxis_title='Zth (K/W)', showlegend=False)
+        fig = go.Figure([line(t, z, lab, i) for i, (lab, z) in enumerate(curves[0:12])])
+        if len(chs) == 1 and len(curves) == 1:
+            for k in range(len(chs[0][3][0])):
+                fig.add_vline(x=chs[0][3][0][k], line=dict(color=MUTED, dash='dot', width=1))
+        fig.update_layout(xaxis=dict(type='log', title='Time (s)'), yaxis_title='Zth (K/W)',
+                          showlegend=len(curves) > 1)
         show(fig, height=340, key=f"{key}|zth", info="**Thermal impedance Zth(t) = Σ Rᵢ(1 − e^(−t/τᵢ)).** "
-             "Temperature rise per watt after a loss step, on a log time axis. Each dotted line is one time "
-             "constant τᵢ; the curve rises by Rᵢ around τᵢ.")
+             "Temperature rise per watt after a loss step, on a log time axis (matrix: one curve per loss → "
+             "temperature, at most 12 shown). Each dotted line is one time constant τᵢ; the curve rises by Rᵢ "
+             "around τᵢ.")
+    deps = [(c, c[4]) for c in chs if c[4] is not None and c[4].get('fitted', 0) == 1]
+    if deps:
+        d0 = deps[0][1]
+        lo, hi = d0.get('xRange', [d0['x0'] * 0.5, d0['x0'] * 1.5])
+        x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 200)
+        from src.py.general.calcDep import depFac, LAWS
+        cur, rows = [], []
+        for (j, ins, R, tau, _), d in deps:
+            for n, i in enumerate(ins):
+                for q, k in enumerate(d['idx']):
+                    b = np.atleast_1d(np.asarray(d['b'], dtype=float)[n, q])
+                    lab = f"R{k + 1} {nOut[j]} ← {nIn[i]}"
+                    cur.append((lab, x, R[n][k] * depFac(x, d['x0'], b, d['law'])))
+                    rows.append({'resistance': lab, 'R0 (K/W)': R[n][k], 'x0': d['x0'],
+                                 'b': ', '.join(fmt(v) for v in b), 'law': LAWS[d['law']]})
+        st.markdown(f"**Dependent resistances** (x = {d0['var']})")
+        table(pd.DataFrame(rows), hide_index=True)
+        _depChart(cur, d0['var'], LAWS[d0['law']], f"{key}|dep", (lo, hi))
 
 
 def ss_view(data, setup, key):
@@ -259,6 +344,23 @@ def sf_view(data, setup, key):
         if m.get('nAct'):
             st.warning(f"{m['nAct']} resistances/capacitances ended at their bounds (factor {fmt(m.get('bnd'))}): "
                        "increase Mdl › sf › bnd or change the number of stages.")
+    d = m.get('dep')
+    if m.get('type') == 'net' and isinstance(d, dict):
+        from src.py.general.calcDep import depFac, LAWS
+        lo, hi = d.get('xRange', [d['x0'] * 0.5, d['x0'] * 1.5])
+        x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 200)
+        Rl = np.asarray(m['Rlad'], dtype=float)
+        b = np.asarray(d['b'], dtype=float)
+        cur, rows = [], []
+        for i in range(len(Rl)):
+            for q, k in enumerate(d['idx']):
+                bb = np.atleast_1d(b[i, q])
+                cur.append((f"{names[i]} stage {k + 1}", x, Rl[i, k] * depFac(x, d['x0'], bb, d['law'])))
+                rows.append({'source': names[i], 'stage': k + 1, "R'0 (K/W)": Rl[i, k], 'x0': d['x0'],
+                             'b': ', '.join(fmt(v) for v in bb), 'law': LAWS[d['law']]})
+        st.markdown(f"**Dependent ladder resistances** (x = {d['var']}; the ladder table shows R' at x0)")
+        table(pd.DataFrame(rows), hide_index=True)
+        _depChart(cur, d['var'], LAWS[d['law']], f"{key}|dep", (lo, hi))
     if m.get('Rth_rc') is not None:
         Rf, tf = np.asarray(m['Rth_rc'], dtype=float), np.asarray(m['tau_rc'], dtype=float)
         st.markdown("**Foster pairs per node**")

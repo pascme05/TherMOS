@@ -15,8 +15,8 @@
 #######################################################################################################################
 """
 This function returns the registry of all models: the setup switch that activates the model, the fit and the solve
-function, the number of outputs (one channel for RC and ML) and the model size (number of parameters). training and
-testing loop over this registry, so that several models can be selected at the same time.
+function, the number of outputs (one channel for ML and the legacy RC model) and the model size (number of
+parameters). training and testing loop over this registry, so that several models can be selected at the same time.
 Inputs:     1) setup:   includes all simulation variables
 Outputs:    1) reg:     list of dictionaries (tag, name, fit, sol, siso, size) of the selected models
 """
@@ -59,6 +59,13 @@ def _nNet(m):
     return int(sum(p.numel() for p in m['sys'].parameters()))
 
 
+def _nRC(m):
+    if 'Rm' not in m:
+        return int(np.size(m['Rth']) + np.size(m['Cth']))
+    n = 2 * sum(len(ins) * k for (_, ins, k) in m['ch'])
+    return int(n + sum(np.size(d['b']) for d in m['dep'] if d is not None))
+
+
 def _nSys(s):
     return int(sum(np.size(s[k]) for k in ('A', 'B', 'C', 'D') if k in s))
 
@@ -77,16 +84,16 @@ def mdlReg(setup):
     # Calculation
     ###################################################################################################################
     if setup.get('selRC', 0) == 1:
-        reg.append({'tag': 'rc', 'name': 'Foster RC', 'siso': 1,
-                    'fit': lambda d, v, p: rcFit(d, v, p, lg), 'sol': lambda m, d, p: rcSol(m, d, p, lg),
-                    'size': lambda m: int(np.size(m['Rth']) + np.size(m['Cth']))})
+        reg.append({'tag': 'rc', 'name': 'Foster RC', 'siso': 1 if lg == 1 else 0,
+                    'fit': lambda d, v, p: rcFit(d, v, p, lg, setup), 'sol': lambda m, d, p: rcSol(m, d, p, lg),
+                    'size': _nRC})
     if setup.get('selSS', 0) == 1:
         reg.append({'tag': 'ss', 'name': 'State Space', 'siso': 0,
                     'fit': lambda d, v, p: ssFit(d, v, p), 'sol': lambda m, d, p: ssSol(m, d, p, lg),
                     'size': lambda m: _nSys(m['sys'])})
     if setup.get('selSF', 0) != 0:
         reg.append({'tag': 'sf', 'name': 'Nodal thermal network', 'siso': 0,
-                    'fit': lambda d, v, p: sfFit(d, v, p, lg, int(setup['selSF'])),
+                    'fit': lambda d, v, p: sfFit(d, v, p, lg, int(setup['selSF']), setup),
                     'sol': lambda m, d, p: sfSol(m, d, p, lg),
                     'size': lambda m: int(np.size(m['p']) if 'p' in m else np.size(m['Rth']) + np.size(np.diag(m['Cth'])))})
     if setup.get('selPO', 0) == 1:

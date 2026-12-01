@@ -98,6 +98,22 @@
    "nested": true,
    "optional": false,
    "default": 0
+  },
+  {
+   "cat": "gen",
+   "var": "grid",
+   "name": "Time Grid",
+   "desc": "Time grid of the loaded data: resampling to the uniform sampling period Ts, or the native time grid of the data (any spacing, e.g. a log-spaced step response from 1 µs to 1000 s). The native grid is only supported by the Foster (RC) and nodal network (SF) models. Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "1": "resample to Ts",
+    "2": "native grid"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 1
   }
  ],
  "Dat": [
@@ -1255,6 +1271,160 @@
    "nested": true,
    "optional": false,
    "default": 0
+  },
+  {
+   "cat": "rc",
+   "var": "mimo",
+   "name": "Channels RC",
+   "desc": "How several losses Pv_i and temperatures T_j are modelled: pairs = one Foster network per channel Pv_i -> T_i (same number of inputs, outputs and references); matrix = one Foster network per loss and temperature, T_j = sum_i Zth_ji * Pv_i (self- and cross-heating). Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "1": "pairs",
+    "2": "matrix"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 1
+  },
+  {
+   "cat": "rc",
+   "var": "neg",
+   "name": "Negative Rth RC",
+   "desc": "Allows negative thermal resistances in the Foster network. They fit cross-coupling impedances (delayed rise) and non-monotonic Zth with fewer RC pairs, but the network is then not physical (Cth = tau/Rth is no capacitance, no Cauer network can be derived). Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "0": "Rth >= 0",
+    "1": "Rth may be negative"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 0
+  },
+  {
+   "cat": "rc",
+   "var": "wLog",
+   "name": "Residual Weight RC",
+   "desc": "Weight of every sample in the fit: log time gives every decade of time the same weight (short time constants of a step response are fitted as well as long ones); auto uses log time for non-uniform grids and loss steps and uniform weights otherwise. Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "0": "uniform",
+    "1": "log time",
+    "2": "auto"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 2
+  },
+  {
+   "cat": "rc",
+   "var": "nStart",
+   "name": "Number of Starts RC",
+   "desc": "Number of start values of the nonlinear fit (time-constant spectrum, log-spaced and random); the start with the smallest validation error is kept. More starts are more robust and slower.",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": null,
+   "nested": true,
+   "optional": false,
+   "default": 5
+  },
+  {
+   "cat": "rc",
+   "var": "dep",
+   "name": "Dependent Rth RC",
+   "desc": "Selected thermal resistances depend on an operating parameter x (data column setup[\"dep\"], e.g. the volume flow, or T for the temperature of the output): R_k(x) = R0_k * f(x), tau_k = R_k(x) * C_k. Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "0": "off",
+    "1": "on"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 0
+  },
+  {
+   "cat": "rc",
+   "var": "depIdx",
+   "name": "Dependent Pairs RC",
+   "desc": "RC pairs (1-based, sorted by the time constant from fast to slow) whose resistance depends on x, several separated by \";\" (e.g. 3 or 2;3) or \"last\" for the slowest pair (usually the heat sink to coolant).",
+   "unit": null,
+   "type": "str",
+   "percent": false,
+   "options": null,
+   "nested": true,
+   "optional": false,
+   "default": "last"
+  },
+  {
+   "cat": "rc",
+   "var": "depLaw",
+   "name": "Dependence Law RC",
+   "desc": "Law of the dependent resistances with x0 = mean of x over the training data: linear R0*(1 + b*(x - x0)), power R0*(x/x0)^b (forced convection over volume flow, b approx. -0.5 ... -0.8), quadratic R0*(1 + b1*(x - x0) + b2*(x - x0)^2). Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "1": "linear",
+    "2": "power",
+    "3": "quadratic"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 2
+  },
+  {
+   "cat": "sf",
+   "var": "dep",
+   "name": "Dependent Rth SF",
+   "desc": "Coupled Cauer network (SF mode, method 2): selected ladder resistances depend on an operating parameter x (data column setup[\"dep\"], e.g. the volume flow, or T for the node temperature): R_ik(x) = R_ik * f(x). Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "0": "off",
+    "1": "on"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 0
+  },
+  {
+   "cat": "sf",
+   "var": "depIdx",
+   "name": "Dependent Stages SF",
+   "desc": "Cauer stages (1-based, from the junction to the reference) whose resistance depends on x for every source, several separated by \";\" or \"last\" for the stage to the reference (heat sink to coolant).",
+   "unit": null,
+   "type": "str",
+   "percent": false,
+   "options": null,
+   "nested": true,
+   "optional": false,
+   "default": "last"
+  },
+  {
+   "cat": "sf",
+   "var": "depLaw",
+   "name": "Dependence Law SF",
+   "desc": "Law of the dependent ladder resistances (x0 = mean of x over the training data): linear R0*(1 + b*(x - x0)), power R0*(x/x0)^b, quadratic R0*(1 + b1*(x - x0) + b2*(x - x0)^2). Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "1": "linear",
+    "2": "power",
+    "3": "quadratic"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 2
   }
  ],
  "Par": [

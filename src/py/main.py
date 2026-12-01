@@ -28,6 +28,11 @@ V1.0: 07.11.2026, Pascal Schirmer
 
 V1.1: 07.11.2026, Pascal Schirmer
 - Figures are not opened anymore but saved as PNG files in results/<setup['name']>/ (non-interactive backend)
+
+V1.2: 01.12.2026, Pascal Schirmer
+- Training-only runs: missing validation data is replaced by the training data, missing testing data by a copy of
+  the training data (data['te']['src'] = 'train', results are labelled 'training fit')
+- Non-uniform time grids (Exp.gen.grid = 2) are only allowed for the Foster (RC) and nodal network (SF) models
 """
 
 #######################################################################################################################
@@ -126,6 +131,16 @@ def main(setup, path):
     except (OSError, KeyError, ValueError) as e:
         sys.exit('ERROR: Configuration could not be loaded (' + str(e) + ')')
     data = loadData(para, setup, path)
+    if data['vl'] is None:
+        data['vl'] = dict(data['tr'])
+    if data['te'] is None:
+        data['te'] = dict(data['tr'])
+        data['te']['src'] = 'train'
+    setup['teSrc'] = data['te'].get('src', 'test')
+    other = [k[3:] for k in ('selSS', 'selPO', 'selPS', 'selML', 'selDL', 'selPI') if setup[k] != 0]
+    if not all(data[s].get('uni', True) for s in ('tr', 'te', 'vl')) and len(other) > 0:
+        sys.exit('ERROR: The time grid is not uniform (Exp.gen.grid = 2), but the models ' + ', '.join(other) +
+                 ' need a constant sampling time; use Exp.gen.grid = 1 (resampling) or only the RC/SF models')
     if data['tr']['Dim'] < 2 and (setup['selPO'] != 0 or setup['selPS'] != 0):
         sys.exit('ERROR: 1D data input and 2D/3D model')
     _banner("END: Loading Para and Data")

@@ -51,6 +51,17 @@ import torch
 #######################################################################################################################
 # Additional Functions
 #######################################################################################################################
+def _cols(d, cols):
+    out = dict(d)
+    for k in ('y', 'r', 'off'):
+        if k in out and np.ndim(out[k]) == 2:
+            out[k] = np.asarray(out[k])[:, cols]
+    for k in ('y2', 'r2', 'off2'):
+        if k in out and isinstance(out[k], list):
+            out[k] = [np.atleast_2d(np.asarray(v).T).T[:, cols] for v in out[k]]
+    return out
+
+
 def _first(d):
     out = dict(d)
     for k in ('y', 'X', 'r', 'off'):
@@ -104,6 +115,8 @@ def testing(mdls, data, setup, para, path):
         # ==============================================================================
         pred[m['tag']] = _first(out) if m['siso'] else out
         grt[m['tag']] = _first(data['te']) if m['siso'] else dict(data['te'])
+        if not m['siso'] and 'chOut' in out:                               # Foster channels (pairs mode)
+            grt[m['tag']] = _cols(data['te'], out['chOut'])
 
     ###################################################################################################################
     # Return

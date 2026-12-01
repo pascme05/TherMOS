@@ -365,3 +365,96 @@ def coupled(M=4, Nr=2, names=None):
     b.append(_t(x0, yr + 22, "solid: junction couplings (all pairs) · dashed: couplings through the substrate / heat "
                              "sink (all pairs, neighbours drawn)", size=9))
     return _svg(''.join(b), 760, int(max(yr + 34, 250)))
+
+
+#######################################################################################################################
+# Foster options (RC mode)
+#######################################################################################################################
+def foster_dep(K=4, idx=(2,), var='Vdot', neg=()):
+    """
+    Foster chain with K pairs; the pairs idx (0-based) follow the dependence variable x (data column var or the
+    temperature 'T', drawn as a feedback loop from T_j), the pairs neg are drawn with a negative resistance.
+    """
+    K = int(max(1, min(K, 6)))
+    idx = [k for k in idx if 0 <= k < K]
+    b = []
+    x0, x1, yf = 30, 700, 112
+    xs = np.linspace(x0 + 40, x1 - 60, K + 1)
+    b.append(_t(x0, 18, "Foster network: K parallel RC pairs in series" + (" — highlighted pairs depend on x"
+                                                                          if idx else ""), size=10, it=True))
+    b.append(_arrow(x0 - 18, yf, x0 + 8, yf, HOT, 1.6) + _t(x0 - 22, yf - 8, "P", size=10, col=HOT))
+    b.append(_t(x0 + 10, yf - 8, "T_j", size=10, col=HOT) + _dot(x0 + 14, yf, HOT) + _l(x0 + 14, yf, xs[0], yf))
+    for i in range(K):
+        a, c = xs[i] + 8, xs[i + 1] - 8
+        col = HOT if i in idx else ('#7e2f8e' if i in neg else 'currentColor')
+        b.append(_l(xs[i], yf, a, yf) + _l(a, yf - 16, a, yf + 16) + _l(c, yf - 16, c, yf + 16) + _l(c, yf, xs[i + 1],
+                                                                                                         yf))
+        m, w = (a + c) / 2, min(30, (c - a) * 0.6)
+        b.append(_l(a, yf - 16, m - w / 2, yf - 16) + _r(m - w / 2, yf - 21, w, 10, 'none', col, 1.6 if i in idx
+                                                         else 1.1) + _l(m + w / 2, yf - 16, c, yf - 16))
+        lab = f"R{i + 1}(x)" if i in idx else (f"−R{i + 1}" if i in neg else f"R{i + 1}")
+        b.append(_t(m, yf - 26, lab, 'middle', 10, col=col))
+        b.append(_l(a, yf + 16, m - 3, yf + 16) + _l(m - 3, yf + 9, m - 3, yf + 23, w=1.8) +
+                 _l(m + 3, yf + 9, m + 3, yf + 23, w=1.8) + _l(m + 3, yf + 16, c, yf + 16))
+        b.append(_t(m, yf + 38, f"C{i + 1}", 'middle', 9))
+        b.append(_t(m, yf + 52, f"τ{_sub(i + 1)} = R{_sub(i + 1)}(x)·C{_sub(i + 1)}" if i in idx else
+                    f"τ{_sub(i + 1)}", 'middle', 9, col=col))
+        if i > 0:
+            b.append(_dot(xs[i], yf, r=2.2))
+    b.append(_l(xs[-1], yf, x1 - 30, yf) + _t(x1 - 26, yf + 4, "T_ref", size=10, col=COLD))
+    if idx:
+        xm = [(xs[i] + xs[i + 1]) / 2 for i in idx]
+        if var == 'T':
+            yb = yf - 62
+            b.append(_poly([x0 + 14, x0 + 14, xm[-1]], [yf - 4, yb, yb], HOT, 1.2, '4 3'))
+            for m in xm:
+                b.append(_arrow(m, yb, m, yf - 40, HOT, 1.2))
+            b.append(_t(x0 + 22, yb - 6, "x = T_j (absolute temperature): the resistance follows the temperature "
+                                         "it causes (fixed-point iteration)", size=9, col=HOT))
+        else:
+            yb = yf - 62
+            b.append(_r(xm[0] - 46, yb - 16, 92, 20, 'none', HOT, 1.2))
+            b.append(_t(xm[0], yb - 2, f"x = {var}", 'middle', 10, col=HOT))
+            for m in xm:
+                b.append(_arrow(xm[0], yb + 4, m, yf - 40, HOT, 1.2))
+    b.append(_t(x0, yf + 76, "R_k(x) = R_k0·f(x), C_k constant — so the time constant of a dependent pair changes "
+                             "with x as well; all other pairs stay fixed.", size=9))
+    return _svg(''.join(b), 720, int(yf + 86))
+
+
+def zth_matrix(n=2, mimo=2):
+    """Rows ΔT_j = Σ_i Zth_ji * P_i of n sources (mimo 1: only the diagonal is fitted, the rest is zero)."""
+    n = int(max(2, min(n, 3)))
+    b = []
+    bw, bh, gx, gy = 92, 30, 34, 16
+    x0, y0 = 20, 46
+    b.append(_t(10, 18, "Zth matrix (mimo = 2): every loss heats every temperature" if mimo == 2 else
+                "pairs (mimo = 1): each temperature is fitted to its own loss only", size=10, it=True))
+    for i in range(n):
+        b.append(_t(x0 + i * (bw + gx) + bw / 2, y0 - 8, f"loss P{_sub(i + 1)}", 'middle', 10, col=HOT))
+    xr = x0 + n * (bw + gx) - gx
+    for j in range(n):
+        y = y0 + j * (bh + gy)
+        for i in range(n):
+            x = x0 + i * (bw + gx)
+            diag = i == j
+            on = diag or mimo == 2
+            b.append(_r(x, y, bw, bh, HOT if diag else (BLUE if on else 'none'), 'currentColor' if on else '#999',
+                        1.0, 0.18 if on else 1.0, None if on else '3 3'))
+            b.append(_t(x + bw / 2, y + 19, f"Z{_sub(j + 1, i + 1)} * P{_sub(i + 1)}" if on else "0", 'middle', 10,
+                        col='currentColor' if on else '#999'))
+            if i < n - 1:
+                b.append(_t(x + bw + gx / 2, y + 20, "+", 'middle', 13))
+        b.append(_t(xr + 14, y + 20, "=", 'middle', 13) + _t(xr + 28, y + 20, f"ΔT{_sub(j + 1)}", size=11))
+    yb = y0 + n * (bh + gy) + 4
+    b.append(_r(x0, yb, 14, 10, HOT, op=0.18) + _t(x0 + 20, yb + 9, "self-heating Z_jj", size=9))
+    if mimo == 2:
+        b.append(_r(x0 + 150, yb, 14, 10, BLUE, op=0.18) + _t(x0 + 170, yb + 9, "cross-heating Z_ji (i ≠ j)",
+                                                                  size=9))
+    else:
+        b.append(_r(x0 + 150, yb, 14, 10, 'none', '#999', dash='3 3') + _t(x0 + 170, yb + 9,
+                                                                          "not modelled (cross-heating ignored)",
+                                                                          size=9))
+    b.append(_t(x0, yb + 28, "* = convolution: ΔT(t) = ∫ dZ(t − s)/dt · P(s) ds, i.e. the Foster network of that "
+                             "entry driven by its loss", size=9))
+    return _svg(''.join(b), int(xr + 70), int(yb + 36), maxw=600)

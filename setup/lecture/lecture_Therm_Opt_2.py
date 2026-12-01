@@ -82,6 +82,7 @@ setup['config'] = '/lecture/lecture_Therm_Opt_2'                                
 # ------------------------------------------
 setup['plotOut'] = 2                                                                                                     # (0): model output is not plotted, (1): model output is plotted, (2): plotting one figure per output
 setup['plotMdl'] = 0                                                                                                     # (0): model structure is not plotted, (1): model structure is plotted
+setup['plotLog'] = 2                                                                                                     # time axis: (0): linear, (1): logarithmic, (2): auto (log for non-uniform grids over > 2 decades)
 setup['featRank'] = 0                                                                                                    # (0): No feature ranking, (1): feature ranking
 setup['save'] = 0                                                                                                        # (0): output data not saved, (1): output data saved
 
@@ -107,13 +108,13 @@ setup['datSep'] = 3                                                             
 # ------------------------------------------
 # File based
 setup['trFile'] = ['motorTemp']                                                                                          # list of training files (strings) at least one
-setup['teFile'] = 'motorTemp'                                                                                            # testing file (string) exactly one
-setup['vlFile'] = ['motorTemp']                                                                                          # list of validation files (strings) at least one
+setup['teFile'] = 'motorTemp'                                                                                            # testing file (string), '': no testing data (training fit)
+setup['vlFile'] = ['motorTemp']                                                                                          # list of validation files (strings), []: training data used
 
 # Sheet based
 setup['trSheet'] = ['OP1', 'OP2']                                                                                        # list of training sheets (strings) at least one
-setup['teSheet'] = 'OP3'                                                                                                 # testing sheet (string) exactly one
-setup['vlSheet'] = ['OP3']                                                                                               # list of validation sheets (strings) at least one
+setup['teSheet'] = 'OP3'                                                                                                 # testing sheet (string), '': no testing data (training fit)
+setup['vlSheet'] = ['OP3']                                                                                               # list of validation sheets (strings), []: training data used
 
 # ID based
 setup['trID'] = []                                                                                                       # list of training IDs (if empty all remaining ones are used)
@@ -130,6 +131,7 @@ setup['rVl'] = 0.2                                                              
 setup['inp'] = ['Ta', 'Tc', 'Us', 'Is', 'Tm', 'Wm']                                                                      # list of input feature (strings) "Ta", "Tc", "Us", "Is", "Ss", "Tm", "Wm", "Iw"
 setup['out'] = ['T_sw', 'T_rm']                                                                                          # list of temperature outputs (strings)
 setup['ref'] = ['Tc', 'Tc']                                                                                              # list of reference temperatures (strings)
+setup['dep'] = ''                                                                                                        # data column of the operating parameter x of dependent Rth (e.g. 'Vdot'), 'T': node temperature, '': none
 
 # ==============================================================================
 # Model

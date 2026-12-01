@@ -25,6 +25,10 @@ V1.0: 07.11.2026, Pascal Schirmer
 - Python port of padData.m
 - Pad values are taken per channel (legacy: first element of channel 1 for all channels, output padded with zero,
   F-D7), the profile lengths Nt are updated
+
+V1.1: 01.12.2026, Pascal Schirmer
+- Non-uniform time grids (Exp.gen.grid = 2) are not padded (warning), the dependence variable p2 is padded with its
+  first value
 """
 
 #######################################################################################################################
@@ -68,6 +72,9 @@ def padData(data, para, legacy=0):
     ###################################################################################################################
     # Calculation
     ###################################################################################################################
+    if pad > 0 and not data.get('uni', True):
+        print('WARN: Padding skipped, the time grid is not uniform')
+        return data
     if pad > 0:
         print('INFO: Adding padding samples %d' % pad)
         yMode = 'zero' if legacy == 1 else 'first'
@@ -80,6 +87,9 @@ def padData(data, para, legacy=0):
         data['y2'] = [_pad(y, pad, yMode) for y in data['y2']]
         data['r2'] = [_pad(r, pad, rMode) for r in data['r2']]
         data['off2'] = [_pad(o, pad, rMode) for o in data['off2']]
+        if data.get('p2') is not None:
+            data['p2'] = [_pad(p, pad, 'first') for p in data['p2']]
+            data['p'] = np.concatenate(data['p2'], axis=0)
         data['t2'] = [np.arange(len(t) + pad) * Ts for t in data['t2']]
         data['Nt'] = [n + pad for n in data['Nt']]
 

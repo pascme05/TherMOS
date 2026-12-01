@@ -51,7 +51,7 @@ Every page has the views below:
 
 | Mode | Model | Variants | Data | Theory explorer |
 |---|---|---|---|---|
-| RC | Foster network with K RC pairs, output-error fit | – | 1D | Fit of K = 1…6 pairs to a known 4-pair heat path; Z_th, error over K |
+| RC | Foster network with K RC pairs (pairs or Zth matrix), robust fit on any time grid | – | 1D | Fit of K = 1…6 pairs to a known 4-pair heat path; Z_th, error over K |
 | SS | Linear state space (N4SID/MOESP, optional output-error refinement) | – | 1D | Identification of a 3-node chain; singular values, poles, step test |
 | SF | Coupled Cauer network: one ladder per heat source, couplings at every stage, fitted to any profiles (sub-mode 1: nodal Foster from single-source experiments) | – | 1D | Full bridge with 4 chips; self- and cross-heating, R_th matrix |
 | PO | POD-Galerkin, 6 calibration protocols | – | 2D | DBC board with two chips; energy, modes, error over K, effect of the cooling term h_v |
@@ -59,6 +59,23 @@ Every page has the views below:
 | ML | Static regression on (rolled) features | LR, tree, SVR, GPR, ensemble, MLP | 1D | Linear regression with and without EWMA features |
 | DL | CNN / LSTM / CNN + LSTM on windows | 3 networks | 1D | **Architecture diagram from the network code** (layers, shapes, parameters), windows over a profile |
 | PI | CNN + LSTM with a physics loss | – | 1D | **Network and loss graph** (data loss + residual of the lumped stator model), residual explorer |
+
+**Foster (RC) and Cauer (SF) options**
+
+| Setting | Where | Values | Use |
+|---|---|---|---|
+| Time grid | Parameters › Exp › gen › grid | 1 resample to Ts, 2 native grid | 2 keeps log-spaced data (e.g. Zth from 1 µs to 1000 s). Only RC and SF accept a non-uniform grid. |
+| Testing / validation data | Setup › Data | empty = '(none)' | Without testing data the model is evaluated on its training data ("training fit"). |
+| Time axis | Setup › plotLog | 0 linear, 1 log, 2 auto | Auto = log for non-uniform grids spanning more than 2 decades. |
+| Channels | Parameters › rc › mimo | 1 pairs, 2 matrix | 2 fits T_j = Σ_i Zth_ji * P_i (self- and cross-heating). |
+| Negative Rth | Parameters › rc › neg | 0 R ≥ 0, 1 signed | Signed R describe delayed rises (cross-coupling); the network is then not physical. |
+| Residual weight, starts | Parameters › rc › wLog, nStart | 0 uniform, 1 log time, 2 auto; number of starts | Robust fit: R solved linearly, ordered τ, spectrum start + multi-start. |
+| Dependent Rth | Setup › Dependence variable; Parameters › rc/sf › dep, depIdx, depLaw | column or 'T'; 0/1; e.g. `3`, `1;3`, `last`; 1 linear, 2 power, 3 quadratic | Only the selected Foster pairs / Cauer stages follow R = R0·f(x; b), x0 = mean of x in the training data. |
+
+The Results page shows the Foster table per channel (negative R marked), Zth_ji over log time and the fitted laws
+R(x) with the training range of x. Tutorials: *Zth over nine decades*, *Negative Rth*, *Zth matrix*, *Heat sink
+resistance that depends on the coolant flow*, *Coupled Cauer network with a time-varying coolant flow* (data:
+`setup/tutorial/genFosterData.py`, known true values).
 
 **Network view of the DL mode**
 - Shows the network that will be trained: parameters, receptive field, output shape, a layer table (output shape and
@@ -309,7 +326,8 @@ The board designer builds a finite-volume model of a board with chips. The model
 ## 7. Tutorials
 
 *Help › Tutorials* lists guided scenarios: at least one per mode, a board → PO workflow, a grid search, an
-optimisation and a feature selection. *Load* sets the configuration of the tutorial (or the settings of the Study or
+optimisation, a feature selection and five Foster/Cauer scenarios (log-spaced data, negative Rth, Zth matrix,
+flow-dependent Rth). *Load* sets the configuration of the tutorial (or the settings of the Study or
 board page) and opens the page. *What you should see* contains numbers from real runs of the tutorial
 configurations. The configs are in `config/gui/tutorials/`; regenerate them with `python -m gui.core.tutorials`.
 

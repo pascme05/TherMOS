@@ -39,6 +39,22 @@ from plotly.subplots import make_subplots
 #######################################################################################################################
 # 1D
 #######################################################################################################################
+def _files(G):
+    """Selected data sets (testing first; empty testing/validation entries = not used)."""
+    return [n for n in dict.fromkeys([G.get('teFile')] + list(G.get('trFile') or []) + list(G.get('vlFile') or []))
+            if n]
+
+
+def _role(G, n, what):
+    """Label suffix of a data set or sheet (what = 'File' or 'Sheet'): its use (train / validation / test)."""
+    tag = []
+    for lab, k in (('train', 'tr'), ('validation', 'vl'), ('test', 'te')):
+        v = G.get(f'{k}{what}')
+        if n == v or (isinstance(v, list) and n in v):
+            tag.append(lab)
+    return (' · ' + ', '.join(tag)) if tag else ''
+
+
 def _profile(df, G, key):
     """Rows of one profile (ID) of a 1D table."""
     if 'id' not in df.columns:
@@ -54,18 +70,19 @@ def _profile(df, G, key):
 def view1d(cfg, key):
     G = cfg[A.RUN_SECTION]
     fmt_, sep = G.get('format', 'mat'), int(G.get('datSep', 1))
-    files = list(dict.fromkeys([G.get('teFile')] + list(G.get('trFile') or []) + list(G.get('vlFile') or [])))
+    files = _files(G)
     c1, c2 = st.columns(2)
     with c1:
-        name = st.selectbox("Data set", files, key=f"{key}|file",
-                            format_func=lambda n: n + (' · test' if n == G.get('teFile') else ''))
+        name = st.selectbox("Data set", files, key=f"{key}|file", format_func=lambda n: n + _role(G, n, 'File'))
     inf = dataset.info(name, fmt_)
     sheet = None
     with c2:
         if inf.get('sheets'):
             sheets = inf['sheets']
-            sheet = st.selectbox("Sheet", sheets, key=f"{key}|sheet",
-                                 index=sheets.index(G['teSheet']) if G.get('teSheet') in sheets else 0)
+            first = ([G['teSheet']] if G.get('teSheet') else []) + list(G.get('trSheet') or [])
+            first = [v for v in first if v in sheets]
+            sheet = st.selectbox("Sheet", sheets, key=f"{key}|sheet", format_func=lambda n: n + _role(G, n, 'Sheet'),
+                                 index=sheets.index(first[0]) if first else 0)
     df = dataset.table(name, fmt_, sheet)
     if sep == 3 or 'id' in df.columns:
         df, _ = _profile(df, G, key)
@@ -74,30 +91,58 @@ def view1d(cfg, key):
     inp = [c for c in (G.get('inp') or []) if c in df.columns]
     out = [c for c in (G.get('out') or []) if c in df.columns]
     ref = [c for c in (G.get('ref') or []) if c in df.columns]
+    dep = G.get('dep') or ''
+    dep = dep if isinstance(dep, str) and dep in df.columns else ''
     if not inp and not out:
         st.warning("None of the selected channels is in this data set (Setup › Data › Channels).")
         return
     s = max(1, len(t) // 5000)
-    fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.07,
-                        subplot_titles=("Inputs", "Outputs and references"))
+    nr = 3 if dep else 2
+    fig = make_subplots(rows=nr, cols=1, shared_xaxes=True, vertical_spacing=0.07,
+                        row_heights=[0.37, 0.43, 0.2] if dep else None,
+                        subplot_titles=("Inputs", "Outputs and references")
+                        + ((f"Dependence variable x = {dep} (the selected Rth depend on it)",) if dep else ()))
     for i, c in enumerate(inp):
         fig.add_trace(line(t[::s], df[c].to_numpy(dtype=float)[::s], c, i), 1, 1)
     for i, c in enumerate(out):
         fig.add_trace(line(t[::s], df[c].to_numpy(dtype=float)[::s], c, i + len(inp)), 2, 1)
     for i, c in enumerate(ref):
         fig.add_trace(line(t[::s], df[c].to_numpy(dtype=float)[::s], c, i + len(inp) + len(out), dash='dot'), 2, 1)
+    if dep:
+        fig.add_trace(line(t[::s], df[dep].to_numpy(dtype=float)[::s], dep, 6), 3, 1)
+        fig.update_yaxes(title_text=dep, row=3, col=1)
     fig.update_yaxes(title_text="Input (W, A, V, …)", row=1, col=1)
     fig.update_yaxes(title_text="Temperature (°C)", row=2, col=1)
-    fig.update_xaxes(title_text="Time (s)", row=2, col=1)
-    show(fig, height=560, key=f"{key}|ts", info="**Raw input data of the selected profile.** Top: model inputs "
-         "(usually losses in W), bottom: temperatures to be predicted (solid) and references (dotted). The model "
-         "can only learn the dynamics that are excited here: a single step identifies the time constants, a "
-         "random load profile also the coupling between the inputs.")
     dt = np.diff(t)
-    st.caption(f"{len(t)} samples · {fmt(t[-1] if len(t) else 0)} s · sampling {fmt(np.median(dt) if len(dt) else 0)} s "
-               f"(resampled to Ts = {fmt(cfg['Exp']['gen']['Ts'])} s for the models)")
+    uni = len(dt) < 2 or np.ptp(dt) <= 1e-6 * max(np.max(np.abs(dt)), 1e-12)
+    tp = t[t > 0]
+    mode = int(G.get('plotLog', 2) or 0)
+    logT = mode == 1 or (mode == 2 and not uni and len(tp) > 1 and np.log10(tp.max() / tp.min()) > 2)
+    fig.update_xaxes(title_text="Time (s, log scale)" if logT else "Time (s)", row=nr, col=1)
+    if logT:
+        fig.update_xaxes(type='log')
+    show(fig, height=700 if dep else 560, key=f"{key}|ts", info="**Raw input data of the selected profile.** Top: "
+         "model inputs (usually losses in W), middle: temperatures to be predicted (solid) and references (dotted)"
+         + (f", bottom: the dependence variable {dep} (Setup › Data › dep) — the selected Rth of the Foster/Cauer "
+            "model follow it (Parameters › rc/sf › dep)" if dep else "") + ". The model can only learn the "
+         "dynamics that are excited here: a single step identifies the time constants, a random load profile also "
+         "the coupling between the inputs" + (", and only profiles with different x identify the dependence law"
+                                              if dep else "")
+         + "." + (" Log time axis: the samples are log-spaced, so every decade of time is visible." if logT else ""))
+    grid = int(cfg['Exp']['gen'].get('grid', 1) or 1)
+    st.caption(f"{len(t)} samples · {fmt(t[-1] if len(t) else 0)} s · sampling "
+               + (f"{fmt(np.median(dt) if len(dt) else 0)} s (uniform)" if uni else
+                  f"{fmt(np.min(dt[dt > 0]) if np.any(dt > 0) else 0)} … {fmt(np.max(dt))} s (non-uniform)")
+               + (" · native time grid kept for the models (Exp › gen › grid = 2)" if grid == 2 else
+                  f" · resampled to Ts = {fmt(cfg['Exp']['gen']['Ts'])} s for the models"))
+    if dep:
+        x = df[dep].to_numpy(dtype=float)
+        st.caption(f"Dependence variable {dep}: {fmt(np.nanmin(x))} … {fmt(np.nanmax(x))} in this profile"
+                   + (" (constant here — the training profiles must differ in x to identify the law)"
+                      if np.ptp(x) == 0 else " (changes within the profile)"))
+    cols = inp + out + ref + ([dep] if dep else [])
     with st.expander("Statistics"):
-        table(df[inp + out + ref].describe().T, height=40 + 35 * len(inp + out + ref))
+        table(df[cols].describe().T, height=40 + 35 * len(cols))
 
 
 #######################################################################################################################
@@ -105,9 +150,8 @@ def view1d(cfg, key):
 #######################################################################################################################
 def view_field(cfg, key):
     G = cfg[A.RUN_SECTION]
-    files = list(dict.fromkeys([G.get('teFile')] + list(G.get('trFile') or []) + list(G.get('vlFile') or [])))
-    name = st.selectbox("Data set", files, key=f"{key}|ffile",
-                        format_func=lambda n: n + (' · test' if n == G.get('teFile') else ''))
+    files = _files(G)
+    name = st.selectbox("Data set", files, key=f"{key}|ffile", format_func=lambda n: n + _role(G, n, 'File'))
     D = dataset.field(name)
     g = np.asarray(D['geo'], dtype=float)
     X, y = np.asarray(D['X'], dtype=float), np.asarray(D['y'], dtype=float)
@@ -177,12 +221,16 @@ def view_field(cfg, key):
 #######################################################################################################################
 def view(cfg, key='inp'):
     G = cfg[A.RUN_SECTION]
-    if not G.get('teFile'):
+    files = _files(G)
+    if not files:
         st.info("Select the data sets on the Setup page.")
         return
-    inf = dataset.info(G['teFile'], G.get('format', 'mat'))
+    if not G.get('teFile'):
+        st.caption(":material/info: No testing data selected: the model is evaluated on its training data "
+                   "(training fit).")
+    inf = dataset.info(files[0], G.get('format', 'mat'))
     if inf['kind'] in ('missing', 'error'):
-        st.warning(f"Data set '{G['teFile']}' not found under data/ ({inf.get('error', 'missing')}).")
+        st.warning(f"Data set '{files[0]}' not found under data/ ({inf.get('error', 'missing')}).")
         return
     if inf['kind'] == '1D':
         view1d(cfg, key)

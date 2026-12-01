@@ -133,10 +133,15 @@ def _multi(G, var, label, opts, help):
                             accept_new_options=True)
 
 
-def _single(G, var, label, opts, help):
+def _single(G, var, label, opts, help, none=None):
     cur = G.get(var)
+    cur = '' if cur is None or isinstance(cur, (list, tuple)) else cur
+    opts = ([''] if none else []) + opts
     opts = opts if cur in opts else [cur] + opts
-    G[var] = st.selectbox(label, opts, index=opts.index(cur), key=f"g|{var}", help=help, accept_new_options=True)
+    if none:
+        help = help + f" Empty: {none}."
+    G[var] = st.selectbox(label, opts, index=opts.index(cur), key=f"g|{var}", help=help, accept_new_options=True,
+                          format_func=lambda v: '(none)' if v == '' else str(v))
 
 
 def _ints(G, var, label, help):
@@ -176,16 +181,18 @@ def data_form(cfg):
     with c[0]:
         _multi(G, 'trFile', "Training", names, hf)
     with c[1]:
-        _multi(G, 'vlFile', "Validation", names, hf)
+        _multi(G, 'vlFile', "Validation", names, hf + " Empty: the training data is used for validation.")
     with c[2]:
-        _single(G, 'teFile', "Testing", names, hf)
-    inf = dataset.info(G['teFile'], fmt)
+        _single(G, 'teFile', "Testing", names, hf, none="no testing data, the model is evaluated on the training "
+                                                       "data (training fit)")
+    teName = G['teFile'] or (_lst(G.get('trFile')) or [''])[0]
+    inf = dataset.info(teName, fmt)
     if inf['kind'] in ('missing', 'error'):
-        st.warning(f"Testing data set '{G['teFile']}.{fmt}' not found under data/ — the run will stop.")
+        st.warning(f"Data set '{teName}.{fmt}' not found under data/ — the run will stop.")
     elif inf['kind'] != '1D' and int(G['datDim']) == 1:
-        st.info(f"'{G['teFile']}' is a {inf['kind']} field: set Dimension to {inf['kind']} for PO/PS.")
+        st.info(f"'{teName}' is a {inf['kind']} field: set Dimension to {inf['kind']} for PO/PS.")
     elif inf['kind'] == '1D' and int(G['datDim']) > 1:
-        st.warning(f"'{G['teFile']}' contains 1D signals, but Dimension is {G['datDim']}D.")
+        st.warning(f"'{teName}' contains 1D signals, but Dimension is {G['datDim']}D.")
 
     # Sheets, IDs, ratio
     if sep == 2:
@@ -195,14 +202,16 @@ def data_form(cfg):
         with c[0]:
             _multi(G, 'trSheet', "Training", sh, "Sheets of the training files.")
         with c[1]:
-            _multi(G, 'vlSheet', "Validation", sh, "Sheets of the validation files.")
+            _multi(G, 'vlSheet', "Validation", sh, "Sheets of the validation files. Empty: the training sheets "
+                                                   "are used for validation.")
         with c[2]:
-            _single(G, 'teSheet', "Testing", sh, "Sheet of the testing file.")
+            _single(G, 'teSheet', "Testing", sh, "Sheet of the testing file.", none="no testing data, the model is "
+                                                                                 "evaluated on the training data")
     elif sep == 3:
         st.markdown("**Profile IDs**")
         ids = inf.get('ids', [])
         if ids:
-            st.caption(f"IDs in '{G['teFile']}': {', '.join(map(str, ids[:60]))}{' …' if len(ids) > 60 else ''}")
+            st.caption(f"IDs in '{teName}': {', '.join(map(str, ids[:60]))}{' …' if len(ids) > 60 else ''}")
         c = st.columns(3)
         with c[0]:
             _ints(G, 'trID', "Training", "Comma separated; empty = all IDs not used for validation/testing.")
@@ -223,7 +232,7 @@ def data_form(cfg):
     if int(G['datDim']) == 1:
         st.markdown("**Channels**")
         cols = [x for x in inf.get('cols', []) if x not in ('time', 'time_id', 'id')]
-        c = st.columns(3)
+        c = st.columns(4)
         with c[0]:
             _multi(G, 'inp', "Inputs (losses)", cols, "Input channels, usually power losses (W).")
         with c[1]:
@@ -231,9 +240,13 @@ def data_form(cfg):
         with c[2]:
             _multi(G, 'ref', "References", cols, "Reference temperatures (e.g. coolant), one per output, used by "
                                                  "'Initialise Zero = 3'.")
+        with c[3]:
+            _single(G, 'dep', "Dependence variable", ['T'] + cols,
+                    "Operating parameter x of resistances that depend on it (Parameters rc/sf: dep = 1), e.g. the "
+                    "volume flow; 'T' = the temperature of the node itself.", none="no dependent resistances")
         miss = [x for x in _lst(G['inp']) + _lst(G['out']) if cols and x not in cols]
         if miss:
-            st.warning(f"Not in '{G['teFile']}': {', '.join(map(str, miss))}")
+            st.warning(f"Not in '{teName}': {', '.join(map(str, miss))}")
 
 
 #######################################################################################################################

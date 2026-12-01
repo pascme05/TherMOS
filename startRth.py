@@ -82,6 +82,7 @@ setup['config'] = '/default/defaultRth'                                         
 # ------------------------------------------
 setup['plotOut'] = 1                                                                                                     # (0): model output is not plotted, (1): model output is plotted, (2): plotting one figure per output
 setup['plotMdl'] = 0                                                                                                     # (0): model structure is not plotted, (1): model structure is plotted
+setup['plotLog'] = 2                                                                                                     # time axis: (0): linear, (1): logarithmic, (2): auto (log for non-uniform grids over > 2 decades)
 setup['featRank'] = 0                                                                                                    # (0): No feature ranking, (1): feature ranking
 setup['save'] = 0                                                                                                        # (0): output data not saved, (1): output data saved
 
@@ -107,13 +108,13 @@ setup['datSep'] = 2                                                             
 # ------------------------------------------
 # File based
 setup['trFile'] = ['dataRth_Matrix']                                                                                     # list of training files (strings) at least one
-setup['teFile'] = 'dataRth_Matrix'                                                                                       # testing file (string) exactly one
-setup['vlFile'] = ['dataRth_Matrix']                                                                                     # list of validation files (strings) at least one
+setup['teFile'] = 'dataRth_Matrix'                                                                                       # testing file (string), '': no testing data (training fit)
+setup['vlFile'] = ['dataRth_Matrix']                                                                                     # list of validation files (strings), []: training data used
 
 # Sheet based
 setup['trSheet'] = ['Load-3', 'Load-4', 'Load-5', 'Load-6']                                                              # list of training sheets (strings) at least one
-setup['teSheet'] = 'Load-2'                                                                                              # testing sheet (string) exactly one
-setup['vlSheet'] = ['Load-2']                                                                                            # list of validation sheets (strings) at least one
+setup['teSheet'] = 'Load-2'                                                                                              # testing sheet (string), '': no testing data (training fit)
+setup['vlSheet'] = ['Load-2']                                                                                            # list of validation sheets (strings), []: training data used
 
 # ID based
 setup['trID'] = []                                                                                                       # list of training IDs (if empty all remaining ones are used)
@@ -130,6 +131,7 @@ setup['rVl'] = 0.2                                                              
 setup['inp'] = ['Pv1', 'Pv2', 'Pv3', 'Pv4']                                                                              # list of input feature (strings)
 setup['out'] = ['T1', 'T2', 'T3', 'T4']                                                                                  # list of temperature outputs (strings)
 setup['ref'] = ['Tc1', 'Tc2', 'Tc3', 'Tc4']                                                                              # list of reference temperatures (strings)
+setup['dep'] = ''                                                                                                        # data column of the operating parameter x of dependent Rth (e.g. 'Vdot'), 'T': node temperature, '': none
 
 # ==============================================================================
 # Model

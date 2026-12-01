@@ -14,9 +14,11 @@
 # Function Description
 #######################################################################################################################
 """
-Tutorials of the GUI (Help › Tutorials): at least one per operating mode, the board designer → PO workflow and the
-studies (grid search, optimisation, feature selection). The numbers under 'look' come from runs of exactly these
-configurations (07.11.2026, Python version, corrected numerics unless stated). Extra keys: 'page' (page the tutorial
+Tutorials of the GUI (Help › Tutorials): at least one per operating mode, the board designer → PO workflow, the
+studies (grid search, optimisation, feature selection) and the Foster/Cauer extensions (log-spaced data, training-only
+fits, negative Rth, Zth matrix, flow-dependent Rth; data from setup/tutorial/genFosterData.py). The numbers under
+'look' come from runs of exactly these configurations (07.11.2026, Foster/Cauer: 01.12.2026, Python version,
+corrected numerics unless stated). Extra keys: 'page' (page the tutorial
 opens: 'study' or a tool url), 'runMode' (operating mode of the config if 'mode' is not one), 'preset' (widget values
 of that page).
 """
@@ -92,6 +94,143 @@ TUTORIALS = [
          exercise=["Which source heats source 1 most, and by how much at 10 W?",
                    "Switch the sub-mode to *Nodal Foster* and compare the transient error (Trans column).",
                    "Reduce Mdl › sf › bnd to 10: which parameters stop at their bounds (warning in the log)?"]),
+
+    # ------------------------------------------
+    # RC / SF: Foster and Cauer extensions
+    # ------------------------------------------
+    dict(id='rc_logtime', mode='RC', level='Intermediate', minutes=10, base='tutorial_RC_log',
+         title="Zth over nine decades: log-spaced data and training-only fits",
+         story="A transient thermal impedance measurement (like a T3ster curve) is sampled logarithmically from 1 µs "
+               "to 1000 s: 20 points per decade, 182 samples in total. There is only this one curve — no "
+               "validation or test profile. The synthetic data come from a known Foster network "
+               "(R = 0.05 / 0.2 / 0.4 / 0.8 K/W, τ = 10 µs / 1 ms / 0.1 s / 100 s, see sheet 'truth').",
+         goals=["fit data on its native (log-spaced) time grid instead of resampling it",
+                "run with training data only (the result is a training fit)",
+                "read the time-constant warnings of the robust Foster fit"],
+         changes={},
+         steps=["Open *Setup*: training sheet Zth_log, the testing and validation sheets are empty (shown as "
+                "'(none)'), Parameters › Exp › Time Grid = 2 (native grid), RC order K = 4.",
+                "*Run* the mode (≈ 3 s) and open *Results*: the time axis is logarithmic, the title says "
+                "'training fit, no testing data'.",
+                "Compare the fitted R and τ (Foster table) with the true values in the sheet 'truth'.",
+                "Run again with Time Grid = 1 and Ts = 0.01 s (resampling) and compare."],
+         look="| Time grid | samples | fitted τ (s) | fitted R (K/W) | RMSE (K) | time |\n|---|---|---|---|---|---|\n"
+              "| native (2) | 182 | 1.0e-5, 1.0e-3, 0.100, 100.2 | 0.0501, 0.200, 0.400, 0.800 | 0.012 | 2.4 s |\n"
+              "| resampled, Ts = 0.01 s | 100 001 | 1.7e-3, 0.100, 99.6, 6.7e5 | 0.251, 0.399, 0.797, 3.94 | 0.017 "
+              "| 16 s |\n\n"
+              "- On the native grid all four pairs are recovered to better than 0.2 % (noise 0.2 %).\n"
+              "- Resampled to 10 ms, the two fast pairs (10 µs, 1 ms) are below the time step: they merge into one "
+              "pair with R = 0.251 K/W (= 0.05 + 0.2) and the fit warns that τ = 1.7 ms is not resolved. The "
+              "free 4th pair goes to τ = 6.7·10⁵ s (warning: longer than 3x the profile) — a sign that K = 3 "
+              "is enough for this data.\n"
+              "- The log-time weight (Parameters › rc › Residual Weight) gives the same result on the native "
+              "grid, because a log-spaced grid already has the same number of samples per decade.",
+         runs=[dict(label="resampled to Ts = 0.01 s", changes={'Exp.gen.grid': 1, 'Exp.gen.Ts': 0.01})],
+         exercise=["Set K = 3 on the native grid: which pair disappears, and how much does the RMSE grow?",
+                   "Set Residual Weight = 0 (uniform) with the resampled data: does the fit of the ms range change?"]),
+    dict(id='rc_negative', mode='RC', level='Advanced', minutes=10, base='tutorial_RC_neg',
+         title="Negative Rth for cross-coupling impedances",
+         story="Two chips share a substrate (coupled Cauer network). Only chip 1 is heated, and the temperature of "
+               "chip 2 rises with a delay: Zth_21 starts flat and has an S-shape. A Foster network with positive "
+               "resistances can only produce curves that rise immediately, while a pair (R, −R) with neighbouring "
+               "time constants produces exactly such a delay.",
+         goals=["fit a cross-coupling impedance with negative resistances", "know when negative Rth is allowed "
+                "(fit of Zth) and when not (physical network, Cauer conversion)"],
+         changes={},
+         steps=["Open *Setup*: input Pv1, output T2 (the unheated chip), training sheet Zth_cross (log-spaced, "
+                "training only).",
+                "*Run* with Parameters › rc › Negative Rth = 1 and K = 3, then with Negative Rth = 0.",
+                "Open *Results* › model figure: the Foster table marks negative resistances."],
+         look="| Negative Rth | fitted R (K/W) | fitted τ (s) | RMSE (K) | MAX (K) | FIT (%) |\n"
+              "|---|---|---|---|---|---|\n"
+              "| 0 (R ≥ 0) | 0, 0.158, 0.256 | 5.7e-4, 24.9, 234 | 0.053 | 0.12 | 96.6 |\n"
+              "| 1 (signed) | **−0.667**, 0.800, 0.280 | 7.6, 9.2, 212 | **0.005** | 0.02 | 99.7 |\n\n"
+              "- With R ≥ 0 the third pair is useless (R = 0, warning) — positive pairs cannot describe the delay.\n"
+              "- With signed R the pair −0.667 / +0.800 K/W at 7.6 s / 9.2 s forms the delayed rise and the error "
+              "drops by a factor of 10. Their sum (0.133 K/W) is the share of the coupling that arrives in the "
+              "first minute.\n"
+              "- The fit keeps the time constants at least a factor 1.2 apart, so two pairs cannot cancel each other "
+              "(R, −R with almost equal τ) — the warning 'minimum spacing' tells you that the pair is used as a "
+              "delay. The network is a pure fit: Cth = τ/R is not a capacitance.",
+         runs=[dict(label="R ≥ 0", changes={'Mdl.rc.neg': 0})],
+         exercise=["Fit the self-heating T1 instead (output T1, reference Tc1): does the fit still use negative R?",
+                   "Use K = 2 with negative R: is a delay still possible?"]),
+    dict(id='rc_matrix', mode='RC', level='Intermediate', minutes=10, base='tutorial_RC_mat',
+         title="Zth matrix of three coupled heat sources",
+         story="Three heat sources on a common heat sink are heated one at a time (sheets Mat-1 … Mat-3, 10 W each). "
+               "The model is tested on a drive-cycle-like profile with all three sources active (Mat-mix). The "
+               "data come from a coupled Cauer network whose steady-state Rth matrix is known: diagonal "
+               "1.007 / 0.864 / 1.095 K/W, coupling 0.22 … 0.28 K/W.",
+         goals=["model several losses and temperatures with Foster networks", "compare pairs (Pv_i → T_i) with the "
+                "full matrix T_j = Σ_i Zth_ji * Pv_i"],
+         changes={},
+         steps=["Open *Setup*: inputs Pv1–Pv3, outputs T1–T3, references Tc1–Tc3.",
+                "*Run* with Parameters › rc › Channels = 2 (matrix), then with Channels = 1 (pairs).",
+                "Open *Results* › model figure: Zth_ji over log time and (pairs > 16) the steady-state Rth matrix."],
+         look="| Channels | parameters | test MAE (K) | MAX (K) | FIT (%) | fit time |\n|---|---|---|---|---|---|\n"
+              "| 1 (pairs) | 18 | 3.16 | 7.42 | 13.2 | 4 s |\n| 2 (matrix) | 54 | **0.10** | 0.50 | 96.6 | 47 s |\n\n"
+              "- Pairs only see the self-heating: on the single-source sheets T1 rises in Mat-2 although Pv1 = 0, "
+              "so the training RMSE is ≈ 2 K and the test error 3 K.\n"
+              "- The matrix fit recovers the steady-state Rth matrix: T1 ← Pv1 = 1.005 K/W (true 1.007), "
+              "T1 ← Pv2 = 0.265 (0.266), T1 ← Pv3 = 0.221 (0.220).\n"
+              "- Cross-heating needs only two pairs (the fast pair gets R = 0, warning 'smaller K is sufficient'); "
+              "its time constants (80 … 300 s) are much slower than those of the self-heating (0.3 … 120 s).",
+         runs=[dict(label="pairs", changes={'Mdl.rc.mimo': 1})],
+         exercise=["Compare with the coupled Cauer network (mode SF, sub-mode 2) on the same data.",
+                   "Fit the matrix with K = 2: how much does the test error grow?"]),
+    dict(id='rc_flow', mode='RC', level='Advanced', minutes=10, base='tutorial_RC_flow',
+         title="Heat sink resistance that depends on the coolant flow",
+         story="A power module is cooled by a liquid cold plate. The convective resistance between the heat sink and "
+               "the coolant falls with the volume flow (forced convection, R ∝ V̇^-0.8), while the chip and the "
+               "solder layers do not change. The training profiles are measured at 2, 4 and 8 l/min, and the test "
+               "is at 6 l/min (an operating point that was not measured). True values: R = 0.1 / 0.3 / 0.2 K/W, "
+               "τ = 2 / 30 / 300 s at 4 l/min, exponent b = −0.8 for pair 3.",
+         goals=["let only one Rth of the network depend on an operating parameter",
+                "read the fitted law R(x) = R0·(x/x0)^b"],
+         changes={},
+         steps=["Open *Setup*: dependence variable = Vdot (column of the data), sheets Flow-2/4/8 (training) and "
+                "Flow-6 (test).",
+                "Parameters › rc: Dependent Rth = 1, Dependent Pairs = 3 (the slowest pair), Dependence Law = 2 "
+                "(power).",
+                "*Run*, then run again with Dependent Rth = 0.",
+                "Open *Results* › model figure: R3 over the flow, grey = training range."],
+         look="| Dependent Rth | fitted law | test MAE (K) | MAX (K) | FIT (%) | training RMSE (K) |\n"
+              "|---|---|---|---|---|---|\n"
+              "| 0 (constant) | – | 0.75 | 1.59 | 77.0 | 1.05 |\n"
+              "| 1 (pair 3, power) | R3 = 0.177·(V/4.67)^**−0.796** | **0.02** | 0.42 | 99.3 | 0.024 |\n\n"
+              "- x0 = 4.67 l/min is the mean flow of the training data; at 4 l/min the law gives R3 = 0.200 K/W "
+              "(true 0.2), and the exponent is −0.796 (true −0.8).\n"
+              "- The capacitance of pair 3 stays constant (1506 Ws/K), so its time constant follows the flow too: "
+              "τ3 = 267 s at 4.67 l/min, 300 s at 4 l/min.\n"
+              "- A constant network averages the three flows and is wrong at every operating point (MAE 0.75 K).",
+         runs=[dict(label="constant Rth", changes={'Mdl.rc.dep': 0})],
+         exercise=["Choose Dependence Law = 1 (linear): how well does it extrapolate to 1.5 l/min?",
+                   "Let pairs 2 and 3 depend on the flow (Dependent Pairs = 2;3): what exponent does pair 2 get?"]),
+    dict(id='sf_flow', mode='SF', level='Advanced', minutes=10, base='tutorial_SF_flow',
+         title="Coupled Cauer network with a time-varying coolant flow",
+         story="Two chips on a common heat sink; the pump changes the volume flow every 5 minutes between 2 and "
+               "8 l/min while the losses follow a load profile. In the coupled Cauer network only stage 3 of every "
+               "source (heat sink to coolant) depends on the flow, R = R0·(V̇/x0)^b (true b = −0.8). The network "
+               "is simulated exactly in every segment of constant flow.",
+         goals=["use a dependent resistance in the Cauer network", "see the effect of an operating parameter that "
+                "changes within a profile"],
+         changes={},
+         steps=["Open *Setup*: dependence variable Vdot, sheets FlowVar-1/2 (training) and FlowVar-3 (test).",
+                "Parameters › sf: Dependent Rth = 1, Dependent Stages = last, Dependence Law = 2.",
+                "*Run* (≈ 15 s), then run again with Dependent Rth = 0.",
+                "Open *Results* › model figure: Rth matrix at x0 and the stage-3 resistances over the flow."],
+         look="| Dependent Rth | b (source 1 / 2) | test MAE (K) | MAX (K) | FIT (%) |\n|---|---|---|---|---|\n"
+              "| 0 (constant) | – | 1.01 | 4.15 | 71.0 |\n"
+              "| 1 (stage 3, power) | **−0.812 / −0.786** | **0.02** | 0.11 | 99.5 |\n\n"
+              "- The fitted exponents match the true −0.8; the stage-3 resistance is 0.30 K/W at 4 l/min "
+              "(true 0.3) and drops to 0.17 K/W at 8 l/min.\n"
+              "- Without the dependence the network cannot follow the flow steps: the error is largest in the "
+              "transients (MAX 4.2 K).\n"
+              "- The fit first finds the constant network and then the law (three start values of b); this makes it "
+              "robust against a poor start.",
+         runs=[dict(label="constant Rth", changes={'Mdl.sf.dep': 0})],
+         exercise=["Use Dependent Stages = 2;3: is the dependence of stage 2 close to zero?",
+                   "Train only on FlowVar-1 — does b stay at −0.8?"]),
 
     # ------------------------------------------
     # PO

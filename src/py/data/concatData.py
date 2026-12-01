@@ -25,6 +25,10 @@ Outputs:    1) out:     concatenated data
 
 V1.0: 07.11.2026, Pascal Schirmer
 - Python port of concatData.m, idData is a dictionary {'u': [...], 'y': [...], 'Ts': Ts} (one entry per profile)
+
+V1.1: 01.12.2026, Pascal Schirmer
+- Non-uniform time grids: the concatenated time t is the cumulative real time of the profiles (uniform grids as
+  before); the dependence variable p (setup['dep']) is concatenated like the inputs (p2 per profile)
 """
 
 #######################################################################################################################
@@ -82,7 +86,7 @@ def concatData(data, setup, para):
     # ==============================================================================
     # Variables
     # ==============================================================================
-    out = {k: v for k, v in data.items() if k not in ('X', 'y', 'r', 't', 'sid')}
+    out = {k: v for k, v in data.items() if k not in ('X', 'y', 'r', 't', 'sid', 'p')}
 
     ###################################################################################################################
     # Calculation
@@ -103,7 +107,14 @@ def concatData(data, setup, para):
     out['r'] = np.concatenate(data['r'], axis=0)
     out['Nt'] = [len(t) for t in data['t']]
     out['id'] = np.concatenate([(i + 1) * np.ones(out['Nt'][i], dtype=int) for i in range(0, N)])
-    out['t'] = np.arange(sum(out['Nt'])) * Ts
+    if data.get('uni', True):
+        out['t'] = np.arange(sum(out['Nt'])) * Ts
+    else:
+        tEnd = np.cumsum([0.0] + [float(t[-1]) + Ts for t in data['t'][0:-1]])
+        out['t'] = np.concatenate([np.asarray(t, dtype=float) + t0 for t, t0 in zip(data['t'], tEnd)])
+    if data.get('p') is not None:
+        out['p2'] = data['p']
+        out['p'] = np.concatenate(data['p'], axis=0)
     if data.get('sid') is not None and len(data['sid']) == N:              # session (e.g. motor ID) per sample
         out['sid'] = np.concatenate([np.asarray(s, dtype=float) + 1e6 * (i + 1) for i, s in enumerate(data['sid'])])
 
