@@ -50,7 +50,7 @@ import matplotlib.pyplot as plt
 # ==============================================================================
 # Internal
 # ==============================================================================
-from src.py.general.calcDep import depFac, LAWS
+from src.py.general.calcDep import depNorm, depSweep, LAWS
 
 
 #######################################################################################################################
@@ -63,6 +63,28 @@ def _isStep(P, i):
         return False
     others = np.delete(P, i, axis=1) if P.shape[1] > 1 else np.zeros((len(P), 1))
     return bool(np.max(np.abs(others)) <= 1e-9 * abs(Pi[0]))
+
+
+def _plotDep(ax, items, dep, title):
+    """
+    Dependent resistances R(x1) on the axis ax: items = [(label, R0, b)]; two variables: one curve per level of x2
+    (dashed: minimum, solid: x0, dotted: maximum of x2 in the training data).
+    """
+    d = depNorm(dep)
+    ls = ['--', '-', ':']
+    for c, (lab, R0, b) in enumerate(items):
+        for n, (lv, x, f) in enumerate(depSweep(d, b)):
+            ax.plot(x, R0 * f, color='C%d' % (c % 10), ls=ls[n] if len(d['var']) > 1 else '-',
+                    label=lab + ', b = %s' % ', '.join('%.3g' % v for v in np.atleast_1d(b)) + (' (%s)' % lv
+                                                                                              if lv else ''))
+    lo, hi = d.get('xRange', [[v * 0.5, v * 1.5] for v in d['x0']])[0]
+    ax.axvspan(lo, hi, color='0.9', zorder=0)
+    ax.set_title('%s (%s law, grey: training range of %s)' % (title, ' x '.join(LAWS[v] for v in d['law']),
+                                                              d['var'][0]), fontsize=9)
+    ax.set_xlabel('Dependence variable x1 = %s' % d['var'][0])
+    ax.set_ylabel('Rth (K/W)')
+    ax.grid(True)
+    ax.legend(fontsize=7)
 
 
 def _plotFoster(data, m, setup):
@@ -141,20 +163,9 @@ def _plotFoster(data, m, setup):
         for (j, ins, k, R, tau, dep) in chs:
             if dep is None or dep.get('fitted', 0) != 1:
                 continue
-            lo, hi = dep.get('xRange', [dep['x0'] * 0.5, dep['x0'] * 1.5])
-            x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 200)
-            for n, i in enumerate(ins):
-                for q, kk in enumerate(dep['idx']):
-                    b = np.atleast_1d(dep['b'][n, q])
-                    ax[2].plot(x, R[n][kk] * depFac(x, dep['x0'], b, dep['law']),
-                               label='R%d %s <- %s, b = %s' % (kk + 1, name(nOut, j, 'T'), name(nIn, i, 'P'),
-                                                               ', '.join('%.3g' % v for v in b)))
-            ax[2].axvspan(lo, hi, color='0.9', zorder=0)
-            ax[2].set_title('Dependent Rth (%s law, grey: training range of x)' % LAWS[dep['law']], fontsize=9)
-            ax[2].set_xlabel('Dependence variable x = %s' % dep['var'])
-        ax[2].set_ylabel('Rth (K/W)')
-        ax[2].grid(True)
-        ax[2].legend(fontsize=7)
+            items = [('R%d %s <- %s' % (kk + 1, name(nOut, j, 'T'), name(nIn, i, 'P')), R[n][kk],
+                      np.atleast_1d(dep['b'][n, q])) for n, i in enumerate(ins) for q, kk in enumerate(dep['idx'])]
+            _plotDep(ax[2], items, dep, 'Dependent Rth')
     fig.tight_layout()
 
 
@@ -199,21 +210,9 @@ def plotMdl(data, mdls, setup):
             ax.set_xlabel('Heated Node (-)')
             ax.set_ylabel('Node (-)')
             if d:
-                lo, hi = d.get('xRange', [d['x0'] * 0.5, d['x0'] * 1.5])
-                x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 200)
-                for i in range(0, m['M']):
-                    for q, k in enumerate(d['idx']):
-                        b = np.atleast_1d(d['b'][i, q])
-                        axs[0, 1].plot(x, m['Rlad'][i, k] * depFac(x, d['x0'], b, d['law']),
-                                       label='R source %d, stage %d, b = %s' % (i + 1, k + 1,
-                                                                               ', '.join('%.3g' % v for v in b)))
-                axs[0, 1].axvspan(lo, hi, color='0.9', zorder=0)
-                axs[0, 1].set_title('Dependent ladder resistances (%s law, grey: training range of x)'
-                                    % LAWS[d['law']], fontsize=9)
-                axs[0, 1].set_xlabel('Dependence variable x = %s' % d['var'])
-                axs[0, 1].set_ylabel('Rth (K/W)')
-                axs[0, 1].grid(True)
-                axs[0, 1].legend(fontsize=7)
+                items = [('R source %d, stage %d' % (i + 1, k + 1), m['Rlad'][i, k], np.atleast_1d(d['b'][i, q]))
+                         for i in range(0, m['M']) for q, k in enumerate(d['idx'])]
+                _plotDep(axs[0, 1], items, d, 'Dependent ladder resistances')
             fig.tight_layout()
 
         # ==============================================================================

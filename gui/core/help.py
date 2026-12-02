@@ -257,6 +257,19 @@ HELP = {
         "slower fit, poorly identifiable parameters may drift.",
     'Mdl.sf.Nmax': "Coupled network: the training data are decimated to at most Nmax samples for the fit. More "
                    "samples = more accurate fast dynamics, longer fit.",
+    'Mdl.sf.cplTyp':
+        "Coupled network: element between stage k of two sources. 0 = resistance (cross-heating follows the "
+        "ladder time constants). 1 = one shared node per stage with its own heat capacity, all sources connected to "
+        "it (common base plate; parameters grow with M). 2 = RC section per pair: R – node with C to the reference – "
+        "R (material between two chips; delayed, S-shaped cross-heating of distant chips; 3 parameters per pair and "
+        "stage, needs data where the chips are heated separately). A capacitor directly between two nodes is not "
+        "offered: stored heat always refers to the reference temperature.",
+    'Mdl.rc.depLaw':
+        "Law per dependence variable, one entry for all or one per variable separated by ';' (e.g. 2;1 = power law "
+        "of the flow × linear law of the temperature): 1 linear, 2 power, 3 quadratic.",
+    'Mdl.sf.depLaw':
+        "Law per dependence variable of the dependent ladder resistances, one entry for all or one per variable "
+        "separated by ';' (e.g. 2;1): 1 linear, 2 power, 3 quadratic.",
     # ==================================================================================================================
     # Par: pre-processing
     # ==================================================================================================================
@@ -342,8 +355,7 @@ ACTIVE = {
     'Mdl.gen.Emax': lambda c: c['Mdl']['pod']['sel'] == 2 and _mode(c) in ('PO', 'PS'),
     'Mdl.gen.iterMax': lambda c: _mode(c) in ('SS', 'PS') and c['Mdl']['ss']['dis'] == 2,
     'Mdl.gen.opt': lambda c: _mode(c) in ('RC', 'SS', 'ML'),
-    'Mdl.gen.nSub': lambda c: c['Par']['loss']['bw'] == 1 or c['Par']['loss']['Rohm'] != 0 or
-    str(_run(c, 'dep', '')) == 'T',
+    'Mdl.gen.nSub': lambda c: c['Par']['loss']['bw'] == 1 or c['Par']['loss']['Rohm'] != 0,
     'Mdl.gen.err': lambda c: c['Par']['loss']['bw'] == 1 and _mode(c) == 'DL',
     'Mdl.rc.bc': lambda c: int(_run(c, 'legacy', 0)) == 1,
     'Mdl.rc.mimo': lambda c: _mode(c) == 'RC' and max(len(_run(c, 'inp', []) or []),
@@ -377,6 +389,7 @@ ACTIVE = {
     'Mdl.pinn.Tref': lambda c: int(c['Mdl']['pinn'].get('TrefSrc', 0) or 0) == 0,
     'Mdl.sf.bnd': lambda c: int(_run(c, 'selSF', 2) or 2) == 2,
     'Mdl.sf.Nmax': lambda c: int(_run(c, 'selSF', 2) or 2) == 2,
+    'Mdl.sf.cplTyp': lambda c: int(_run(c, 'selSF', 2) or 2) == 2,
     'Par.gen.err': lambda c: c['Par']['loss']['bw'] == 1,
     'Par.gen.eps': _loss,
     'Par.loss.Rslope': _loss, 'Par.loss.Rcon': _loss, 'Par.loss.Rohm': _loss, 'Par.loss.Tref': _loss,

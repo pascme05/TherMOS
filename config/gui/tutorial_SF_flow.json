@@ -44,7 +44,7 @@
       "nStart": 5,
       "dep": 0,
       "depIdx": "last",
-      "depLaw": 2
+      "depLaw": "2"
     },
     "ss": {
       "K": 3,
@@ -115,7 +115,8 @@
     "sf": {
       "dep": 1,
       "depIdx": "last",
-      "depLaw": 2
+      "depLaw": "2",
+      "cplTyp": 0
     }
   },
   "Par": {

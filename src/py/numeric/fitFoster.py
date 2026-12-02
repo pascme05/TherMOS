@@ -35,13 +35,19 @@ Every residual sample is weighted with w_i ∝ Δln(t_i) (its share of the logar
 not uniform or the profile is a loss step (wLog = 2, auto) or always (wLog = 1). Then the short time constants of a
 curve from µs to ks are fitted as well as the long ones.
 
-If selected resistances depend on an operating parameter x (fitFosterDep) the dependent pairs follow
-R_k(x) = R0_k·f(x; b) and τ_k(x) = τ0_k·f(x; b) (constant capacitance C_k = τ0_k/R0_k, see calcDep).
+If selected resistances depend on one or two operating parameters x (fitFosterDep) the dependent pairs follow
+R_k(x) = R0_k·f(x; b) and τ_k(x) = τ0_k·f(x; b) with f = Π_v f_v(x_v; b_v) (constant capacitance C_k = τ0_k/R0_k,
+see calcDep). The start values of R0 and b come from a regression of ln R of every training profile on its mean x
+(two variables: both together and each one alone, the best refined start is kept); the law is only fitted if the
+training profiles span enough independent operating points (rank check), strongly correlated variables are reported.
 
-Inputs:     1) prof:    list of profiles {'t': (Nt), 'P': (Nt x Nin), 'y': (Nt), 'x': (Nt) or None}
+Inputs:     1) prof:    list of profiles {'t': (Nt), 'P': (Nt x Nin), 'y': (Nt), 'x': (Nt x V) or None}
             2) K:       number of RC pairs per input
             3) opt:     options {'neg', 'wLog', 'nStart', 'iterMax', 'val' (validation profiles or None)}
 Outputs:    1) fit:     {'R': (Nin x K), 'tau': (Nin x K), 'cost', 'rmse', 'success', 'msg'}
+
+V1.1: 02.12.2026, Pascal Schirmer
+- Resistances that depend on two operating parameters (product law), rank check of the operating points
 """
 
 #######################################################################################################################
@@ -51,7 +57,7 @@ Outputs:    1) fit:     {'R': (Nin x K), 'tau': (Nin x K), 'cost', 'rmse', 'succ
 # Internal
 # ==============================================================================
 from src.py.numeric.simFoster import simFoster, isUniform
-from src.py.general.calcDep import depFac, depNum, LAWS
+from src.py.general.calcDep import depFacN, depNum, depNb, depNorm, LAWS
 
 # ==============================================================================
 # External
@@ -265,6 +271,40 @@ def fitFoster(prof, K, opt):
     return best
 
 
+def _depFeat(xm, dep):
+    """Regressors (E x (1 + nb)) of ln R vs. the mean values xm (E x V) of the profiles (start values of the law)."""
+    cols = [np.ones(len(xm))]
+    for v, law in enumerate(dep['law']):
+        if law == 2:
+            cols.append(np.log(np.maximum(xm[:, v], 1e-12) / max(abs(dep['x0'][v]), 1e-12)))
+        else:
+            d = xm[:, v] - dep['x0'][v]
+            cols += [d, d ** 2] if law == 3 else [d]
+    return np.stack(cols, axis=1)
+
+
+def _depStart(r, xm, dep, F, use=None):
+    """
+    Start values R0 and b (nb) of one resistance from the per-profile resistances r (E); use: index of the only
+    variable used (the coefficients of the other variable start at 0) or None (all variables).
+    """
+    law = dep['law']
+    if len(law) == 1 and law[0] != 2:                                       # one variable: polynomial in R (exact)
+        nb = depNum(law[0])
+        c = np.polyfit(xm[:, 0] - dep['x0'][0], r, nb)[::-1]
+        R0 = max(c[0], 1e-12)
+        return R0, c[1:nb + 1] / R0
+    pos = np.cumsum([1] + [depNum(v) for v in law])                         # first column of every variable in F
+    cols = [0] + [c for v in range(0, len(law)) if use is None or v == use for c in range(pos[v], pos[v + 1])]
+    c = np.zeros(F.shape[1])
+    c[cols] = np.linalg.lstsq(F[:, cols], np.log(r), rcond=None)[0]         # ln R = ln R0 + sum ln f_v (1st order)
+    b = []
+    for v in range(0, len(law)):
+        a = pos[v]
+        b += [c[a], c[a + 1] + c[a] ** 2 / 2] if law[v] == 3 else [c[a]]
+    return float(np.exp(c[0])), np.array(b)
+
+
 def fitFosterDep(prof, fit, dep, opt):
     ###################################################################################################################
     # Initialisation
@@ -273,49 +313,60 @@ def fitFosterDep(prof, fit, dep, opt):
     wLog = int(opt.get('wLog', 2))
     iterMax = int(opt.get('iterMax', 2000))
     Nin, K = fit['R'].shape
-    idx, law = dep['idx'], dep['law']
-    nb = depNum(law)
+    dep = depNorm(dep)
+    idx = dep['idx']
+    nb = depNb(dep)
     nd = len(idx)
     w = [weights(p['t'], p['P'], wLog) for p in prof]
-    x0 = float(np.mean(np.concatenate([p['x'] for p in prof])))
-    xm = np.array([np.mean(p['x']) for p in prof])
+    X = [np.asarray(p['x'], dtype=float).reshape(len(p['t']), -1) for p in prof]
+    x0 = [float(v) for v in np.mean(np.concatenate(X, axis=0), axis=0)]
+    xm = np.array([np.mean(x, axis=0) for x in X])                          # mean x of every profile (E x V)
     Rmax = 100 * _Rscale(prof)
-    dep = dict(dep, x0=x0)
+    dep = dict(dep, x0=x0, xRange=[[float(np.min(v)), float(np.max(v))] for v in xm.T])
+    prof = [dict(p, x=x) for p, x in zip(prof, X)]
+
+    def store(b):
+        return b[:, :, 0] if nb == 1 else b
 
     ###################################################################################################################
     # Start Values (per-profile resistances vs. mean x of the profile)
     ###################################################################################################################
     R0 = fit['R'].copy()
     b0 = np.zeros((Nin, nd, nb))
-    if len(np.unique(np.round(xm, 12))) < nb + 1:
-        print("WARN: The dependence variable %s does not vary enough between the training profiles (%d distinct mean "
-              "values, %d needed), the law is not fitted (b = 0)" % (dep['var'], len(np.unique(xm)), nb + 1))
-        return dict(fit, dep=dict(dep, b=b0[:, :, 0] if nb == 1 else b0, x0=x0, fitted=0))
+    F = _depFeat(xm, dep)
+    if np.linalg.matrix_rank(F) < nb + 1:
+        pts = np.unique(np.round(xm, 6), axis=0)
+        print("WARN: The dependence variable(s) %s do not vary enough between the training profiles (%d distinct "
+              "operating points%s, %d independent ones needed), the law is not fitted (b = 0)" %
+              (', '.join(dep['var']), len(pts), '' if len(dep['var']) == 1 else
+               ' or the variables change together', nb + 1))
+        return dict(fit, dep=dict(dep, b=store(b0), fitted=0))
+    if len(dep['var']) > 1:
+        rho = np.corrcoef(xm.T)[0, 1] if np.all(np.ptp(xm, axis=0) > 0) else 0.0
+        if abs(rho) > 0.9:
+            print("WARN: The mean values of %s and %s of the training profiles are strongly correlated (r = %.2f): the "
+                  "two laws are hard to separate, add profiles where only one of them changes" %
+                  (dep['var'][0], dep['var'][1], rho))
     Re = np.zeros((len(prof), Nin, K))
     for e, p in enumerate(prof):
         A, b = _design([p], fit['tau'], [w[e]])
         Re[e] = _solveR(A, b, neg, Rmax).reshape(Nin, K)
-    for i in range(0, Nin):
-        for n, k in enumerate(idx):
-            r = np.maximum(Re[:, i, k], 1e-12)
-            if law == 2:
-                c = np.polyfit(np.log(xm / x0), np.log(r), 1)
-                R0[i, k], b0[i, n, 0] = np.exp(c[1]), c[0]
-            else:
-                c = np.polyfit(xm - x0, r, nb)[::-1]
-                R0[i, k] = max(c[0], 1e-12)
-                b0[i, n] = c[1:nb + 1] / R0[i, k]
+    starts = []                                                             # all variables, then one at a time
+    for use in [None] + (list(range(0, len(dep['var']))) if len(dep['var']) > 1 else []):
+        Rs, bs = R0.copy(), b0.copy()
+        for i in range(0, Nin):
+            for n, k in enumerate(idx):
+                Rs[i, k], bs[i, n] = _depStart(np.maximum(Re[:, i, k], 1e-12), xm, dep, F, use)
+        starts.append((Rs, bs))
 
     ###################################################################################################################
     # Joint Output-Error Refinement
     ###################################################################################################################
-    # p = [v (ordered ln τ0), R0 (ln for positive / dependent pairs, signed otherwise), b]
+    # p = [v (ordered ln tau0), R0 (ln for positive / dependent pairs, signed otherwise), b]
     isLog = np.ones((Nin, K), dtype=bool) if neg == 0 else np.zeros((Nin, K), dtype=bool)
     isLog[:, idx] = True
-    if np.any(R0[:, idx] <= 0):
+    if np.any(starts[0][0][:, idx] <= 0):
         raise SystemExit('ERROR: A dependent RC pair has a negative resistance; select a pair with R > 0 in depIdx')
-    rp0 = np.where(isLog, np.log(np.maximum(np.abs(R0), 1e-12)), R0)
-    p0 = np.r_[tau2v(fit['tau']).ravel(), rp0.ravel(), b0.ravel()]
     nv = Nin * K
 
     def unpack(p):
@@ -327,34 +378,45 @@ def fitFosterDep(prof, fit, dep, opt):
 
     def res(p):
         R, tau, b = unpack(p)
-        d = dict(dep, b=b if nb > 1 else b[:, :, 0])
+        d = dict(dep, b=store(b))
         return np.concatenate([(simDep(R, tau, q['P'], q['t'], q['x'], d) - q['y']) * s for q, s in zip(prof, w)])
 
-    sol = least_squares(res, p0, method='trf', x_scale='jac', max_nfev=iterMax, ftol=1e-10, xtol=1e-10)
+    sol = None
+    for Rs, bs in starts:
+        rp0 = np.where(isLog, np.log(np.maximum(np.abs(Rs), 1e-12)), Rs)
+        p0 = np.r_[tau2v(fit['tau']).ravel(), rp0.ravel(), bs.ravel()]
+        s1 = least_squares(res, p0, method='trf', x_scale='jac', max_nfev=iterMax, ftol=1e-10, xtol=1e-10)
+        if sol is None or s1.cost < sol.cost:
+            sol = s1
     R, tau, b = unpack(sol.x)
-    print("INFO: Dependence law %s fitted for pair(s) %s: x0 = %.4g, b = %s" %
-          (LAWS[law], ', '.join(str(k + 1) for k in idx), x0, np.array2string(b.squeeze(), precision=4)))
+    print("INFO: Dependence law %s of %s fitted for pair(s) %s: x0 = %s, b = %s" %
+          (' x '.join(LAWS[v] for v in dep['law']), ', '.join(dep['var']), ', '.join(str(k + 1) for k in idx),
+           ', '.join('%.4g' % v for v in x0), np.array2string(b.squeeze(), precision=4)))
 
     ###################################################################################################################
     # Return
     ###################################################################################################################
     out = dict(fit, R=R, tau=tau, cost=float(np.sum(sol.fun ** 2)), success=bool(sol.success), msg=sol.message)
-    out['dep'] = dict(dep, b=b if nb > 1 else b[:, :, 0], x0=x0, fitted=1, xRange=[float(np.min(xm)),
-                                                                                    float(np.max(xm))])
+    out['dep'] = dict(dep, b=store(b), fitted=1)
     yAll = np.concatenate([simDep(R, tau, q['P'], q['t'], q['x'], out['dep']) - q['y'] for q in prof])
     out['rmse'] = float(np.sqrt(np.mean(yAll ** 2)))
     return out
 
 
 def simDep(R0, tau0, P, t, x, dep):
-    """Response of the Foster networks (Nin x K); the pairs dep['idx'] follow f(x), b: (Nin x nd [x nb])."""
+    """
+    Response of the Foster networks (Nin x K); the pairs dep['idx'] follow f(x), x: (Nt x V) (one variable: (Nt)),
+    b: (Nin x nd [x nb]).
+    """
     Nin, K = R0.shape
     T = np.zeros(len(t))
+    if dep is not None and x is not None:
+        x = np.asarray(x, dtype=float).reshape(len(t), -1)
     for i in range(0, Nin):
         f = np.ones((len(t), K))
         if dep is not None and x is not None:
             for n, k in enumerate(dep['idx']):
-                f[:, k] = depFac(x, dep['x0'], np.atleast_1d(dep['b'][i, n]), dep['law'])
+                f[:, k] = depFacN(x, dep, dep['b'][i, n])
             T = T + simFoster(R0[i][None, :] * f, tau0[i][None, :] * f, P[:, i], t)[0]
         else:
             T = T + simFoster(R0[i], tau0[i], P[:, i], t)[0]

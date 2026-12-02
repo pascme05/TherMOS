@@ -50,7 +50,7 @@
       "nStart": 5,
       "dep": 0,
       "depIdx": "last",
-      "depLaw": 2
+      "depLaw": "2"
     },
     "ss": {
       "K": 3,
@@ -120,7 +120,7 @@
       "beta": 0.1,
       "PvSrc": 1,
       "PvEq": "3*Rs*x4**2",
-      "const": 0,
+      "const": "0",
       "TrefSrc": 0,
       "Tref": 25,
       "node": 1,
@@ -136,7 +136,8 @@
       "Nmax": 4000,
       "dep": 0,
       "depIdx": "last",
-      "depLaw": 2
+      "depLaw": "2",
+      "cplTyp": 0
     }
   },
   "Par": {

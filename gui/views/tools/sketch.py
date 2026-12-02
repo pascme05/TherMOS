@@ -18,6 +18,7 @@ Sketches of the problems on the Theory & Tools pages (inline SVG in the style of
 that they work in the light and the dark theme). The sketches take the current inputs of the page:
 - rod():        1D rod with heat input, convection, nodes, control volumes and the equivalent RC ladder (Numerics)
 - mor():        full model → snapshots → SVD → POD modes → reduced model (MOR & POD)
+- network():    fitted coupled Cauer network with the symbols of the result tables (SF results)
 - heat_path():  layers of a power module with the Foster chain and the Cauer ladder (Thermal networks)
 """
 
@@ -293,6 +294,83 @@ def _resd(x0, y0, x1, y1, lab=None, dash=None, op=1.0, size=9, off=10, frac=0.5,
     return s
 
 
+def network(M=2, Nr=3, cpl=0, names=None, idx=(), var=()):
+    """
+    The fitted coupled Cauer network of the SF mode with the symbols of the result tables: ladder i (one per source)
+    with R'_ik and C'_ik, couplings of the neighbouring ladders at every stage k drawn as the element of the coupling
+    type cpl (0: R_ij,k; 1: shared node s_k with C_s,k; 2: RC section R_a - m - R_b with C_ij,k). The stages idx
+    (0-based) depend on the variables var and are highlighted.
+    """
+    M, Nr = int(max(1, min(M, 6))), int(max(1, min(Nr, 6)))
+    names = list(names or [f"T{i + 1}" for i in range(M)])[:M]
+    idx = [k for k in idx if 0 <= k < Nr]
+    var = [v for v in (var or []) if v]
+    b = []
+    x0, x1 = 20, 760
+    xs = np.linspace(110, x1 - 110, M) if M > 1 else np.array([(x0 + x1) / 2])
+    yj, dy = 66, 92 if cpl else 70
+    ys = [yj + k * dy for k in range(Nr)]
+    yr = yj + Nr * dy
+    tit = ["resistances R_ij,k", "shared node s_k with C_s,k per stage", "RC sections R_a – m – R_b with C_ij,k"][cpl]
+    b.append(_t(x0, 16, f"Fitted coupled Cauer network: {M} ladder(s) × {Nr} stage(s), coupling: {tit}", size=10,
+                it=True))
+    gap = (xs[1] - xs[0]) if M > 1 else 200
+
+    # Couplings of the neighbours at every stage
+    for k in range(Nr):
+        y = ys[k]
+        if M < 2:
+            break
+        if cpl == 1:
+            xsn, ysn = (xs[0] + xs[-1]) / 2 + (gap / 2 if M % 2 else 0), y + dy * 0.45
+            for i in range(M):
+                b.append(_resd(xs[i], y, xsn, ysn, None, size=8))
+            b.append(_dot(xsn, ysn) + _t(xsn + 6, ysn - 5, "s" + _sub(k + 1), size=9))
+            b.append(_cap(xsn, ysn, ysn + dy * 0.4, "C" + "ₛ," + _sub(k + 1)))
+            continue
+        for i in range(M - 1):
+            xa, xb = xs[i], xs[i + 1]
+            lab = "R" + _sub(i + 1, i + 2) + "," + _sub(k + 1)
+            if cpl == 0:
+                b.append(_res(xa, xb, y, lab))
+            else:
+                xm = (xa + xb) / 2
+                b.append(_res(xa, xm, y) + _res(xm, xb, y))
+                b.append(_t(xm, y - 10, lab + " = Rₐ + R" + "<tspan baseline-shift='sub' font-size='7'>b</tspan>",
+                            'middle', 9))
+                b.append(_dot(xm, y, r=2.4) + _cap(xm, y, y + dy * 0.42, "C" + _sub(i + 1, i + 2) + "," +
+                                                     _sub(k + 1)))
+    if M > 2 and cpl != 1:
+        b.append(_t(x0, yr + 36, "Only neighbouring ladders are drawn; every pair i–j is coupled at every stage "
+                                 "(see the coupling table).", size=9))
+
+    # Ladders (R' on the wire, C' to the left)
+    for i, x in enumerate(xs):
+        for k in range(Nr):
+            y = ys[k]
+            yn = ys[k + 1] if k + 1 < Nr else yr
+            dep = k in idx
+            col = HOT if dep else 'currentColor'
+            b.append(_resd(x, y, x, yn, None))
+            if dep:
+                b.append(_r(x - 4.5, (y + yn) / 2 - 11, 9, 22, 'none', HOT, 2.0))
+            b.append(_t(x + 9, (y + yn) / 2 + 3, "R'" + _sub(i + 1, k + 1) + ("(x)" if dep else ""), size=9,
+                        col=col))
+            b.append(_l(x - 26, y, x, y) + _cap(x - 26, y, y + 28, None))
+            b.append(_t(x - 36, y + 18, "C'" + _sub(i + 1, k + 1), 'end', 9))
+            b.append(_dot(x, y, HOT if k == 0 else 'currentColor', 3.2 if k == 0 else 2.2))
+        b.append(_t(x + 6, yj - 8, names[i], size=10, col=HOT))
+        b.append(_arrow(x - 4, yj - 30, x - 1, yj - 4, HOT, 1.4) + _t(x - 8, yj - 24, "P" + _sub(i + 1), 'end', 9,
+                                                                       col=HOT))
+    b.append(_l(xs[0] - 50, yr, xs[-1] + 40, yr, COLD, 2.2) + _t(xs[-1] + 44, yr + 4, "T_ref", size=10, col=COLD))
+    if idx:
+        b.append(_t(x0, yr + 20, "highlighted: R'(x) = R'₀ · " + " · ".join(f"f(x{_sub(n + 1)} = {v})" for n, v in
+                                                                            enumerate(var or ['x'])) +
+                    f" (stage(s) {', '.join(str(k + 1) for k in idx)} of every ladder; C' constant)", size=9,
+                    col=HOT))
+    return _svg(''.join(b), x1 + 20, int(yr + 46))
+
+
 def coupled(M=4, Nr=2, names=None):
     """
     Four chips of a full bridge on a common substrate (top view, coupling resistances between all chips) next to the
@@ -367,13 +445,54 @@ def coupled(M=4, Nr=2, names=None):
     return _svg(''.join(b), 760, int(max(yr + 34, 250)))
 
 
+def coupling_types(sel=None):
+    """
+    The three coupling elements between stage k of two chips i and j (Mdl › sf › cplTyp): (0) resistance, (1) shared
+    node with a capacitance to the reference (all chips connected to it), (2) RC section per pair. sel: highlighted.
+    """
+    b = []
+    yc, yg, W = 64, 168, 250
+    tit = ["(0) resistance", "(1) shared node", "(2) RC section"]
+    sub = ["no heat storage: changes pass at once", "one mass for all chips (base plate)",
+           "one mass per pair (material between)"]
+    for n in range(0, 3):
+        X = 8 + n * W
+        if sel is not None and int(sel) == n:
+            b.append(_r(X - 4, 4, W - 8, yg + 36, '#2a78d6', '#2a78d6', 1.4, 0.06))
+        b.append(_t(X + W / 2 - 8, 20, tit[n], 'middle', 11) + _t(X + W / 2 - 8, 34, sub[n], 'middle', 8, it=True))
+        xi, xj = X + 30, X + W - 46
+        for x, lab in ((xi, "i"), (xj, "j")):
+            b.append(_r(x - 16, yc - 12, 32, 24, HOT, sw=0.8, op=0.9) + _t(x, yc + 4, "T" + lab, 'middle', 10,
+                                                                         col='white'))
+            b.append(_l(x, yc + 12, x, yg - 20, dash='3 3', op=0.6) + _t(x + 4, yg - 26, "ladder " + lab, size=8))
+        if n == 0:
+            b.append(_res(xi + 16, xj - 16, yc, "Rᵢⱼ"))
+        elif n == 1:
+            xs_, ys_ = (xi + xj) / 2, yc + 44
+            b.append(_resd(xi + 8, yc + 12, xs_, ys_, "Rᵢ", size=9, off=12))
+            b.append(_resd(xj - 8, yc + 12, xs_, ys_, "Rⱼ", size=9, off=12))
+            b.append(_resd(xs_, yc - 14, xs_, ys_, None, dash='3 3', op=0.5))
+            b.append(_t(xs_ + 6, yc - 8, "other chips", size=8, it=True))
+            b.append(_dot(xs_, ys_) + _t(xs_ + 6, ys_ - 4, "s", size=10) + _cap(xs_, ys_, yg - 6, "Cₛ"))
+        else:
+            xm = (xi + xj) / 2
+            b.append(_res(xi + 16, xm, yc, "R<tspan baseline-shift='sub' font-size='8'>a</tspan>") +
+                     _res(xm, xj - 16, yc, "R<tspan baseline-shift='sub' font-size='8'>b</tspan>"))
+            b.append(_dot(xm, yc) + _t(xm + 5, yc - 6, "m", size=10) + _cap(xm, yc, yg - 6, "Cₘ"))
+        b.append(_l(X, yg, X + W - 24, yg, COLD, 2.0))
+    b.append(_t(8, yg + 16, "T_ref", size=10, col=COLD))
+    b.append(_t(60, yg + 16, "every capacitance connects a node to T_ref: stored heat C·(T − T_ref) refers to the "
+                             "reference, a capacitor directly between two chips does not exist thermally", size=9))
+    return _svg(''.join(b), 3 * W + 8, yg + 30)
+
+
 #######################################################################################################################
 # Foster options (RC mode)
 #######################################################################################################################
 def foster_dep(K=4, idx=(2,), var='Vdot', neg=()):
     """
-    Foster chain with K pairs; the pairs idx (0-based) follow the dependence variable x (data column var or the
-    temperature 'T', drawn as a feedback loop from T_j), the pairs neg are drawn with a negative resistance.
+    Foster chain with K pairs; the pairs idx (0-based) follow the dependence variable(s) x (data columns var), the
+    pairs neg are drawn with a negative resistance.
     """
     K = int(max(1, min(K, 6)))
     idx = [k for k in idx if 0 <= k < K]
@@ -404,19 +523,11 @@ def foster_dep(K=4, idx=(2,), var='Vdot', neg=()):
     b.append(_l(xs[-1], yf, x1 - 30, yf) + _t(x1 - 26, yf + 4, "T_ref", size=10, col=COLD))
     if idx:
         xm = [(xs[i] + xs[i + 1]) / 2 for i in idx]
-        if var == 'T':
-            yb = yf - 62
-            b.append(_poly([x0 + 14, x0 + 14, xm[-1]], [yf - 4, yb, yb], HOT, 1.2, '4 3'))
-            for m in xm:
-                b.append(_arrow(m, yb, m, yf - 40, HOT, 1.2))
-            b.append(_t(x0 + 22, yb - 6, "x = T_j (absolute temperature): the resistance follows the temperature "
-                                         "it causes (fixed-point iteration)", size=9, col=HOT))
-        else:
-            yb = yf - 62
-            b.append(_r(xm[0] - 46, yb - 16, 92, 20, 'none', HOT, 1.2))
-            b.append(_t(xm[0], yb - 2, f"x = {var}", 'middle', 10, col=HOT))
-            for m in xm:
-                b.append(_arrow(xm[0], yb + 4, m, yf - 40, HOT, 1.2))
+        yb = yf - 62
+        b.append(_r(xm[0] - 64, yb - 16, 128, 20, 'none', HOT, 1.2))
+        b.append(_t(xm[0], yb - 2, f"x = {var}", 'middle', 10, col=HOT))
+        for m in xm:
+            b.append(_arrow(xm[0], yb + 4, m, yf - 40, HOT, 1.2))
     b.append(_t(x0, yf + 76, "R_k(x) = R_k0·f(x), C_k constant — so the time constant of a dependent pair changes "
                              "with x as well; all other pairs stay fixed.", size=9))
     return _svg(''.join(b), 720, int(yf + 86))

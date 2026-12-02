@@ -131,7 +131,7 @@ setup['rVl'] = 0.2                                                              
 setup['inp'] = ['P_Pri', 'P_Sec', 'P_Cor']                                                                               # list of input feature (strings)
 setup['out'] = ['T_Pri', 'T_Sec', 'T_Cor']                                                                               # list of temperature outputs (strings)
 setup['ref'] = ['Tc', 'Tc', 'Tc']                                                                                        # list of reference temperatures (strings)
-setup['dep'] = ''                                                                                                        # data column of the operating parameter x of dependent Rth (e.g. 'Vdot'), 'T': node temperature, '': none
+setup['dep'] = ''                                                                                                        # data column(s) of the operating parameter(s) x of dependent Rth, at most two (e.g. 'Vdot' or 'Vdot;Tc1'), '': none
 
 # ==============================================================================
 # Model

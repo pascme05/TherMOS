@@ -23,6 +23,7 @@ known reference system (so the identified model can be compared with the truth) 
 #######################################################################################################################
 # Import libs
 #######################################################################################################################
+import re
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -109,10 +110,12 @@ def theory_rc(cfg):
         ("Zth matrix (rc › mimo = 2)", r"\Delta T_j(t) = \sum_i Z_{th,ji} * P_i,\quad "
                                        r"Z_{th,ji}(t) = \sum_k R_{jik}\left(1 - e^{-t/\tau_{jik}}\right)",
          "Self- (i = j) and cross-heating (i ≠ j) of several sources; mimo = 1 fits only the pairs P_j → T_j."),
-        ("Dependent Rth (rc › dep = 1)", r"R_k(x) = R_{k0}\,f(x;b),\quad f = 1 + b(x - x_0)\;|\;(x/x_0)^b\;|\;"
-                                         r"1 + b_1(x-x_0) + b_2(x-x_0)^2,\quad C_k = \tau_{k0}/R_{k0}",
-         "Only the pairs in rc › depIdx follow the operating parameter x (e.g. volume flow, column Run › dep); "
-         "C_k stays constant, so τ_k = R_k(x)·C_k changes with x too."),
+        ("Dependent Rth (rc › dep = 1)", r"R_k(x) = R_{k0}\,f_1(x_1;b_1)\,f_2(x_2;b_2),\quad f = 1 + b(x - x_0)"
+                                         r"\;|\;(x/x_0)^b\;|\;1 + b_1(x-x_0) + b_2(x-x_0)^2,\quad "
+                                         r"C_k = \tau_{k0}/R_{k0}",
+         "Only the pairs in rc › depIdx follow the operating parameters x (one or two, e.g. volume flow and "
+         "temperature, Setup › Data › Dependence variables); one law per variable (rc › depLaw, e.g. 2;1), the "
+         "factors are multiplied. C_k stays constant, so τ_k = R_k(x)·C_k changes with x too."),
     ], sym=[('R_k, τ_k, C_k', 'resistance, time constant, capacitance of RC pair k', 'K/W, s, Ws/K'),
             ('K', 'number of RC pairs (Mdl › rc › K)', '–'), ('Δt_i', 'time step of sample i', 's'),
             ('P, P_i', 'power loss (of source i)', 'W'), ('T_ref', 'reference temperature (e.g. coolant)', '°C'),
@@ -200,6 +203,8 @@ def _rcOpts(cfg):
     rc = _get(cfg, 'Mdl', 'rc', default={}) or {}
     grid = int(_get(cfg, 'Exp', 'gen', 'grid', default=1) or 1)
     var = (_get(cfg, RUN_SECTION, 'dep', default='') or '')
+    var = ', '.join(str(v) for v in var) if isinstance(var, (list, tuple)) else str(var).replace(';', ', ')
+    laws = [int(v) for v in re.findall(r'[123]', str(rc.get('depLaw', 2) or 2))] or [2]
     neg, mimo, dep = int(rc.get('neg', 0) or 0), int(rc.get('mimo', 1) or 1), int(rc.get('dep', 0) or 0)
     nIn = len(_get(cfg, RUN_SECTION, 'inp', default=[]) or [])
     rows = [
@@ -213,8 +218,8 @@ def _rcOpts(cfg):
          f"every output from all {nIn} losses (self- and cross-heating)" if mimo == 2 else
          "output j only from loss j (cross-heating ignored)"),
         ("Dependent Rth (rc › dep)", "on" if dep else "off",
-         (f"pairs {rc.get('depIdx', '')} follow x = {var or '— (Setup › Data › Dependence variable)'} with the "
-          f"{LAWS.get(int(rc.get('depLaw', 2) or 2), '?')} law") if dep else "all R and τ are constant"),
+         (f"pairs {rc.get('depIdx', '')} follow x = {var or '— (Setup › Data › Dependence variables)'} with the "
+          f"{' × '.join(LAWS.get(v, '?') for v in laws)} law") if dep else "all R and τ are constant"),
         ("Residual weight (rc › wLog)", {0: 'uniform', 1: 'log time'}.get(int(rc.get('wLog', 2) or 2), 'auto'),
          "share of every sample in the fit (log time: every decade of time counts the same)"),
     ]
@@ -351,12 +356,38 @@ def theory_rc_opts(cfg):
                  r"\overline{x}_{\text{training}}")
         st.caption("Only the selected pairs change, e.g. the heat sink → coolant pair with the volume flow: forced "
                    "convection gives R ∝ V̇^−0.8 (power law, b ≈ −0.8). The capacitance (thermal mass) does not "
-                   "depend on the flow, so the time constant of the pair changes with R. With x = 'T' the "
-                   "resistance follows the (absolute) temperature of the output itself — e.g. the conductivity of "
-                   "a TIM or of the coolant — and the simulation iterates until R(T) and T agree. x may change "
-                   "within a profile; the network is updated every step.")
+                   "depend on the flow, so the time constant of the pair changes with R. x is always a measured "
+                   "data column (flow, coolant or reference temperature), so the fit needs no iteration; x may "
+                   "change within a profile and the network is updated every step.")
+        st.latex(r"\text{two variables:}\quad R_k(x_1, x_2) = R_{k0}\,f_1(x_1; b_1)\,f_2(x_2; b_2),\qquad "
+                 r"\text{e.g. } \mathrm{Nu} \propto \mathrm{Re}^{0.8}\,\mathrm{Pr}^{0.4}:\ "
+                 r"R \propto \dot V^{-0.8}\cdot(1 + b_2\,(T_c - T_{c0}))")
+        st.caption("With two dependence variables (Setup › Data › Dependence variables, e.g. Vdot and Tc1) every "
+                   "variable gets its own law (rc › depLaw = 2;1: power law of the flow, linear law of the "
+                   "temperature) and the two factors are multiplied — the flow acts through the Reynolds number, the "
+                   "temperature through the fluid properties (viscosity, conductivity). Both laws can only be "
+                   "separated if the training profiles vary the two variables independently: if flow and "
+                   "temperature always rise together the fit cannot tell b₁ from b₂, warns, and keeps R constant "
+                   "(b = 0).")
+        cc = st.columns([1, 2])
+        bT = num(cc[0], "b₂ of the coolant temperature (1/K)", -0.006, 'thRCo|bT', min_value=-0.05, max_value=0.05,
+                 step=0.001, format="%.3f")
+        xv = np.linspace(1.0, 10.0, 200)
+        fig = go.Figure([line(xv, (xv / 4.0) ** -0.8 * (1 + bT * (tc - 40.0)), f"T_c = {tc:g} °C", n_,
+                              dash=['dash', None, 'dot'][n_]) for n_, tc in enumerate((25.0, 40.0, 55.0))])
+        fig.add_vline(x=4.0, line=dict(dash='dot', color='grey'))
+        fig.update_layout(xaxis_title='volume flow x₁ = V̇ (l/min)', yaxis_title='R / R0 (-)')
+        with cc[1]:
+            show(fig, height=280, key='thRCo|R2', info="**Two variables: R/R0 = (V̇/x₀₁)^−0.8 · (1 + b₂·(T_c − "
+                 "x₀₂)).** One curve per coolant temperature T_c (x₀ = 4 l/min, 40 °C). The flow sets the shape "
+                 "(power law), the temperature shifts every curve by the same factor — that is what 'separable' "
+                 "means. The rest of this tab shows one variable.")
+        f25, f55 = 1 + bT * (25.0 - 40.0), 1 + bT * (55.0 - 40.0)
+        cc[0].caption(f"At 25 °C R is {100 * (f25 - 1):+.0f} %, at 55 °C {100 * (f55 - 1):+.0f} % of R0 at the same "
+                      "flow. Tutorial 'Two operating parameters' (SF) recovers b₁ = −0.80 and b₂ = −0.0062 1/K.")
         c = st.columns(3)
-        law = c[0].selectbox("Law", [1, 2, 3], index=int(rc.get('depLaw', 2) or 2) - 1, format_func=LAWS.get,
+        law0 = ([int(v) for v in re.findall(r'[123]', str(rc.get('depLaw', 2) or 2))] or [2])[0]
+        law = c[0].selectbox("Law", [1, 2, 3], index=law0 - 1, format_func=LAWS.get,
                              key='thRCo|law')
         b1 = num(c[1], "b (b₁)", -0.8 if law == 2 else -0.15, f'thRCo|b{law}', min_value=-3.0, max_value=3.0,
                  step=0.05)
@@ -394,8 +425,9 @@ def theory_rc_opts(cfg):
                      "only gives R0. Tutorials 'Rth over the volume flow' (Foster) and 'Cauer network with a "
                      "changing flow' (SF) recover b = −0.8.",
                      "Temperature appears in two places: the losses P(T) (Mdl › gen › Rohm, ohmic losses rise "
-                     "with T) and — new — the resistances R_k(T) (dep = 1 with x = 'T'). Both are solved by the same "
-                     "fixed-point iteration."])
+                     "with T, fixed-point iteration) and the resistances R_k(T_c) of the coolant / reference "
+                     "temperature T_c (dep = 1 with a data column, e.g. Tc1). The temperature of the node itself is "
+                     "not used as x: it would need the iteration inside every step of the fit."])
 
 
 #######################################################################################################################
@@ -576,6 +608,69 @@ def _sf_case(Rj, Rn, Rd, Rhs, exc, K, noise):
             'test': 1 if exc != 'single-chip steps' else None}
 
 
+def _cpl_step(Rc, Cm, typ, tt):
+    """
+    Zth_11 and Zth_21 (step of 1 W in chip 1) of two chips with two ladder stages each, coupled at stage 1 by a
+    resistance Rc (type 0) or an RC section Rc/2 - node with Cm - Rc/2 (type 2); stage 2 practically uncoupled.
+    """
+    from scipy.linalg import eigh
+    from src.py.model.SF.sfNet import sfNet
+    R, C = [0.3, 0.6, 0.3, 0.6], [5.0, 400.0, 5.0, 400.0]
+    q = [1 / Rc, 1e-9] if typ == 0 else [2 / Rc, 2 / Rc, Cm, 1e-9, 1e-9, 1e-3]
+    G, Cv, E = sfNet(np.log(np.r_[R, C, q]), 2, 2, cpl=typ)
+    lam, V = eigh(G, np.diag(Cv))
+    w = V @ np.diag(V.T @ E[:, 0])
+    Z = (w / lam[None, :]) @ (1 - np.exp(-np.outer(lam, tt)))
+    return Z[0], Z[2]
+
+
+def _cpl_explorer(cfg):
+    """Explorer: cross-heating through a resistance vs. through a mass (RC section)."""
+    typ = int(_get(cfg, 'Mdl', 'sf', 'cplTyp', default=0) or 0)
+    cm.section(None, "Coupling through a mass: when does the coupling need a capacitance?",
+               "Mdl › sf › Coupling Type. The sketch shows the coupling element between stage k of two chips i and "
+               "j; the chart compares the cross-heating of a resistance and of an RC section with the same "
+               "steady-state resistance.")
+    sketch.show(sketch.coupling_types(typ),
+                f"Current setting: Coupling Type = {typ}. (0) a resistance R_ij between the stages — no heat "
+                "storage. (1) one shared node s per stage with the capacitance C_s, connected to all M chips "
+                "(common base plate). (2) one RC section per pair: R_a, node m with C_m, R_b (copper bar or "
+                "substrate between two chips). For two chips (1) and (2) are the same network.")
+    c = st.columns(2)
+    Rc = num(c[0], "Coupling resistance R_ij = R_a + R_b (K/W)", 4.0, 'thSFc|R', min_value=0.5, max_value=50.0,
+             step=0.5)
+    Cm = c[1].select_slider("Coupling capacitance C_m (Ws/K)", [1, 10, 100, 1000, 10000], value=1000,
+                            key='thSFc|C')
+    tt = np.logspace(-2, 5.2, 400)
+    Z0 = _cpl_step(Rc, Cm, 0, tt)
+    Z2 = _cpl_step(Rc, Cm, 2, tt)
+    fig = go.Figure([line(tt, Z0[0], "Zth,11 (self), resistance", 0), line(tt, Z0[1], "Zth,21 (cross), resistance", 1),
+                     line(tt, Z2[0], "Zth,11 (self), RC section", 0, dash='dot'),
+                     line(tt, Z2[1], "Zth,21 (cross), RC section", 1, dash='dot')])
+    tau = Rc * Cm / 4
+    fig.add_vline(x=tau, line=dict(dash='dash', color='grey'))
+    fig.update_layout(xaxis=dict(type='log', title='t (s)'), yaxis_title='Zth (K/W)')
+    show(fig, height=330, key='thSFc|Z', info="**Step of 1 W in chip 1.** Zth,11: rise of chip 1 (self-heating), "
+         "Zth,21: rise of chip 2 (cross-heating). Solid: resistance coupling, dotted: RC section with the same "
+         "R_ij. Dashed line: τ_m ≈ R_a·R_b/(R_a + R_b)·C_m = R_ij·C_m/4 (equal halves), the time the mass needs "
+         "to charge. Example: two chips with R' = 0.3 + 0.6 K/W and C' = 5 + 400 Ws/K.")
+
+    def t50(z):
+        return float(np.interp(0.5 * z[-1], z, tt))
+    a, b = t50(Z0[1]), t50(Z2[1])
+    cm.findings([f"Steady state: both couplings give Zth,21(∞) = {fmt(Z0[1][-1])} vs. {fmt(Z2[1][-1])} K/W — a "
+                 "capacitance only changes the dynamics, never R_th.",
+                 f"Half of the cross-heating is reached after {fmt(a)} s with the resistance and after {fmt(b)} s "
+                 f"with the RC section ({b / a:.1f}×). " +
+                 ("The mass is small against the ladders: the two couplings are practically the same and the "
+                  "resistance (type 0, fewer parameters) is enough." if b / a < 1.3 else
+                  "The mass delays the cross-heating: a resistance coupling predicts the neighbour too warm after "
+                  "a load step and too cold after the load is switched off — use type 1 or 2."),
+                 "The RC section adds a node m with C_m to the reference: heat flowing to the neighbour is partly "
+                 "stored in the material between them and partly flows to the heat sink. Tutorial 'Coupling through "
+                 "a mass' fits both types to the same data (T1 test MAE 0.23 K vs. 0.02 K)."])
+
+
 def theory_sf(cfg):
     intro("SF mode: thermal network of M coupled heat sources (chips). Every chip has an RC ladder to the heat sink, "
           "the chips heat each other through coupling resistances.")
@@ -597,8 +692,20 @@ def theory_sf(cfg):
                                r"\sum_{i<j,\,k} \frac{1}{R_{ij,k}}\,(e_{ik}-e_{jk})(e_{ik}-e_{jk})^T",
          "Every resistor adds its conductance to the two nodes it connects (the last ladder stage connects to "
          "T_ref). Positive R and C → G positive definite → the network is passive and stable."),
+        ("Coupling types (sf › cplTyp)",
+         r"(0)\ i \overset{R_{ij,k}}{\text{—}} j\qquad (1)\ i \overset{R_{ik}}{\text{—}} s_k "
+         r"\overset{R_{jk}}{\text{—}} j,\ \ C_{s,k}\ \text{to}\ T_{ref}\qquad (2)\ i "
+         r"\overset{R_{a}}{\text{—}} m_{ij,k} \overset{R_{b}}{\text{—}} j,\ \ C_{m}\ \text{to}\ T_{ref}",
+         "0: a resistance between stage k of chips i and j — the cross-heating follows the time constants of the "
+         "ladders. 1: one shared node per stage with its own heat capacity (common base plate / heat spreader); "
+         "every chip is connected to it, M + 1 parameters per stage. 2: an RC section per pair — the material "
+         "between two chips stores heat, so the neighbour heats up later (S-shaped cross-heating of distant chips); "
+         "3 parameters per pair and stage, identifiable only if the chips are heated separately. In steady state "
+         "both act like R_ij = R_a + R_b. A capacitor directly between two nodes is not offered: the stored heat "
+         "C·(T − T_ref) of a mass always refers to the reference, so every C connects a node to T_ref."),
         ("Coupled Cauer network (selSF = 2): output-error fit with bounds",
-         r"\min_{p}\sum_n \lVert T(n) - \hat T(n;p)\rVert^2,\quad p = \log[R'_{ik},\,C'_{ik},\,1/R_{ij,k}],"
+         r"\min_{p}\sum_n \lVert T(n) - \hat T(n;p)\rVert^2,\quad p = \log[R'_{ik},\,C'_{ik},\,"
+         r"\text{coupling}],"
          r"\quad p_0 - \ln b \le p \le p_0 + \ln b",
          "Works with any profiles (single-chip steps or all chips loaded). The log-parameters keep every R and C "
          "positive; the bounds b (Mdl › sf › bnd) stop poorly excited parameters from drifting. Couplings that end "
@@ -609,12 +716,14 @@ def theory_sf(cfg):
          "Decoupled modes, exact for losses that are constant within a sample (zero-order hold); Δt_n may change "
          "from step to step (native time grid, Exp › gen › grid = 2)."),
         ("Dependent ladder resistances (sf › dep = 1)",
-         r"R'_{ik}(x) = R'_{ik,0}\,f(x;b_{ik}),\quad k \in \text{depIdx}:\qquad G(x)\ \text{rebuilt},\quad "
+         r"R'_{ik}(x) = R'_{ik,0}\,f_1(x_1;b_{ik,1})\,f_2(x_2;b_{ik,2}),\quad k \in \text{depIdx}:\qquad "
+         r"G(x)\ \text{rebuilt},\quad "
          r"T[n+1] = e^{-C^{-1}G(x_n)\Delta t_n}\,T[n] + \dots",
-         "The selected stages of every chip (e.g. 'last' = heat sink → coolant) follow x (volume flow or 'T'); the "
+         "The selected stages of every chip (e.g. 'last' = heat sink → coolant) follow x (volume flow, coolant "
+         "temperature); the "
          "couplings and capacitances stay constant. When x changes the network is integrated with exact matrix "
          "exponentials (cached per x), so a flow step inside a profile is simulated exactly. Fitted are ln R'_ik,0 "
-         "and one law coefficient b per chip and stage."),
+         "and the law coefficients b per chip and stage (one or two variables, sf › depLaw per variable)."),
         ("Nodal Foster (selSF = 1, MATLAB)", r"R_{th,ik} = \frac{\Delta T_i(\infty)}{P_k}\Big|_{\text{only } k "
                                              r"\text{ heated}}",
          "Needs one single-source experiment per chip; the ODE time constants differ from the fitted Foster pairs "
@@ -622,11 +731,19 @@ def theory_sf(cfg):
     ], sym=[('T, P', 'node temperature rises, chip losses', 'K, W'),
             ('C, G', 'capacitance and conductance matrix', 'Ws/K, W/K'),
             ("R'_ik, C'_ik", 'resistance / capacitance of stage k of chip i', 'K/W, Ws/K'),
-            ('R_ij,k', 'coupling resistance between stage k of chips i and j', 'K/W'),
+            ('R_ij,k', 'coupling resistance between stage k of chips i and j (steady state)', 'K/W'),
+            ('s_k, C_s,k', 'shared coupling node of stage k and its capacitance (cplTyp = 1)', '–, Ws/K'),
+            ('m_ij,k, C_m, R_a, R_b', 'node of the RC section between chips i and j, its capacitance and the two '
+                                      'half resistances (cplTyp = 2)', '–, Ws/K, K/W'),
             ('R_th', 'steady-state resistance matrix of the junctions', 'K/W'),
             ('b', 'bound factor (Mdl › sf › bnd)', '–'),
-            ('x, f(x; b_ik)', "dependence variable (Setup › Data › dep) and law of a dependent stage (sf › depLaw)",
-             'unit of x, –'), ('Δt_n', 'time step n (uniform: T_s)', 's')], expanded=True)
+            ('x₁, x₂, f(x; b_ik)', "dependence variables (Setup › Data › dep: at most two data columns, e.g. "
+                                   "flow and coolant temperature) and law of a dependent stage (sf › depLaw, one per "
+                                   "variable)", 'unit of x, –'),
+            ('R_a, R_b, C_m', 'RC section between two chips (sf › cplTyp = 2): halves of the coupling resistance '
+                              'and capacitance of the node m between them', 'K/W, Ws/K'),
+            ('C_s', 'capacitance of the shared node of a stage (sf › cplTyp = 1)', 'Ws/K'),
+            ('Δt_n', 'time step n (uniform: T_s)', 's')], expanded=True)
 
     cm.section(None, "Explorer: full bridge with four chips — fit the coupled network to a known reference")
     c = st.columns(5)
@@ -672,14 +789,20 @@ def theory_sf(cfg):
             table(pd.DataFrame(Rf, index=names, columns=['P1', 'P2', 'P3', 'P4']).round(4))
     with tabs[2]:
         m = r['mdl']
+        sketch.show(sketch.network(4, Kf, 0, names),
+                    "Fitted network with the symbols of the tables: row i = ladder of chip i (R'_ik, C'_ik, stage 1 = "
+                    "junction), R_ij,k couples stage k of the chips i and j (only neighbours drawn, the table lists "
+                    "all pairs). All elements are constant in this explorer.")
         table(pd.DataFrame(np.column_stack([m['Rlad'], m['Clad']]), index=names,
-                           columns=[f"R'{k + 1} (K/W)" for k in range(Kf)] + [f"C'{k + 1} (Ws/K)" for k in range(Kf)])
+                           columns=[f"R'i{k + 1} (K/W)" for k in range(Kf)] + [f"C'i{k + 1} (Ws/K)" for k in range(Kf)])
               .round(4))
         rows = []
         for k in range(Kf):
             for i in range(4):
                 for j in range(i + 1, 4):
-                    rows.append({'stage': k + 1, 'pair': f"{i + 1}-{j + 1}", 'R_ij (K/W)': m['Rcpl'][k, i, j]})
+                    rows.append({'symbol': f"R{i + 1}{j + 1},{k + 1}".translate(str.maketrans('0123456789',
+                                                                                         '₀₁₂₃₄₅₆₇₈₉')),
+                                 'stage': k + 1, 'pair': f"{i + 1}-{j + 1}", 'R_ij (K/W)': m['Rcpl'][k, i, j]})
         st.caption("Coupling resistances per stage (large values = negligible coupling)")
         table(pd.DataFrame(rows).round(3), hide_index=True)
     with tabs[3]:
@@ -704,3 +827,4 @@ def theory_sf(cfg):
         "One stage (K = 1) gives a single time constant per chip; the fast chip and the slow heat sink dynamics need "
         "K ≥ 2. Couplings at deeper stages delay the cross-heating — the reason why the curves of the neighbours "
         "start flat."])
+    _cpl_explorer(cfg)

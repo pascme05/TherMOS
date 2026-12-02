@@ -134,7 +134,7 @@ def build_schema(filename):
                 typ = 'str'
             else:
                 typ = 'float'
-            if typ == 'str' and opts and val is not None and not isinstance(val, str):
+            if typ == 'str' and val is not None and not isinstance(val, str):
                 val = str(val)
             name = getattr(A, 'LABELS', {}).get((section, cat, var)) or _clean(r['Name']) or var
             percent = unit == '%' and getattr(A, 'PERCENT_AS_FRACTION', True)

@@ -470,11 +470,12 @@ def fromSF(mdl):
                            for i in range(M)], 'origin': 'SF mode, nodal Foster model (self-heating chains)'}
     from src.py.model.SF.sfNet import sfNet
     M, Nr = int(mdl['M']), int(mdl['Nr'])
-    [G, C, E] = sfNet(mdl['p'], M, Nr)
+    [G, C, E] = sfNet(mdl['p'], M, Nr, cpl=int(mdl.get('cpl', 0) or 0))
+    lab = [f"chip {i + 1}·{k + 1}" for i in range(M) for k in range(Nr)]
+    lab += [f"coupling {n + 1}" for n in range(len(np.ravel(C)) - M * Nr)]     # nodes of the coupling (cplTyp 1, 2)
     return {'type': 'cauer', 'src': [f"x{i + 1}" for i in range(M)],
             'cauer': {'G': np.asarray(G).tolist(), 'C': np.asarray(C).ravel().tolist(), 'E': np.asarray(E).tolist(),
-                      'out': [i * Nr + 1 for i in range(M)],
-                      'labels': [f"chip {i + 1}·{k + 1}" for i in range(M) for k in range(Nr)]},
+                      'out': [i * Nr + 1 for i in range(M)], 'labels': lab},
             'origin': f'SF mode, coupled Cauer network ({Nr} stage(s) per source)'}
 
 

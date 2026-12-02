@@ -16,8 +16,9 @@
 """
 Tutorials of the GUI (Help › Tutorials): at least one per operating mode, the board designer → PO workflow, the
 studies (grid search, optimisation, feature selection) and the Foster/Cauer extensions (log-spaced data, training-only
-fits, negative Rth, Zth matrix, flow-dependent Rth; data from setup/tutorial/genFosterData.py). The numbers under
-'look' come from runs of exactly these configurations (07.11.2026, Foster/Cauer: 01.12.2026, Python version,
+fits, negative Rth, Zth matrix, flow-dependent Rth, flow and coolant temperature, RC coupling between the chips;
+data from setup/tutorial/genFosterData.py). The numbers under 'look' come from runs of exactly these configurations
+(07.11.2026, Foster/Cauer: 01.12.2026, two variables and RC coupling: 02.12.2026, Python version,
 corrected numerics unless stated). Extra keys: 'page' (page the tutorial
 opens: 'study' or a tool url), 'runMode' (operating mode of the config if 'mode' is not one), 'preset' (widget values
 of that page).
@@ -231,6 +232,82 @@ TUTORIALS = [
          runs=[dict(label="constant Rth", changes={'Mdl.sf.dep': 0})],
          exercise=["Use Dependent Stages = 2;3: is the dependence of stage 2 close to zero?",
                    "Train only on FlowVar-1 — does b stay at −0.8?"]),
+    dict(id='sf_flowtc', mode='SF', level='Advanced', minutes=10, base='tutorial_SF_flowTc',
+         title="Two operating parameters: coolant flow and coolant temperature",
+         story="The same two chips on a liquid-cooled heat sink, but now the pump changes the flow every 5 minutes "
+               "(2 … 8 l/min) and the chiller changes the coolant temperature every 7 minutes (25 / 40 / 55 °C), "
+               "independently of each other. The heat-sink resistance (stage 3) follows both: the flow through the "
+               "Reynolds number and the temperature through the coolant properties (warmer coolant = lower "
+               "viscosity = better heat transfer). True law: R = R0·(V̇/4)^−0.8·(1 − 0.006·(T_c − 40)).",
+         goals=["let one resistance depend on two measured operating parameters with one law each",
+                "see why the two variables must change independently in the training data",
+                "use the coolant temperature as reference and as dependence variable at the same time"],
+         changes={},
+         steps=["Open *Setup*: Dependence variables = Vdot and Tc1 (both are data columns), sheets FlowTc-1/2/3 "
+                "(training) and FlowTc-4 (test). The references Tc1, Tc2 are the coolant temperature.",
+                "Parameters › sf: Dependent Rth = 1, Dependent Stages = last, Dependence Law = 2;1 (power law of "
+                "the flow, linear law of the temperature). Exp › Initialise = 3: the coolant temperature is "
+                "subtracted, so the network models the rise above the coolant.",
+                "*Run* (≈ 40 s), then the runs 'flow only' and 'constant Rth'.",
+                "Open *Results* › model view: the stage-3 resistance over the flow, one curve per coolant "
+                "temperature (dashed: 25 °C, solid: x0, dotted: 55 °C)."],
+         look="| Dependence | fitted law (source 1 / 2) | test MAE (K) | MAX (K) | FIT (%) |\n"
+              "|---|---|---|---|---|\n"
+              "| none (constant) | – | 0.60 | 3.29 | 93.1 |\n"
+              "| flow only (Vdot, law 2) | b = −0.814 / −0.817 | 0.12 | 0.40 | 98.7 |\n"
+              "| flow and coolant temperature (Vdot;Tc1, law 2;1) | b₁ = **−0.800 / −0.802**, b₂ = **−0.0062 / "
+              "−0.0062 1/K** | **0.02** | 0.13 | 99.8 |\n\n"
+              "- The law is written around x0 = mean of the training data (4.78 l/min, 44.75 °C). The true "
+              "−0.006 1/K around 40 °C is −0.006/(1 − 0.006·4.75) = −0.0062 1/K around 44.75 °C — the fit "
+              "recovers both exponents.\n"
+              "- With the flow alone the fit cannot explain the temperature steps: the error (0.12 K) is six "
+              "times larger and appears at every coolant step.\n"
+              "- The two variables were changed on different schedules (300 s and 420 s). If they always changed "
+              "together, the fit could not separate b₁ and b₂ and would warn (correlated variables).\n"
+              "- The temperature of the chip itself is not allowed as x: R(T) would need an iteration inside the "
+              "fit. Measured coolant or reference temperatures need none, so the fit stays fast.",
+         runs=[dict(label="flow only", changes={'Run.dep': 'Vdot', 'Mdl.sf.depLaw': '2'}),
+               dict(label="constant Rth", changes={'Mdl.sf.dep': 0})],
+         exercise=["Set Dependence Law = 2;3 (quadratic in the temperature): is b₂ of the square term close to 0?",
+                   "Train only on FlowTc-1: are the operating points still independent enough (look at the "
+                   "warnings)?"]),
+    dict(id='sf_rccpl', mode='SF', level='Advanced', minutes=10, base='tutorial_SF_cpl',
+         title="Coupling through a mass: an RC chain between the chips",
+         story="Two chips are connected through a thick copper bar that has a large heat capacity. Heat from chip 1 "
+               "first warms up the bar and only then reaches chip 2, so the cross-heating starts late and rises "
+               "slowly (S-shaped, time constant ≈ 2000 s). A plain coupling resistance cannot store heat: it "
+               "passes every change on at the speed of the ladders. The RC section (Mdl › sf › Coupling Type = 2) "
+               "puts a node with its own capacitance between the chips.",
+         goals=["see when the coupling needs a capacitance", "compare resistance coupling, shared node and RC "
+                "section", "read the fitted coupling: steady-state R_ij and capacitance C"],
+         changes={},
+         steps=["Open *Theory* › SF: the sketch of the three coupling types and the explorer of the cross-heating "
+                "with and without the coupling mass.",
+                "Open *Setup*: training sheets CplRC-1 (only chip 1 heated, 20 W for 1500 s, then off) and CplRC-2 "
+                "(only chip 2), test CplRC-mix (both chips with load profiles).",
+                "Parameters › sf: Coupling Type = 2 (RC section). *Run* (≈ 5 s): the fit starts from the network "
+                "with resistance coupling and adds the coupling capacitances.",
+                "Run 'resistance coupling' (type 0) and 'shared node' (type 1) and compare T1 in *Results*."],
+         look="| Coupling type | Rth₁₂ (K/W, true 0.116) | test MAE T1 (K) | MAX T1 (K) | FIT T1 (%) |\n"
+              "|---|---|---|---|---|\n"
+              "| 0 resistance | 0.109 | 0.23 | 2.97 | 91.0 |\n"
+              "| 1 shared node | 0.116 | **0.02** | 0.19 | 99.4 |\n"
+              "| 2 RC section | 0.116 | **0.02** | 0.19 | 99.4 |\n\n"
+              "- Only the cross-heating needs the mass: T2 is equally good with all types (MAE 0.02 K), T1 — "
+              "heated by chip 2 through the bar — is wrong by up to 3 K with the resistance coupling when the load "
+              "of chip 2 changes.\n"
+              "- With two chips the shared node and the RC section are the same network (one node with C between "
+              "the two), so types 1 and 2 give the same result. With three or more chips the shared node has M "
+              "connections per stage, the RC section one node per pair.\n"
+              "- The fitted R and C are not the true ones (stage 2: true 2 + 2 K/W and 2000 Ws/K): several "
+              "networks give the same junction temperatures. Compare Rth and the curves, not single elements.\n"
+              "- The data start from a steady state at the coolant temperature, so Exp › Initialise = 3 "
+              "(subtract the coolant) is used; subtracting the first noisy sample (= 2) would shift the whole "
+              "profile by the noise of one sample.",
+         runs=[dict(label="resistance coupling", changes={'Mdl.sf.cplTyp': 0}),
+               dict(label="shared node", changes={'Mdl.sf.cplTyp': 1})],
+         exercise=["Set Exp › Initialise = 2: how much worse does the RC section get, and why?",
+                   "Train only on CplRC-1 (chip 1 heated): can the coupling from chip 2 still be identified?"]),
 
     # ------------------------------------------
     # PO

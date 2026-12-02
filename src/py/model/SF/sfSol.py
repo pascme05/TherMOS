@@ -37,8 +37,11 @@ V1.1: 07.11.2026, Pascal Schirmer
 - Simulation of the coupled Cauer network (sfNet)
 
 V1.2: 01.12.2026, Pascal Schirmer
-- Any time grid (time vector per profile) and dependent ladder resistances (x = data column or, for x = 'T', the
-  predicted node temperature in the fixed-point iteration)
+- Any time grid (time vector per profile) and dependent ladder resistances (x = data column)
+
+V1.3: 02.12.2026, Pascal Schirmer
+- Two dependence variables (data columns, e.g. flow and coolant temperature; 'T' of the node no longer) and the
+  coupling types of sfNet (mdl['cpl'])
 """
 
 #######################################################################################################################
@@ -50,6 +53,7 @@ V1.2: 01.12.2026, Pascal Schirmer
 from src.py.general.calcTheta import calcTheta
 from src.py.model.SF.sfNet import sfNet
 from src.py.model.SF.sfFit import _depX
+from src.py.general.calcDep import depNorm
 
 # ==============================================================================
 # External
@@ -94,23 +98,19 @@ def sfSol(mdl, data, para, legacy=0):
         T0 = [y[0] - r[0] if rise else y[0] for y, r in zip(Y2, R2)]
         Ts = [np.asarray(tt, dtype=float) for tt in data['t2']] if 't2' in data else \
             float(data.get('Ts', t[1] - t[0] if len(t) > 1 else 1.0))
-        dep = mdl.get('dep')
-        O2 = [np.asarray(o, dtype=float) for o in data.get('off2', [np.zeros_like(y) for y in Y2])]
-        depT = dep is not None and dep['var'] == 'T'
+        dep = depNorm(mdl.get('dep'))
+        cpl = int(mdl.get('cpl', 0) or 0)
         if dep is not None:
-            dep = dict(dep, x2=[r if rise else o for r, o in zip(R2, O2)] if depT else _depX(data, dep, M))
-        T2 = sfNet(mdl['p'], M, Nr, P2, Ts, T0, dep)
+            dep = dict(dep, x2=_depX(data, dep, M))
+        T2 = sfNet(mdl['p'], M, Nr, P2, Ts, T0, dep, cpl)
 
         # ==============================================================================
         # Temperature Dependent Losses and Resistances (fixed-point iteration)
         # ==============================================================================
-        if legacy == 0 and (para['Par']['loss']['Rohm'] != 0 or depT):
+        if legacy == 0 and para['Par']['loss']['Rohm'] != 0:
             for it in range(0, int(para['Mdl']['gen']['nSub'])):
-                Pj = [p * calcTheta(T + r, para, legacy)
-                      for p, T, r in zip(P2, T2, R2)] if para['Par']['loss']['Rohm'] != 0 else P2
-                if depT:
-                    dep['x2'] = [T + (r if rise else o) for T, r, o in zip(T2, R2, O2)]
-                Tn = sfNet(mdl['p'], M, Nr, Pj, Ts, T0, dep)
+                Pj = [p * calcTheta(T + r, para, legacy) for p, T, r in zip(P2, T2, R2)]
+                Tn = sfNet(mdl['p'], M, Nr, Pj, Ts, T0, dep, cpl)
                 err = np.mean(np.abs(np.concatenate(Tn) - np.concatenate(T2)))
                 T2 = Tn
                 if err < para['Mdl']['gen']['err']:

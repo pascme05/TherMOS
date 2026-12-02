@@ -18,8 +18,8 @@ This function calculates the temperature response of the fitted Foster networks.
 
 Corrected version (legacy=0): every testing profile is simulated separately on its own time grid with the exact
 zero-order-hold update (simFoster); for every channel j the responses of all its inputs are superposed,
-T_j = Σ_i Zth_ji * Pv_i. Resistances that depend on an operating parameter x follow R_k(x) = R0_k·f(x) (see calcDep);
-x is the data column setup['dep'] or, for x = 'T', the predicted temperature (fixed-point iteration). If the losses
+T_j = Σ_i Zth_ji * Pv_i. Resistances that depend on one or two operating parameters x follow R_k(x) = R0_k·f(x) (see
+calcDep); x are the data columns setup['dep'] (e.g. volume flow and coolant temperature). If the losses
 depend on temperature (Rohm ≠ 0) they are scaled with θ(T + Toff) (see calcTheta) in a fixed-point iteration
 (at most Mdl.gen.nSub iterations, stop at Mdl.gen.err).
 Legacy version (legacy=1): first channel, trapezoidal rule (rcSim) on the concatenated data, temperature dependent
@@ -33,6 +33,9 @@ Outputs:    1) out:     prediction (y: temperature of the channels, yN: temperat
 
 V1.1: 01.12.2026, Pascal Schirmer
 - Several channels (pairs or matrix), any time grid, dependent resistances; profiles are simulated separately
+
+V1.2: 02.12.2026, Pascal Schirmer
+- Resistances that depend on two operating parameters
 """
 
 #######################################################################################################################
@@ -45,6 +48,7 @@ from src.py.model.RC.rcSim import rcSim
 from src.py.numeric.simFoster import simFoster
 from src.py.numeric.fitFoster import simDep
 from src.py.general.calcTheta import calcTheta
+from src.py.general.calcDep import depNorm, depX
 
 # ==============================================================================
 # External
@@ -88,7 +92,7 @@ def _channels(mdl):
         return [(0, [0], len(R), R[None, :], tau[None, :], None)]
     out = []
     for n, (j, ins, k) in enumerate(mdl['ch']):
-        out.append((j, ins, k, mdl['Rm'][j, ins, 0:k], mdl['taum'][j, ins, 0:k], mdl['dep'][n]))
+        out.append((j, ins, k, mdl['Rm'][j, ins, 0:k], mdl['taum'][j, ins, 0:k], depNorm(mdl['dep'][n])))
     return out
 
 
@@ -144,10 +148,9 @@ def rcSol(mdl, data, para, legacy=0):
         T = np.zeros((len(t2[e]), len(chs)))
 
         # ==============================================================================
-        # Fixed-Point Iteration (temperature dependent losses or resistances)
+        # Fixed-Point Iteration (temperature dependent losses)
         # ==============================================================================
-        varT = any(d is not None and d.get('var') == 'T' for (*_, d) in chs)
-        for it in range(0, nIt if (Rohm != 0 or varT) else 1):
+        for it in range(0, nIt if Rohm != 0 else 1):
             Pj = P.copy()
             if Rohm != 0:
                 for c, (j, ins, *_) in enumerate(chs):
@@ -157,13 +160,13 @@ def rcSol(mdl, data, para, legacy=0):
             for c, (j, ins, k, R, tau, dep) in enumerate(chs):
                 x = None
                 if dep is not None:
-                    x = T[:, c] + Toff[:, c] if dep['var'] == 'T' else np.asarray(p2[e], dtype=float)[:, 0]
+                    x = depX(dep, p2[e])
                 Tn[:, c] = _simCh(R, tau, Pj[:, ins], t2[e], x, dep)
             err = np.mean(np.abs(Tn - T))
             T = Tn
             if it > 0 and err < para['Mdl']['gen']['err']:
                 break
-        if Rohm != 0 or varT:
+        if Rohm != 0:
             print("INFO: Fixed-point iteration finished after %d iterations" % (it + 1))
         Y.append(T + Toff if init == 1 else T)
         Pall.append(Pj)

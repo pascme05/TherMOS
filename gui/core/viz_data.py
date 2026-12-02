@@ -92,7 +92,9 @@ def view1d(cfg, key):
     out = [c for c in (G.get('out') or []) if c in df.columns]
     ref = [c for c in (G.get('ref') or []) if c in df.columns]
     dep = G.get('dep') or ''
-    dep = dep if isinstance(dep, str) and dep in df.columns else ''
+    dep = [str(v).strip() for v in (dep if isinstance(dep, (list, tuple)) else str(dep).replace(',', ';').split(';'))]
+    deps = [v for v in dep if v and v in df.columns]                      # data columns ('T' is simulated)
+    dep = ', '.join(deps)
     if not inp and not out:
         st.warning("None of the selected channels is in this data set (Setup › Data › Channels).")
         return
@@ -108,9 +110,10 @@ def view1d(cfg, key):
         fig.add_trace(line(t[::s], df[c].to_numpy(dtype=float)[::s], c, i + len(inp)), 2, 1)
     for i, c in enumerate(ref):
         fig.add_trace(line(t[::s], df[c].to_numpy(dtype=float)[::s], c, i + len(inp) + len(out), dash='dot'), 2, 1)
+    for i, c in enumerate(deps):
+        fig.add_trace(line(t[::s], df[c].to_numpy(dtype=float)[::s], c, 6 + i), 3, 1)
     if dep:
-        fig.add_trace(line(t[::s], df[dep].to_numpy(dtype=float)[::s], dep, 6), 3, 1)
-        fig.update_yaxes(title_text=dep, row=3, col=1)
+        fig.update_yaxes(title_text=dep if len(deps) == 1 else "x", row=3, col=1)
     fig.update_yaxes(title_text="Input (W, A, V, …)", row=1, col=1)
     fig.update_yaxes(title_text="Temperature (°C)", row=2, col=1)
     dt = np.diff(t)
@@ -123,11 +126,12 @@ def view1d(cfg, key):
         fig.update_xaxes(type='log')
     show(fig, height=700 if dep else 560, key=f"{key}|ts", info="**Raw input data of the selected profile.** Top: "
          "model inputs (usually losses in W), middle: temperatures to be predicted (solid) and references (dotted)"
-         + (f", bottom: the dependence variable {dep} (Setup › Data › dep) — the selected Rth of the Foster/Cauer "
-            "model follow it (Parameters › rc/sf › dep)" if dep else "") + ". The model can only learn the "
+         + (f", bottom: the dependence variable(s) {dep} (Setup › Data › dep) — the selected Rth of the "
+            "Foster/Cauer model follow them (Parameters › rc/sf › dep)" if dep else "") + ". The model can only learn the "
          "dynamics that are excited here: a single step identifies the time constants, a random load profile also "
          "the coupling between the inputs" + (", and only profiles with different x identify the dependence law"
-                                              if dep else "")
+                                              + (" (two variables: they must not change together)"
+                                                 if len(deps) > 1 else "") if dep else "")
          + "." + (" Log time axis: the samples are log-spaced, so every decade of time is visible." if logT else ""))
     grid = int(cfg['Exp']['gen'].get('grid', 1) or 1)
     st.caption(f"{len(t)} samples · {fmt(t[-1] if len(t) else 0)} s · sampling "
@@ -135,12 +139,12 @@ def view1d(cfg, key):
                   f"{fmt(np.min(dt[dt > 0]) if np.any(dt > 0) else 0)} … {fmt(np.max(dt))} s (non-uniform)")
                + (" · native time grid kept for the models (Exp › gen › grid = 2)" if grid == 2 else
                   f" · resampled to Ts = {fmt(cfg['Exp']['gen']['Ts'])} s for the models"))
-    if dep:
-        x = df[dep].to_numpy(dtype=float)
-        st.caption(f"Dependence variable {dep}: {fmt(np.nanmin(x))} … {fmt(np.nanmax(x))} in this profile"
+    for c in deps:
+        x = df[c].to_numpy(dtype=float)
+        st.caption(f"Dependence variable {c}: {fmt(np.nanmin(x))} … {fmt(np.nanmax(x))} in this profile"
                    + (" (constant here — the training profiles must differ in x to identify the law)"
                       if np.ptp(x) == 0 else " (changes within the profile)"))
-    cols = inp + out + ref + ([dep] if dep else [])
+    cols = inp + out + ref + deps
     with st.expander("Statistics"):
         table(df[cols].describe().T, height=40 + 35 * len(cols))
 

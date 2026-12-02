@@ -1138,7 +1138,7 @@
    "options": null,
    "nested": true,
    "optional": false,
-   "default": 0
+   "default": "0"
   },
   {
    "cat": "pinn",
@@ -1338,7 +1338,7 @@
    "cat": "rc",
    "var": "dep",
    "name": "Dependent Rth RC",
-   "desc": "Selected thermal resistances depend on an operating parameter x (data column setup[\"dep\"], e.g. the volume flow, or T for the temperature of the output): R_k(x) = R0_k * f(x), tau_k = R_k(x) * C_k. Options",
+   "desc": "Selected thermal resistances depend on one or two measured operating parameters x (data columns setup[\"dep\"], e.g. the volume flow Vdot and the coolant / reference temperature Tc1: Vdot;Tc1; the temperature of the output itself is not allowed): R_k(x) = R0_k * f1(x1) * f2(x2), tau_k = R_k(x) * C_k. Options",
    "unit": null,
    "type": "int",
    "percent": false,
@@ -1367,24 +1367,20 @@
    "cat": "rc",
    "var": "depLaw",
    "name": "Dependence Law RC",
-   "desc": "Law of the dependent resistances with x0 = mean of x over the training data: linear R0*(1 + b*(x - x0)), power R0*(x/x0)^b (forced convection over volume flow, b approx. -0.5 ... -0.8), quadratic R0*(1 + b1*(x - x0) + b2*(x - x0)^2). Options",
+   "desc": "Law of the dependent resistances per variable (x0 = mean of x over the training data), one entry for all variables or one per variable separated by \";\" (e.g. 2;1 = power law of the flow, linear law of the temperature): 1 = linear R0*(1 + b*(x - x0)), 2 = power R0*(x/x0)^b (forced convection over volume flow, b approx. -0.5 ... -0.8), 3 = quadratic R0*(1 + b1*(x - x0) + b2*(x - x0)^2). The factors of two variables are multiplied.",
    "unit": null,
-   "type": "int",
+   "type": "str",
    "percent": false,
-   "options": {
-    "1": "linear",
-    "2": "power",
-    "3": "quadratic"
-   },
+   "options": null,
    "nested": true,
    "optional": false,
-   "default": 2
+   "default": "2"
   },
   {
    "cat": "sf",
    "var": "dep",
    "name": "Dependent Rth SF",
-   "desc": "Coupled Cauer network (SF mode, method 2): selected ladder resistances depend on an operating parameter x (data column setup[\"dep\"], e.g. the volume flow, or T for the node temperature): R_ik(x) = R_ik * f(x). Options",
+   "desc": "Coupled Cauer network (SF mode, method 2): selected ladder resistances depend on one or two measured operating parameters x (data columns setup[\"dep\"], e.g. the volume flow and the coolant temperature; the node temperature itself is not allowed): R_ik(x) = R_ik * f1(x1) * f2(x2). Options",
    "unit": null,
    "type": "int",
    "percent": false,
@@ -1413,18 +1409,31 @@
    "cat": "sf",
    "var": "depLaw",
    "name": "Dependence Law SF",
-   "desc": "Law of the dependent ladder resistances (x0 = mean of x over the training data): linear R0*(1 + b*(x - x0)), power R0*(x/x0)^b, quadratic R0*(1 + b1*(x - x0) + b2*(x - x0)^2). Options",
+   "desc": "Law of the dependent ladder resistances per variable (x0 = mean of x over the training data), one entry for all variables or one per variable separated by \";\" (e.g. 2;1): 1 = linear R0*(1 + b*(x - x0)), 2 = power R0*(x/x0)^b, 3 = quadratic R0*(1 + b1*(x - x0) + b2*(x - x0)^2). The factors of two variables are multiplied.",
+   "unit": null,
+   "type": "str",
+   "percent": false,
+   "options": null,
+   "nested": true,
+   "optional": false,
+   "default": "2"
+  },
+  {
+   "cat": "sf",
+   "var": "cplTyp",
+   "name": "Coupling Type SF",
+   "desc": "Coupled Cauer network (SF mode, method 2): element between stage k of two sources. (0) resistance R_ijk; (1) shared node per stage with a capacitance to the reference, every source connected to it by a resistance (common base plate / heat spreader, M + 1 parameters per stage); (2) RC section per pair and stage: R - node with C to the reference - R (material between two chips, delayed cross-heating, 3 parameters per pair). Options",
    "unit": null,
    "type": "int",
    "percent": false,
    "options": {
-    "1": "linear",
-    "2": "power",
-    "3": "quadratic"
+    "0": "resistance",
+    "1": "shared node",
+    "2": "RC section"
    },
    "nested": true,
    "optional": false,
-   "default": 2
+   "default": 0
   }
  ],
  "Par": [

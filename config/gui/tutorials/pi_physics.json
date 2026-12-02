@@ -50,7 +50,7 @@
       "nStart": 5,
       "dep": 0,
       "depIdx": "last",
-      "depLaw": 2
+      "depLaw": "2"
     },
     "ss": {
       "K": 3,
@@ -136,7 +136,8 @@
       "Nmax": 4000,
       "dep": 0,
       "depIdx": "last",
-      "depLaw": 2
+      "depLaw": "2",
+      "cplTyp": 0
     }
   },
   "Par": {

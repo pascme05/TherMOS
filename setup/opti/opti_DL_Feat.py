@@ -131,7 +131,7 @@ setup['rVl'] = 0.2                                                              
 setup['inp'] = ['Ta', 'Tc', 'Us', 'Is', 'Ss', 'Tm', 'Wm', 'Iw']                                                          # list of input feature (strings)
 setup['out'] = ['T_sw', 'T_st', 'T_so', 'T_rm']                                                                          # list of temperature outputs (strings)
 setup['ref'] = ['Tc', 'Tc', 'Tc', 'Tc']                                                                                  # list of reference temperatures (strings)
-setup['dep'] = ''                                                                                                        # data column of the operating parameter x of dependent Rth (e.g. 'Vdot'), 'T': node temperature, '': none
+setup['dep'] = ''                                                                                                        # data column(s) of the operating parameter(s) x of dependent Rth, at most two (e.g. 'Vdot' or 'Vdot;Tc1'), '': none
 
 # ==============================================================================
 # Model

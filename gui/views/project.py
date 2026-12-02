@@ -144,6 +144,22 @@ def _single(G, var, label, opts, help, none=None):
                           format_func=lambda v: '(none)' if v == '' else str(v))
 
 
+def _deps(G, cols):
+    """Dependence variables (at most two): stored as one name or as a list of two."""
+    cur = G.get('dep')
+    cur = [v.strip() for v in str(cur or '').replace(',', ';').split(';') if v.strip()]         if not isinstance(cur, (list, tuple)) else [str(v) for v in cur]
+    opts = [c for c in cur if c not in cols] + list(cols)
+    sel = st.multiselect("Dependence variables", opts, default=cur, key="g|dep", max_selections=2,
+                         accept_new_options=True,
+                         help="Measured operating parameters x of resistances that depend on them (Parameters "
+                              "rc/sf: dep = 1), at most two data columns, e.g. the volume flow Vdot and the coolant / "
+                              "reference temperature Tc1. Two variables: R = R0·f1(x1)·f2(x2), one law per variable "
+                              "(depLaw, e.g. 2;1); the training profiles must vary both independently. The temperature "
+                              "of the node itself is not offered (it would need a slow iteration in the fit). Empty: "
+                              "no dependent resistances.")
+    G['dep'] = '' if len(sel) == 0 else (sel[0] if len(sel) == 1 else list(sel))
+
+
 def _ints(G, var, label, help):
     txt = st.text_input(label, value=', '.join(str(int(v)) for v in _lst(G.get(var))), key=f"g|{var}", help=help)
     try:
@@ -241,9 +257,7 @@ def data_form(cfg):
             _multi(G, 'ref', "References", cols, "Reference temperatures (e.g. coolant), one per output, used by "
                                                  "'Initialise Zero = 3'.")
         with c[3]:
-            _single(G, 'dep', "Dependence variable", ['T'] + cols,
-                    "Operating parameter x of resistances that depend on it (Parameters rc/sf: dep = 1), e.g. the "
-                    "volume flow; 'T' = the temperature of the node itself.", none="no dependent resistances")
+            _deps(G, cols)
         miss = [x for x in _lst(G['inp']) + _lst(G['out']) if cols and x not in cols]
         if miss:
             st.warning(f"Not in '{teName}': {', '.join(map(str, miss))}")

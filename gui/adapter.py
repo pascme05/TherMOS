@@ -76,7 +76,8 @@ def _ints():
 
 
 INTS = _ints()                                                        # {(section, cat, var)} forced integer
-STRS = {('Mdl', 'pinn', 'PvEq'), ('Mdl', 'pinn', 'const')}            # {(section, cat, var)} forced text
+STRS = {('Mdl', 'pinn', 'PvEq'), ('Mdl', 'pinn', 'const'),           # {(section, cat, var)} forced text
+        ('Mdl', 'rc', 'depLaw'), ('Mdl', 'sf', 'depLaw')}            # one law per variable, e.g. '2;1'
 NO_OPTIONS = {('Mdl', 'dl', 'seq')}                                   # descriptions enumerate cases, value continuous
 OPTIONAL = set()                                                      # empty value allowed
 OPTIONS = {('Dat', 'gen', 'dOut'): {3: '3-dimensional'}}                         # options the code accepts beyond the workbook

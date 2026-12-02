@@ -87,14 +87,42 @@ def _fosterChannels(m):
             for n, (j, ins, k) in enumerate(m['ch'])]
 
 
-def _depChart(curves, var, law, key, rng):
-    """Chart of dependent resistances R(x): curves = [(label, x, R)], rng = training range of x."""
-    fig = go.Figure([line(x, R, lab, i) for i, (lab, x, R) in enumerate(curves)])
-    fig.add_vrect(x0=rng[0], x1=rng[1], fillcolor=MUTED, opacity=0.15, line_width=0)
-    fig.update_layout(xaxis_title=f"Dependence variable x = {var}", yaxis_title="Rth (K/W)")
-    show(fig, height=320, key=key, info=f"**Dependent thermal resistances R(x)** ({law} law, shaded: range of x in "
-         "the training data). R0 is the resistance at x0 = mean of x over the training data; outside the shaded "
-         "range the law is extrapolated and less reliable.")
+def _depCurves(lab, R0, d, b):
+    """Curves R(x1) of one resistance; two variables: at the minimum, x0 and maximum of x2 (dashed / solid / dotted)."""
+    from src.py.general.calcDep import depSweep
+    return [(lab + (f" ({lv})" if lv else ""), x, R0 * f, n) for n, (lv, x, f) in enumerate(depSweep(d, b))]
+
+
+def _depRow(row, d, b):
+    """Table row of a dependent resistance: x0, law and coefficients of every variable."""
+    from src.py.general.calcDep import depNum, LAWS
+    a = 0
+    for v, law in zip(d['var'], d['law']):
+        nb = depNum(law)
+        row.update({f"x0 {v}": d['x0'][d['var'].index(v)], f"law {v}": LAWS[law],
+                    f"b {v}": ', '.join(fmt(c) for c in b[a:a + nb])})
+        a = a + nb
+    return row
+
+
+def _depChart(curves, d, key):
+    """Chart of dependent resistances R(x1): curves = [(label, x, R, level of x2)], shaded: training range of x1."""
+    from src.py.general.calcDep import LAWS
+    two = len(d['var']) > 1
+    dash = ['dash', 'solid', 'dot']
+    lab = list(dict.fromkeys(c[0].rsplit(' (', 1)[0] for c in curves))  # resistances (one colour each)
+    fig = go.Figure([line(x, R, name, lab.index(name.rsplit(' (', 1)[0]) if two else i,
+                          dash=dash[lv] if two else None)
+                     for i, (name, x, R, lv) in enumerate(curves)])
+    rng = d.get('xRange', [[v * 0.5, v * 1.5] for v in d['x0']])
+    fig.add_vrect(x0=rng[0][0], x1=rng[0][1], fillcolor=MUTED, opacity=0.15, line_width=0)
+    fig.update_layout(xaxis_title=f"Dependence variable x1 = {d['var'][0]}", yaxis_title="Rth (K/W)")
+    law = ' × '.join(f"{LAWS[w]} in {v}" for w, v in zip(d['law'], d['var']))
+    show(fig, height=320, key=key, info=f"**Dependent thermal resistances R(x)** ({law}; shaded: range of "
+         f"{d['var'][0]} in the training data). R0 is the resistance at x0 = mean of x over the training data; "
+         "outside the training range the law is extrapolated and less reliable."
+         + (f" Second variable {d['var'][1]}: dashed = its minimum, solid = x0, dotted = its maximum in the training "
+            "data; the factors of both variables are multiplied." if two else ""))
 
 
 
@@ -213,19 +241,32 @@ def rc_view(data, setup, key):
         return
     nIn = _names(setup, max(max(c[1]) for c in chs) + 1, 'inp', 'P')
     nOut = _names(setup, max(c[0] for c in chs) + 1)
+    from src.py.general.calcDep import depNorm
     rows, curves, neg = [], [], False
     t = np.logspace(np.log10(max(min(np.min(c[3]) for c in chs) / 20, 1e-9)),
                     np.log10(max(np.max(c[3]) for c in chs) * 20), 300)
     for (j, ins, R, tau, dep) in chs:
+        dd = depNorm(dep) if dep is not None and dep.get('fitted', 0) == 1 else None
         for n, i in enumerate(ins):
-            o = np.argsort(tau[n])
-            r, tt = R[n][o], tau[n][o]
+            r, tt = R[n], tau[n]
             ch = f"{nOut[j]} ← {nIn[i]}"
             curves.append((ch, np.sum(r[:, None] * (1 - np.exp(-t[None, :] / tt[:, None])), axis=0)))
             for k in range(len(r)):
                 neg = neg or r[k] < 0
-                rows.append({'channel': ch, 'pair': k + 1, 'Rth (K/W)': r[k], 'τ (s)': tt[k],
-                             'Cth (Ws/K)': tt[k] / r[k] if r[k] > 0 else np.nan})
+                rows.append({'channel': ch, 'symbol': f"R{k + 1}, C{k + 1}", 'Rth (K/W)': r[k], 'τ (s)': tt[k],
+                             'Cth (Ws/K)': tt[k] / r[k] if r[k] > 0 else np.nan,
+                             'depends on': ', '.join(dd['var']) if dd and k in dd['idx'] else '– (constant)'})
+    from gui.views.tools import sketch
+    K0 = int(np.shape(chs[0][2])[1])
+    d0 = depNorm(chs[0][4]) if chs[0][4] is not None and chs[0][4].get('fitted', 0) == 1 else None
+    sketch.show(sketch.foster_dep(K0, d0['idx'] if d0 else (), ', '.join(d0['var']) if d0 else '',
+                                  [k for k in range(K0) if np.asarray(chs[0][2])[0, k] < 0]),
+                f"Foster network of the channel {nOut[chs[0][0]]} ← {nIn[chs[0][1][0]]} with the symbols of the "
+                "table: pair k = R_k parallel to C_k (τ_k = R_k·C_k), all pairs in series between the junction T_j and "
+                "the reference. " + (f"Highlighted pairs depend on {' and '.join(d0['var'])}; all others are "
+                                     "constant." if d0 else "No pair depends on an operating parameter "
+                                                            "(Mdl › rc › dep = 0).")
+                + (" Every other channel has the same structure." if len(chs) > 1 or len(chs[0][1]) > 1 else ""))
     c1, c2 = st.columns([2, 3])
     with c1:
         st.markdown("**Foster network**" + (f" ({len(chs)} channels, " + ('matrix' if m.get('mimo') == 2 else 'pairs')
@@ -250,24 +291,20 @@ def rc_view(data, setup, key):
              "Temperature rise per watt after a loss step, on a log time axis (matrix: one curve per loss → "
              "temperature, at most 12 shown). Each dotted line is one time constant τᵢ; the curve rises by Rᵢ "
              "around τᵢ.")
-    deps = [(c, c[4]) for c in chs if c[4] is not None and c[4].get('fitted', 0) == 1]
+    deps = [(c, depNorm(c[4])) for c in chs if c[4] is not None and c[4].get('fitted', 0) == 1]
     if deps:
         d0 = deps[0][1]
-        lo, hi = d0.get('xRange', [d0['x0'] * 0.5, d0['x0'] * 1.5])
-        x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 200)
-        from src.py.general.calcDep import depFac, LAWS
         cur, rows = [], []
         for (j, ins, R, tau, _), d in deps:
             for n, i in enumerate(ins):
                 for q, k in enumerate(d['idx']):
                     b = np.atleast_1d(np.asarray(d['b'], dtype=float)[n, q])
                     lab = f"R{k + 1} {nOut[j]} ← {nIn[i]}"
-                    cur.append((lab, x, R[n][k] * depFac(x, d['x0'], b, d['law'])))
-                    rows.append({'resistance': lab, 'R0 (K/W)': R[n][k], 'x0': d['x0'],
-                                 'b': ', '.join(fmt(v) for v in b), 'law': LAWS[d['law']]})
-        st.markdown(f"**Dependent resistances** (x = {d0['var']})")
+                    cur += _depCurves(lab, R[n][k], d, b)
+                    rows.append(_depRow({'resistance': lab, 'R0 (K/W)': R[n][k]}, d, b))
+        st.markdown(f"**Dependent resistances** (x = {', '.join(d0['var'])})")
         table(pd.DataFrame(rows), hide_index=True)
-        _depChart(cur, d0['var'], LAWS[d0['law']], f"{key}|dep", (lo, hi))
+        _depChart(cur, d0, f"{key}|dep")
 
 
 def ss_view(data, setup, key):
@@ -323,44 +360,80 @@ def sf_view(data, setup, key):
          "temperature rise of node i per watt in node k. The diagonal is the self-heating, off-diagonal values are "
          "the thermal coupling.")
     if m.get('type') == 'net':
+        from gui.views.tools import sketch
+        from src.py.general.calcDep import depNorm
         Rl, Cl, Rc = (np.asarray(m[k], dtype=float) for k in ('Rlad', 'Clad', 'Rcpl'))
-        Nr = Rl.shape[1]
-        if len(Rl) <= 4:
-            from gui.views.tools import sketch
-            sketch.show(sketch.coupled(len(Rl), min(Nr, 3), names[:len(Rl)]),
-                        "Fitted coupled Cauer network: one ladder per source, couplings at every stage.")
-        st.markdown("**Ladders** (stage 1 = junction, the last stage connects to the reference)")
-        table(pd.DataFrame(np.column_stack([Rl, Cl, np.cumsum(Rl, axis=1)[:, -1]]), index=names[:len(Rl)],
-                           columns=[f"R'{k + 1} (K/W)" for k in range(Nr)] + [f"C'{k + 1} (Ws/K)" for k in range(Nr)] +
-                                   ["Σ R' (K/W)"]))
+        M, Nr = Rl.shape
+        cpl = int(m.get('cpl', 0) or 0)
+        d = depNorm(m['dep']) if isinstance(m.get('dep'), dict) else None
+        idx, var = (d['idx'], d['var']) if d else ([], [])
+        sub = str.maketrans('0123456789', '₀₁₂₃₄₅₆₇₈₉')
+        if M <= 6 and Nr <= 6:
+            sketch.show(sketch.network(M, Nr, cpl, names[:M], idx, var),
+                        "Fitted network with the symbols of the tables below: ladder i belongs to source P_i and "
+                        "output T_i, R'_ik and C'_ik are stage k of ladder i (stage 1 = junction, the last stage "
+                        "connects to the reference T_ref). " +
+                        ["R_ij,k couples stage k of the ladders i and j. ",
+                         "Every stage k has one shared node s_k with the capacitance C_s,k, connected to stage k of "
+                         "all ladders. ",
+                         "R_ij,k = R_a + R_b couples stage k of the ladders i and j through a node with the "
+                         "capacitance C_ij,k. "][cpl] +
+                        (f"Highlighted resistances R'(x) depend on {' and '.join(var)}; all others are constant."
+                         if idx else "No resistance depends on an operating parameter (Mdl › sf › dep = 0)."))
+        else:
+            st.caption(f"Network with {M} ladders × {Nr} stages (too large to draw): see the tables.")
+        st.markdown("**Ladders** (row i = ladder of source i; stage 1 = junction, the last stage connects to the "
+                    "reference)")
+        lad = pd.DataFrame(np.column_stack([Rl, Cl, np.cumsum(Rl, axis=1)[:, -1]]), index=names[:M],
+                           columns=[f"R'i{k + 1} (K/W)" for k in range(Nr)] + [f"C'i{k + 1} (Ws/K)" for k in range(Nr)]
+                           + ["Σ R' (K/W)"])
+        dl = ', '.join("R'i" + str(k + 1) for k in idx)
+        lad['depends on'] = f"{dl}: {', '.join(var)}" if idx else "– (constant)"
+        table(lad)
+        if idx:
+            st.caption("Dependent resistances: the ladder table shows R'₀ at x0 (mean of the training data); "
+                       "R'(x) = R'₀·f(x) is listed under 'Dependent ladder resistances'.")
         rows = []
+        Cc = None if m.get('Ccpl') is None else np.asarray(m['Ccpl'], dtype=float)
         for k in range(Nr):
-            for i in range(len(Rl)):
-                for j in range(i + 1, len(Rl)):
-                    rows.append({'stage': k + 1, 'between': f"{names[i]} – {names[j]}", 'R_ij (K/W)': Rc[k, i, j],
-                                 'conductance (W/K)': 1 / Rc[k, i, j]})
-        st.markdown("**Coupling resistances** (large R = negligible coupling)")
+            for i in range(M):
+                for j in range(i + 1, M):
+                    r = {'symbol': f"R{i + 1}{j + 1},{k + 1}".translate(sub), 'stage': k + 1,
+                         'between': f"{names[i]} – {names[j]}", 'R_ij (K/W)': Rc[k, i, j],
+                         'conductance (W/K)': 1 / Rc[k, i, j]}
+                    if cpl == 1:
+                        r['C_s,k shared node (Ws/K)'] = Cc[k]
+                    elif cpl == 2:
+                        r['C_ij,k between (Ws/K)'] = Cc[k, i, j]
+                        r['τ ≈ R_ij·C/4 (s, equal halves)'] = Rc[k, i, j] * Cc[k, i, j] / 4
+                    rows.append(r)
+        st.markdown(["**Coupling resistances R_ij,k** (large R = negligible coupling; all constant)",
+                     "**Coupling through a shared node s_k per stage** (R_ij = series resistance of the two "
+                     "connections in steady state; the node stores heat with the capacitance C_s,k; all constant)",
+                     "**Coupling RC sections** (R_ij = R_a + R_b in steady state; the node between them stores heat "
+                     "with C_ij,k, which delays the cross-heating; all constant)"][cpl])
         table(pd.DataFrame(rows), hide_index=True)
         if m.get('nAct'):
             st.warning(f"{m['nAct']} resistances/capacitances ended at their bounds (factor {fmt(m.get('bnd'))}): "
                        "increase Mdl › sf › bnd or change the number of stages.")
     d = m.get('dep')
     if m.get('type') == 'net' and isinstance(d, dict):
-        from src.py.general.calcDep import depFac, LAWS
-        lo, hi = d.get('xRange', [d['x0'] * 0.5, d['x0'] * 1.5])
-        x = np.linspace(lo - 0.1 * (hi - lo), hi + 0.1 * (hi - lo), 200)
+        from src.py.general.calcDep import depNorm
+        d = depNorm(d)
         Rl = np.asarray(m['Rlad'], dtype=float)
         b = np.asarray(d['b'], dtype=float)
         cur, rows = [], []
         for i in range(len(Rl)):
             for q, k in enumerate(d['idx']):
                 bb = np.atleast_1d(b[i, q])
-                cur.append((f"{names[i]} stage {k + 1}", x, Rl[i, k] * depFac(x, d['x0'], bb, d['law'])))
-                rows.append({'source': names[i], 'stage': k + 1, "R'0 (K/W)": Rl[i, k], 'x0': d['x0'],
-                             'b': ', '.join(fmt(v) for v in bb), 'law': LAWS[d['law']]})
-        st.markdown(f"**Dependent ladder resistances** (x = {d['var']}; the ladder table shows R' at x0)")
+                cur += _depCurves(f"R'{i + 1}{k + 1}".translate(str.maketrans('0123456789', '₀₁₂₃₄₅₆₇₈₉')) +
+                                  f" ({names[i]})", Rl[i, k], d, bb)
+                rows.append(_depRow({'symbol': f"R'{i + 1}{k + 1}".translate(str.maketrans('0123456789',
+                                                                                            '₀₁₂₃₄₅₆₇₈₉')),
+                                     'source': names[i], 'stage': k + 1, "R'0 (K/W)": Rl[i, k]}, d, bb))
+        st.markdown(f"**Dependent ladder resistances** (x = {', '.join(d['var'])}; the ladder table shows R' at x0)")
         table(pd.DataFrame(rows), hide_index=True)
-        _depChart(cur, d['var'], LAWS[d['law']], f"{key}|dep", (lo, hi))
+        _depChart(cur, d, f"{key}|dep")
     if m.get('Rth_rc') is not None:
         Rf, tf = np.asarray(m['Rth_rc'], dtype=float), np.asarray(m['tau_rc'], dtype=float)
         st.markdown("**Foster pairs per node**")

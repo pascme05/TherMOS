@@ -12,3 +12,4 @@ config/gui/board_*.json
 dev/
 temp/
 tests/
+plan/

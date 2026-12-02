@@ -30,6 +30,13 @@ T (°C), references Tc (°C), volume flow Vdot (l/min)):
                     V = 2/4/8 l/min training, 6 l/min testing                                         (rc_flow)
     FlowVar-1 … 3   two coupled sources (Cauer, 3 stages), stage 3 (to the coolant) of both sources follows
                     R = R0·(V/4)^-0.8; the flow changes within the profile (steps between 2 and 8 l/min) (sf_flow)
+    FlowTc-1 … 4    two coupled sources (Cauer, 3 stages), stage 3 follows the flow and the coolant temperature:
+                    R = R0·(V/4)^-0.8·(1 - 0.006·(Tc - 40)); flow steps every 300 s (2 … 8 l/min) and coolant
+                    temperature steps every 420 s (25/40/55 °C) independent of each other; the coolant temperature
+                    is also the reference Tc1, Tc2 of the outputs; 1-3 training, 4 testing             (sf_flowtc)
+    CplRC-1, -2     two sources coupled through a mass between them (RC section at stage 2: 2 K/W - 2000 Ws/K - 2 K/W,
+                    τ ≈ 2000 s), only source 1 / 2 heated (20 W for 1500 s, then off), 3000 s
+    CplRC-mix       both sources with independent load profiles (test)                                  (sf_rccpl)
 
 Usage:      python setup/tutorial/genFosterData.py
 """
@@ -83,6 +90,14 @@ R_FL = np.array([[0.1, 0.3, 0.2]])                                              
 TAU_FL = np.array([[2.0, 30.0, 300.0]])                                                                         # (sec)
 B_FL = -0.8                                                                                    # power law exponent (-)
 V0 = 4.0                                                                                       # reference flow (l/min)
+
+# Cauer network with flow and coolant temperature dependent stage 3
+TC0 = 40.0                                                                        # reference coolant temperature (°C)
+B_TC = -0.006                                                                           # linear coefficient (1/K)
+
+# Cauer network with an RC section between the sources (sfNet cpl = 2): coupling [g_a, g_b, C] per stage
+P_RC = np.log(np.r_[[0.2, 0.5, 0.3, 0.25, 0.5, 0.3], [1.0, 40.0, 500.0, 1.0, 40.0, 500.0],
+                    [0.005, 0.005, 0.01, 0.5, 0.5, 2000.0, 0.01, 0.01, 1.0]])
 
 
 #######################################################################################################################
@@ -182,14 +197,52 @@ def main():
         sheets['FlowVar-%d' % (e + 1)] = _sheet(t, cols)
 
     # ==============================================================================
+    # Cauer network with flow and coolant temperature (two dependence variables)
+    # ==============================================================================
+    t = np.arange(0, 3601, 1.0)
+    depT = {'idx': [2], 'law': [2, 1], 'x0': [V0, TC0], 'b': np.array([[[B_FL, B_TC]], [[B_FL, B_TC]]]),
+            'var': ['Vdot', 'Tc']}
+    for e in range(0, 4):
+        r = np.random.default_rng(40 + e)
+        V = r.choice([2.0, 3.0, 4.0, 6.0, 8.0], 12)[np.minimum((t // 300).astype(int), 11)]
+        Tc = r.choice([25.0, 40.0, 55.0], 9)[np.minimum((t // 420).astype(int), 8)]
+        P = np.c_[_profile(t, [0, 10, 20], 60 + e), _profile(t, [0, 10, 20], 70 + e)].astype(float)
+        x = np.stack([np.repeat(V[:, None], 2, axis=1), np.repeat(Tc[:, None], 2, axis=1)], axis=2)
+        T = Tc[:, None] + sfNet(P_FV, 2, 3, [P], 1.0, None, dict(depT, x2=[x]))[0]
+        cols = _cols(P, _noise(T), 2)
+        cols['Tc1'], cols['Tc2'] = Tc, Tc
+        cols['Vdot'] = V
+        sheets['FlowTc-%d' % (e + 1)] = _sheet(t, cols)
+
+    # ==============================================================================
+    # Cauer network with an RC section between the sources
+    # ==============================================================================
+    t = np.arange(0, 3001, 1.0)
+    for i in range(0, 2):
+        P = np.zeros((len(t), 2))
+        P[t < 1500, i] = 20.0
+        T = TC + sfNet(P_RC, 2, 3, [P], 1.0, cpl=2)[0]
+        sheets['CplRC-%d' % (i + 1)] = _sheet(t, _cols(P, _noise(T), 2))
+    P = np.c_[_profile(t, [0, 10, 20], 1), _profile(t, [0, 10, 20], 2)].astype(float)
+    T = TC + sfNet(P_RC, 2, 3, [P], 1.0, cpl=2)[0]
+    sheets['CplRC-mix'] = _sheet(t, _cols(P, _noise(T), 2))
+
+    # ==============================================================================
     # Truth
     # ==============================================================================
-    truth = pd.DataFrame({'Sheet': ['Zth_log'] * 2 + ['Flow-*'] * 3,
+    truth = pd.DataFrame({'Sheet': ['Zth_log'] * 2 + ['Flow-*'] * 3 + ['FlowTc-*'] * 2 + ['CplRC-*'] * 3,
                           'Parameter': ['R (K/W)', 'tau (sec)', 'R0 (K/W) at V0 = 4 l/min', 'tau0 (sec) at V0',
-                                        'power law exponent b of pair 3'],
+                                        'power law exponent b of pair 3',
+                                        'stage 3: R = R0*(V/4)^b1*(1 + b2*(Tc - 40)), R0 (K/W) of source 1 / 2',
+                                        'b1 (-), b2 (1/K)',
+                                        'ladder R (K/W) source 1 / 2 (stage 1..3)',
+                                        'ladder C (Ws/K) source 1 / 2 (stage 1..3)',
+                                        'coupling per stage [R_a, R_b (K/W), C (Ws/K)]'],
                           'Value': [', '.join('%g' % v for v in R_LOG), ', '.join('%g' % v for v in TAU_LOG),
                                     ', '.join('%g' % v for v in R_FL[0]), ', '.join('%g' % v for v in TAU_FL[0]),
-                                    '%g' % B_FL]})
+                                    '%g' % B_FL, '0.3 / 0.3', '%g, %g' % (B_FL, B_TC),
+                                    '0.2, 0.5, 0.3 / 0.25, 0.5, 0.3', '1, 40, 500 / 1, 40, 500',
+                                    '[200, 200, 0.01], [2, 2, 2000], [100, 100, 1]']})
 
     ###################################################################################################################
     # Saving

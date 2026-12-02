@@ -27,7 +27,8 @@ linear least-squares solution, log-time weighting and several starts. Options (p
     neg     (0) Rth ≥ 0, (1) negative Rth allowed (better fits of cross-coupling or non-monotonic Zth, not physical)
     wLog    residual weight (0) uniform, (1) log time, (2) auto (log time for non-uniform grids and loss steps)
     nStart  number of starts of the nonlinear fit
-    dep     (1) the pairs depIdx depend on the variable setup['dep'] with the law depLaw (see calcDep)
+    dep     (1) the pairs depIdx depend on the variable(s) setup['dep'] (one or two data columns, e.g. 'Vdot;Tc1') with the law(s)
+            depLaw (one per variable, product of the factors, see calcDep)
 Legacy version (legacy=1): the profiles are averaged, Zth = ΔT/Pv is calculated and the Foster function is fitted to
 Zth of the first channel (only valid for a constant loss step, F-R2), start values Rth = τ = 1, bounds as in MATLAB.
 If para['Mdl']['gen']['opt'] = 1 the order K = 1..Kmax with the smallest validation error is selected.
@@ -42,6 +43,9 @@ Outputs:    1) mdl:     model with Rth (K/W), tau (sec), Cth (Ws/K) of the first
 V1.1: 01.12.2026, Pascal Schirmer
 - Robust fit (fitFoster) on any time grid, several channels (pairs or matrix), negative Rth and Rth that depend on an
   operating parameter (volume flow, temperature)
+
+V1.2: 02.12.2026, Pascal Schirmer
+- Rth that depend on two operating parameters (e.g. volume flow and temperature)
 """
 
 #######################################################################################################################
@@ -51,7 +55,7 @@ V1.1: 01.12.2026, Pascal Schirmer
 # Internal
 # ==============================================================================
 from src.py.numeric.fitFoster import fitFoster, fitFosterDep, checks
-from src.py.general.calcDep import depCfg
+from src.py.general.calcDep import depCfg, depX
 
 # ==============================================================================
 # External
@@ -133,10 +137,8 @@ def _prof(d, j, ins, dep):
     for e in range(0, len(d['y2'])):
         y = np.asarray(d['y2'][e], dtype=float)[:, j]
         x = None
-        if dep is not None and dep['var'] == 'T':
-            x = y + np.asarray(d['off2'][e], dtype=float)[:, j]                 # absolute temperature of the output
-        elif dep is not None:
-            x = np.asarray(d['p2'][e], dtype=float)[:, 0]
+        if dep is not None:
+            x = depX(dep, d['p2'][e])
         t = np.asarray(d['t2'][e], dtype=float) if 't2' in d else np.arange(len(y)) * float(d['Ts'])
         out.append({'t': t, 'P': np.asarray(d['X2'][e], dtype=float)[:, ins],
                     'y': y - y[0], 'x': x})

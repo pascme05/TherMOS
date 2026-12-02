@@ -31,6 +31,9 @@ V1.1: 07.11.2026, Pascal Schirmer
 V1.2: 01.12.2026, Pascal Schirmer
 - Optional dependence variable setup['dep'] (e.g. volume flow) loaded as p (Nt x 1); 'T' (simulated temperature) is
   not a data column
+
+V1.3: 02.12.2026, Pascal Schirmer
+- Up to two dependence variables (setup['dep'] = 'Vdot;Tc1'): p holds the data columns (Nt x number of columns)
 """
 
 #######################################################################################################################
@@ -39,6 +42,7 @@ V1.2: 01.12.2026, Pascal Schirmer
 # ==============================================================================
 # Internal
 # ==============================================================================
+from src.py.general.calcDep import depVars
 
 # ==============================================================================
 # External
@@ -184,11 +188,10 @@ class DataLoader:
             miss = [c for c in setup[key] if c not in df.columns]
             if len(miss) > 0:
                 sys.exit('ERROR: Columns ' + str(miss) + ' of setup["' + key + '"] do not exist in the data')
-        dep = setup.get('dep', '')
-        dep = dep[0] if isinstance(dep, (list, tuple)) and len(dep) > 0 else dep
-        dep = '' if dep is None or isinstance(dep, (list, tuple)) else str(dep).strip()
-        if dep not in ('', 'T') and dep not in df.columns:
-            sys.exit('ERROR: Column "' + dep + '" of setup["dep"] (dependence variable) does not exist in the data')
+        dep = depVars(setup.get('dep', ''))                                     # data columns of x
+        miss = [v for v in dep if v not in df.columns]
+        if len(miss) > 0:
+            sys.exit('ERROR: Columns ' + str(miss) + ' of setup["dep"] (dependence variables) do not exist in the data')
 
         out = {'t': df['time'].to_numpy(dtype=float),
                'X': df[list(setup['inp'])].to_numpy(dtype=float),
@@ -197,8 +200,8 @@ class DataLoader:
                'Ts': self.Ts,
                'Data': df.drop(columns=[c for c in ['time', 'id'] if c in df.columns]),
                'sid': df['id'].to_numpy() if 'id' in df.columns else None}
-        if dep not in ('', 'T'):
-            out['p'] = df[[dep]].to_numpy(dtype=float)
+        if len(dep) > 0:
+            out['p'] = df[dep].to_numpy(dtype=float)
 
         return out
 
