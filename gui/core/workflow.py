@@ -286,13 +286,12 @@ def view(m):
                 st.caption(f"Showing sub-mode {sub}; the configuration runs sub-mode {cur} — change it in "
                            f"*Parameters*.")
     f, steps = WORKFLOWS[m](cfg, sub)
-    c1, c2 = st.columns([3, 2])
-    with c1:
+    from gui.core import present
+    c1, c2 = st.columns([3, 2], gap='medium')
+    with c1, present.panel("What happens to the data?", "The boxes show the current settings; the diagram follows them.",
+                           'account_tree'):
         st.graphviz_chart(f.dot(), width='content')
         _legend()
-    with c2:
-        st.markdown("##### What happens")
+    with c2, present.panel("Step by step", "The same steps in words.", 'format_list_numbered'):
         for i, (t, txt) in enumerate(steps, start=1):
             st.markdown(f"**{i}. {t}** — {txt}")
-        st.caption("The boxes show the settings of the current configuration; change them in *Parameters*, the "
-                   "diagram follows.")

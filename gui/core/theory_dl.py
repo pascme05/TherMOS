@@ -318,6 +318,9 @@ def theory_dl(cfg, sel=None, physics=None):
                           width='content')
     except Exception as e:                                                         # never let a diagram kill the page
         st.warning(f"Architecture could not be drawn: {e}")
+    cm.interpret([f"The network maps {W} samples of {len(names)} features to {len(outs)} output(s). Compare its number of "
+                  f"parameters with the number of training windows: with far more parameters than windows it can memorise "
+                  f"the training data."])
     if physics is not None:
         return
     cm.section(None, "Windows over a profile")

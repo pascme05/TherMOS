@@ -152,7 +152,7 @@ def probes(geo, series, t, key, z=None, mark=None, unit='°C'):
             a = np.asarray(series[0][1], dtype=float)
             b = np.asarray(series[1][1], dtype=float)
             e = (np.nanmean(a[:, ok], axis=1) - np.nanmean(b[:, ok], axis=1)) if n is None else (a[:, n] - b[:, n])
-            errs.append({'probe': nm, 'node': '–' if n is None else n,
+            errs.append({'probe': nm, 'node': '–' if n is None else str(n),
                          'MAE (K)': float(np.mean(np.abs(e))), 'max |e| (K)': float(np.max(np.abs(e)))})
     if mark is not None:
         fig.add_vline(x=mark, line=dict(color=INK2, dash='dot'))

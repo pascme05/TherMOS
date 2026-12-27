@@ -247,7 +247,7 @@ def _tab_dnn():
               ("Max. error", f"{fmt(err * 1e3)} mK/W", f"{100 * err / R.sum():.1f} % of R_th = {R.sum():.2f} K/W"),
               ("Dense layer on a window", f"{p_win:,} weights", f"W = {W} samples, 1 feature, 64 neurons: "
                                                                  "W·64 + 64 + 65.")])
-    t1, t2 = st.tabs(["Can a small network learn a Z_th curve?", "What does the activation do?"])
+    t1, t2 = cm.tabs(["Can a small network learn a Z_th curve?", "What does the activation do?"])
     with t1:
         fig = go.Figure([line(10 ** x, Z, 'Z_th (3-term Foster)', 0, width=3),
                          line(10 ** x, Zh, f'DNN, {N} ReLU neurons', 1, dash='dot')])
@@ -317,7 +317,7 @@ def _tab_cnn(P, Rf, tf):
               ("Static gain captured", f"{100 * gain:.1f} %", "Share of R_th = Σh(j) that lies inside R."),
               ("Max. error", f"{fmt(err)} K", f"{100 * err / th.max():.1f} % of the peak {fmt(th.max())} K"),
               ("Slowest τ", f"{tf.max():g} s", "≈ 3–5 τ of receptive field are needed.")])
-    t1, t2 = st.tabs(["How much of the thermal memory does the CNN see?", "What does the truncation cost?"])
+    t1, t2 = cm.tabs(["How much of the thermal memory does the CNN see?", "What does the truncation cost?"])
     with t1:
         j = np.arange(min(len(P), int(6 * tf.max())))
         fig = go.Figure([line(j * H, h_full[j], 'impulse response h(j)', 0, width=2)])
@@ -384,7 +384,7 @@ def _tab_lstm(P, Rf, tf):
     cm.tiles([("Cell time constant", f"{fmt(tau_c)} s", "τ = −h / ln f"),
               ("Memory half-life", f"{fmt(half * H)} s", "Steps after which f^n = 0.5."),
               ("Max. error vs. RC", f"{fmt(err)} K", f"Slow Foster term R = {Rf[-1]} K/W, τ = {tau_true:g} s.")])
-    t1, t2 = st.tabs(["Does one LSTM cell reproduce an RC term?", "How long does the cell remember?"])
+    t1, t2 = cm.tabs(["Does one LSTM cell reproduce an RC term?", "How long does the cell remember?"])
     with t1:
         t = np.arange(len(P)) * H
         fig = go.Figure([line(t, th, f'RC term, τ = {tau_true:g} s', 0, width=3),
@@ -450,7 +450,7 @@ def _tab_tra(P, Rf, tf):
               ("Weight older than τ_a", f"{100 * alpha[age > tau_a].sum():.1f} %", None),
               ("Max. error vs. RC", f"{fmt(err)} K", f"Slow Foster term τ = {tf.max():g} s."),
               ("Window / τ_a", f"{W * H / tau_a:.1f}", f"The exponential is cut at W: {100 * cov:.1f} % covered.")])
-    t1, t2 = st.tabs(["Can attention form a thermal memory?", "What does attention cost compared to an LSTM?"])
+    t1, t2 = cm.tabs(["Can attention form a thermal memory?", "What does attention cost compared to an LSTM?"])
     with t1:
         t = np.arange(len(P)) * H
         fig = go.Figure([line(t, th, f'RC term, τ = {tf.max():g} s', 0, width=3),
@@ -705,7 +705,7 @@ def _tab_data(P, Rf, tf):
               ("Ambiguous samples", f"{100 * amb:.0f} %", "Share of samples whose input also occurs with a "
                "temperature more than 1 % of R·P₀ away."),
               ("Window", f"{Wn * H:g} s", f"{Wr:g} τ, τ = {tau:g} s, R = {R:g} K/W")])
-    t1, t2, t3, t4 = st.tabs(["Why can't the network tell where in the heat-up it is?",
+    t1, t2, t3, t4 = cm.tabs(["Why can't the network tell where in the heat-up it is?",
                               "How long must the window be?", "Does the training data cover the test?",
                               "Checklist for a training data set"])
     with t1:
@@ -937,7 +937,7 @@ def page():
                    f"{100 * 0.5 / 0.8:.0f} % of the static resistance of 0.8 K/W.")
 
     cm.section(3, "Networks one by one")
-    tabs = st.tabs(["DNN · neuron and layer", "CNN · convolution", "LSTM · memory", "TRA · attention",
+    tabs = cm.tabs(["DNN · neuron and layer", "CNN · convolution", "LSTM · memory", "TRA · attention",
                     "PINN · physics loss", "Data & initial state", "Training"])
     with tabs[0]:
         _tab_dnn()

@@ -176,6 +176,7 @@ def view(m):
                    f"({', '.join(map(str, outs[0:8]))}{' …' if M > 8 else ''}), "
                    + ("seq2point (target sample s = %d)" % seq if seq > 0 else "seq2seq (one output per sample)")
                    + ". W and s: Parameters › dl.")
+    cm.section(1, "Architecture", "Use the network of the model variant or build your own.")
     c = st.columns([2, 3], vertical_alignment='center')
     on = c[0].toggle("User-defined architecture", value=cur is not None, key=f"{K}|on",
                      help=f"Off: the built-in network of the model variant (Parameters › Model variant). On: the "
@@ -205,7 +206,7 @@ def editor(F, M, seq, W, varch='archDL'):
     """Preset loader, layer table, head and pooling; returns the architecture or None if it is invalid."""
     s = st.session_state
     pre = _presets()
-    with st.container(border=True):
+    with cm.group():
         c = st.columns([3, 1, 4], vertical_alignment='bottom')
         p = c[0].selectbox("Start from a preset", list(pre), key=f"{K}|preset",
                            help="Standard architectures for thermal time series; ★: your library.")
@@ -281,7 +282,7 @@ def show_net(sel, arch, F, M, seq, W, names, outs, pinn=False):
     a = arch or {'body': [{'type': t, 'kernel': k, 'dilation': 1, 'units': 0} for t, k in
                           {1: [('conv', 5), ('conv', 3)], 2: [('lstm', 1)], 3: [('conv', 3), ('lstm', 1)]}[sel]]}
     rf, full = _receptive(a, W)
-    cm.section(None, "Network")
+    cm.section(2, "Network", "What the settings above give: size, layers and diagram.")
     cm.tiles([("Parameters", f"{nP:,}", "Weights and biases that are trained."),
               ("Layers", f"{len(a['body'])} + head", "Body layers (rows of the table) and the dense head."),
               ("Receptive field", f"{rf:,} samples" + (" (window)" if full else ""),

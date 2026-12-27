@@ -375,7 +375,7 @@ def stack_inputs(tech, preset):
     df0 = pd.DataFrame([{'layer': l.get('layer', ''), 'material': l['mat'], 't [µm]': float(l['t']) * 1e3,
                          'Cu coverage [%]': float(l.get('cov', 100.0)) if l['mat'] == 'Cu' else None,
                          'k_xy [W/mK]': l.get('kxy'), 'k_z [W/mK]': l.get('kz')} for l in preset], columns=STACK_COLS)
-    with st.container(border=True):
+    with cm.group():
         st.markdown(f"**:material/layers: Stack-up** (top → bottom), from '{tech}'")
         df = st.data_editor(df0, key=f"{K}|stack|{tech}|{ver}", num_rows='dynamic', hide_index=True, width='stretch',
                             column_config={
@@ -436,7 +436,7 @@ def stack_inputs(tech, preset):
 def below_inputs():
     """Layers below the board (interface material, heat sink), top → bottom; the cooling acts on the last one."""
     s = st.session_state
-    with st.container(border=True):
+    with cm.group():
         st.markdown("**:material/vertical_align_bottom: Below the board** (top → bottom: interface material, heat "
                     "sink / housing; the cooling h acts on the bottom of the last layer)")
         c = st.columns([2, 1], vertical_alignment='bottom')
@@ -486,7 +486,7 @@ def below_inputs():
 def via_inputs():
     """Averaged thermal vias through the FR4 layers."""
     s = st.session_state
-    with st.container(border=True):
+    with cm.group():
         st.markdown("**:material/blur_on: Thermal vias** (averaged over the via array, through the FR4 layers)")
         mode = st.segmented_control("Vias", list(VIA_MODES), format_func=VIA_MODES.get, default='none',
                                       key=f"{K}|vmode", help="Under the chips: footprint of every chip plus the "
@@ -523,7 +523,7 @@ def pcb_inputs():
     s = st.session_state
     layers = s.get(f"{K}|layers") or []
     opts = [f"{i}: {l.get('layer') or l['mat']}" for i, l in enumerate(layers)] or ['0: top']
-    with st.container(border=True):
+    with cm.group():
         c = st.columns([2, 3], vertical_alignment='center')
         on = c[0].toggle("**:material/bolt: Additional losses in the board**", key=f"{K}|pcbOn",
                          help="Losses that are not in the chips: conduction losses of the copper traces and planes "
@@ -577,7 +577,7 @@ def layout_view():
            or c['y'] - c['l'] / 2 < 0 or c['y'] + c['l'] / 2 > lay['L']]
     if out:
         st.warning(f"Chips outside the board: {', '.join(out)} (they are clipped at the edge).", icon=':material/warning:')
-    with st.container(border=True):
+    with cm.group():
         c = st.columns([3, 2], vertical_alignment='bottom')
         c[0].markdown("**:material/developer_board: Layout** — top view and cross-section; the dashed line in the top "
                       "view marks the cut.")
@@ -599,7 +599,7 @@ def chip_inputs():
     df0 = s.get(f"{K}|chips_base")
     if df0 is None:
         df0 = pd.DataFrame(DEFAULT_CHIPS, columns=CHIP_COLS)
-    with st.container(border=True):
+    with cm.group():
         c = st.columns([2, 1, 1, 1, 1], vertical_alignment='bottom')
         nt = c[0].selectbox("Add a chip", list(lib), key=f"{K}|addtech", help="Technology of the new chip.")
         ax = cm.num(c[1], "x (mm)", 10.0, 'board|addx', min_value=0.0)
@@ -646,7 +646,7 @@ MIS_COLS = ['segment', 'duration [s]', 'ramp [s]', 'scale [-]']
 def mission_inputs(chips):
     """Load of the chips: the profiles of the chip table or a mission profile (sequence of operating segments)."""
     s = st.session_state
-    with st.container(border=True):
+    with cm.group():
         c = st.columns([2, 3])
         mode = c[0].segmented_control("Load", ['Chip profiles', 'Mission profile'], default='Chip profiles',
                                       key=f"{K}|loadMode", help="Chip profiles: profile and period of the chip table. "
@@ -858,7 +858,7 @@ def results(res):
     [Fs, x, y, geo] = _disp(D, Tss, view, row)
     [F, _, _, _] = _disp(D, T, view, row)
     lim = [lay['Ta'], max(float(np.nanmax(T)), lay['Ta'] + 1e-6)]
-    tabs = st.tabs(["Steady state", "Transient field", "Profiles & probes", "Junction temperatures", "Losses"])
+    tabs = cm.tabs(["Steady state", "Transient field", "Profiles & probes", "Junction temperatures", "Losses"])
     with tabs[0]:
         show(_heat(Fs[0], x, y, '°C', 'Steady-state temperature', equal=xy, scale=TEMP),
              height=430 if xy else 330, key=f"{K}|ss")
@@ -1049,7 +1049,7 @@ def characterisation(res):
     except Exception as e:
         st.warning(f"Network could not be fitted: {e}", icon=':material/warning:')
         net, Zn = None, None
-    tabs = st.tabs(["Step responses Z_th(t)", "R/C network of the chips"])
+    tabs = cm.tabs(["Step responses Z_th(t)", "R/C network of the chips"])
     with tabs[0]:
         fig = go.Figure()
         for j in range(M):
@@ -1324,7 +1324,7 @@ def pod(res, stp=None):
     c[0].metric("Unknowns", f"{Kr} instead of {D['N3']:,}", f"{fmt(res['time'] / max(tr, 1e-9))}× faster",
                 delta_color='off')
     with c[1]:
-        tabs = st.tabs(["Energy", "Mode shapes", "Error over time"])
+        tabs = cm.tabs(["Energy", "Mode shapes", "Error over time"])
         with tabs[0]:
             n = min(len(rom['sig']), 40)
             fig = go.Figure([go.Bar(x=np.arange(1, n + 1), y=rom['sig'][0:n] ** 2 / np.sum(rom['sig'] ** 2),

@@ -136,7 +136,7 @@ def theory_rc(cfg):
     cm.tiles([("R_th fitted", f"{fmt(f['R'].sum())} K/W", f"true {fmt(R_TRUE.sum())} K/W"),
               ("RMSE of the fit", f"{fmt(f['rmse'])} K", f"noise σ = {fmt(noise)} K"),
               ("Slowest τ", f"{fmt(f['tau'].max())} s", f"true {fmt(TAU_TRUE.max())} s")])
-    tabs = st.tabs(["Z_th(t)", "Temperature", "Error over K", "Parameters"])
+    tabs = cm.tabs(["Z_th(t)", "Temperature", "Error over K", "Parameters"])
     tt = np.logspace(-3, 2, 300)
     zt = np.sum(R_TRUE[None, :] * (1 - np.exp(-tt[:, None] / TAU_TRUE[None, :])), axis=1)
     zf = np.sum(f['R'][None, :] * (1 - np.exp(-tt[:, None] / f['tau'][None, :])), axis=1)
@@ -234,7 +234,7 @@ def theory_rc_opts(cfg):
     rows, rc, var, neg, mimo, dep, nIn = _rcOpts(cfg)
     table(pd.DataFrame(rows, columns=['option', 'current setting', 'effect on the model']), hide_index=True,
           column_config={'effect on the model': st.column_config.TextColumn(width='large')})
-    tabs = st.tabs(["Log time grid", "Negative Rth", "Several sources (Zth matrix)", "Dependent Rth (flow, T)"])
+    tabs = cm.tabs(["Log time grid", "Negative Rth", "Several sources (Zth matrix)", "Dependent Rth (flow, T)"])
 
     # ==============================================================================
     # Log time grid
@@ -511,7 +511,7 @@ def theory_ss(cfg):
     cm.tiles([("Order from the SVD gap", f"{r['nAuto']}", "true order 3"),
               ("Max. error (test steps)", f"{fmt(err.max())} K", f"rise {fmt(r['yt'].max())} K"),
               ("Time constants (true)", ', '.join(fmt(-r['Ts'] / np.log(z)) for z in zt) + " s", None)])
-    tabs = st.tabs(["Singular values", "Poles", "Step test"])
+    tabs = cm.tabs(["Singular values", "Poles", "Step test"])
     with tabs[0]:
         sv = r['sv'][0:12]
         fig = go.Figure(go.Bar(x=np.arange(1, len(sv) + 1), y=sv))
@@ -767,7 +767,7 @@ def theory_sf(cfg):
                                                                  f"fitted {fmt(Rf[1, 0])}"),
               ("MAE " + ("test part" if r['test'] is not None else "chip 1 step"), f"{fmt(mae)} K",
                f"network with K = {Kf} stage(s)")])
-    tabs = st.tabs(["Temperatures", "R_th matrix", "Fitted network", "Losses"])
+    tabs = cm.tabs(["Temperatures", "R_th matrix", "Fitted network", "Losses"])
     names = ['T1 (HS A)', 'T2 (LS A)', 'T3 (HS B)', 'T4 (LS B)']
     tt = np.arange(len(Y)) * r['Ts']
     with tabs[0]:

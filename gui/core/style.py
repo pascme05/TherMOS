@@ -14,31 +14,31 @@
 # Function Description
 #######################################################################################################################
 """
-This function defines the common style of the GUI charts (plotly template, categorical/sequential/diverging colours)
-and small chart helpers. Categorical colours are assigned in fixed order and follow the entity (e.g. a component keeps
+This function defines small helpers of the GUI charts and tables. Colours, chart template and boxes are in gui/look. Categorical colours are assigned in fixed order and follow the entity (e.g. a component keeps
 its colour on every chart).
 """
 
 #######################################################################################################################
 # Import libs
 #######################################################################################################################
+import re
 import sys
 
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-import plotly.io as pio
 import streamlit as st
+
+from gui import look
+from gui.core import present
+from gui.look import SERIES, SEQ, DIV, INK, INK2                      # colours and chart template: gui/look/look.py
 
 #######################################################################################################################
 # Colours
 #######################################################################################################################
-SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#e87ba4', '#008300', '#6250d6', '#e34948']
-SEQ = [[0.0, '#cde2fb'], [0.25, '#86b6ef'], [0.5, '#3987e5'], [0.75, '#1c5cab'], [1.0, '#0d366b']]
-DIV = [[0.0, '#1c5cab'], [0.25, '#86b6ef'], [0.5, '#f0efec'], [0.75, '#ec8a85'], [1.0, '#b32d2d']]
 TEMP = 'RdBu_r'                                                         # every temperature field: blue cold, red hot
 STATUS = {'good': '#0ca30c', 'warning': '#fab219', 'serious': '#ec835a', 'critical': '#d03b3b'}
-INK, INK2, MUTED, GRID, AXIS, SURFACE = '#0b0b0b', '#52514e', '#898781', '#e1e0d9', '#c3c2b7', '#fcfcfb'
+MUTED = '#898781'
 SYS_COLOR = INK2                                                       # the system total is drawn neutral
 
 
@@ -60,41 +60,36 @@ def entity_colors(names):
 
 
 #######################################################################################################################
-# Template
-#######################################################################################################################
-_axis = dict(gridcolor=GRID, gridwidth=1, linecolor=AXIS, zerolinecolor=AXIS, ticks='outside', tickcolor=AXIS,
-             exponentformat='power', separatethousands=True,              # 10⁻⁴ instead of SI suffixes like 100µ
-             tickfont=dict(color=INK2, size=12), title=dict(font=dict(color=INK2, size=13)), automargin=True)
-pio.templates['gui'] = go.layout.Template(layout=dict(
-    font=dict(family='system-ui, -apple-system, "Segoe UI", sans-serif', color=INK, size=13),
-    paper_bgcolor='rgba(0,0,0,0)', plot_bgcolor=SURFACE, colorway=SERIES,
-    xaxis=_axis, yaxis=_axis, margin=dict(l=10, r=10, t=84, b=10),
-    # title in the first row of the top margin, legend in the second row (they never overlap)
-    legend=dict(orientation='h', yanchor='bottom', y=1.01, xanchor='left', x=0, font=dict(color=INK2)),
-    hoverlabel=dict(bgcolor='white', bordercolor=AXIS, font=dict(color=INK)),
-    title=dict(font=dict(size=15, color=INK), x=0, xanchor='left', xref='paper', y=1, yref='container',
-               yanchor='top', pad=dict(t=10)),
-    bargap=0.25, colorscale=dict(sequential=SEQ, diverging=DIV)))
-pio.templates.default = 'gui'
-
-
-#######################################################################################################################
 # Helpers
 #######################################################################################################################
 def show(fig, height=380, key=None, legend_below=False, info=None):
     """
     Renders a figure with the GUI template and a consistent height (legend below for narrow columns). An
     explanation of the chart (argument info or gui/core/chart_help.py for the calling view) is shown on hover over
-    the info line above the chart.
+    the info line above the chart, on the tools and theory pages as a grey line below it.
     """
     if info is None:
         from gui.core.chart_help import lookup
         info = lookup(sys._getframe(1).f_code.co_name, key)
-    if info:
+    tools = st.session_state.get('_tools_page', False)                         # tools and theory: help below the chart
+    title = re.sub(r'<[^>]+>', ' ', str(fig.layout.title.text or '')).strip()
+    if tools and not present.in_box():                                         # chart alone: own box, title on top
+        fig.update_layout(title=None, margin=dict(t=30))
+        with present.box(title or "Chart", icon='show_chart', kind='tbox'):
+            _draw(fig, height, key, legend_below)
+            present.footer(info)
+        return
+    if info and not tools:
         st.caption(":material/info: How to read this chart", help=info)
+    _draw(fig, height, key, legend_below)
+    if tools:
+        present.footer(info)
+
+
+def _draw(fig, height, key, legend_below):
     fig.update_layout(height=height)
     if legend_below or any(a.yanchor == 'bottom' and (a.y or 0) >= 0.9 for a in fig.layout.annotations or []):
-        fig.update_layout(legend=dict(y=-0.3, yanchor='top'), margin=dict(b=100))      # subplot titles on top
+        fig.update_layout(legend=dict(y=-60 / max((height or 420) - 180, 90), yanchor='top'), margin=dict(b=100))      # subplot titles on top
     st.plotly_chart(fig, theme=None, key=key, config={'displaylogo': False, 'toImageButtonOptions': {'scale': 2}})
 
 
@@ -123,9 +118,7 @@ def band(x, lo, hi, name, c, opacity=0.18, showlegend=True):
                        hoverinfo='skip', showlegend=showlegend)]
 
 
-def _rgba(hex_color, a):
-    h = hex_color.lstrip('#')
-    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{a})"
+_rgba = look._rgba
 
 
 def downsample(n, max_points=4000):

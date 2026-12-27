@@ -565,7 +565,7 @@ def view(m):
 def imports(cfg, ph, struct):
     outs = _outs(cfg)
     M = len(outs)
-    t = st.tabs(["Fit on the training data", "Trained RC / SF model", "Board designer", "Convert Foster ↔ Cauer"])
+    t = cm.tabs(["Fit on the training data", "Trained RC / SF model", "Board designer", "Convert Foster ↔ Cauer"])
     with t[0]:
         st.caption("Fits the network to the configured training data with the loss sources of section 4 and the "
                    "reference temperature (section 2 › T_ref source). RC mode: one Foster chain per output "
@@ -777,7 +777,7 @@ def properties(cfg, ph):
                "Time constants of the network (eigenvalues of C⁻¹G). W·Ts should cover τ_max."),
               ("Steady R_th (diagonal)", ', '.join(fmt(v) for v in np.diag(Rss)[0:4]) + ' K/W' if Rss.size else '–',
                "Temperature rise of output i per W of source i in steady state: O·G⁻¹·E.")])
-    tabs = st.tabs(["Step responses Z_th(t)", "Network diagram", "Matrices"])
+    tabs = cm.tabs(["Step responses Z_th(t)", "Network diagram", "Matrices"])
     with tabs[0]:
         t = np.geomspace(max(ph['tau'][0] / 20, 1e-6), ph['tau'][-1] * 6, 200)
         Z = pp.zth(ph, t)
@@ -1042,6 +1042,9 @@ def lab(cfg):
             prog.progress((k + 1) / 5)
         prog.empty()
         st.session_state[f"{K}|lsweep"] = (args, res)
+    if not st.session_state.get(f"{K}|lres"):
+        cm.interpret(["Press *Train* to see what the physics loss does: compare the error on the clean test profile with the "
+                      "physics alone, then repeat with β = 0 (data only)."])
     c[2].caption("Training takes a few seconds on a GPU, up to a minute on the CPU; results are cached.")
     R = st.session_state.get(f"{K}|lres")
     if R:
@@ -1052,7 +1055,7 @@ def lab(cfg):
                   ("Physics alone", f"{fmt(r['rmsePhys'])} K", "RC network of the PINN simulated without network."),
                   ("Physics residual", f"{fmt(r['res'])}", "RMS of r = (C·dx/dt + G·x − E·P)/ΔT of the prediction."),
                   ("Training windows", f"{r['nWin']}", "Windows of W = 150 samples, stride 10.")])
-        t = st.tabs(["Test prediction", "Losses over the epochs"])
+        t = cm.tabs(["Test prediction", "Losses over the epochs"])
         with t[0]:
             fig = go.Figure([line(r['t'], r['Ttrue'], 'truth', 0, width=3), line(r['t'], r['Tpred'], 'PINN', 1),
                              line(r['t'], r['Tphys'], 'physics alone', 2, dash='dot')])

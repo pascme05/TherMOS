@@ -22,7 +22,7 @@ then the steps lead through the views of the mode page.
 # Import libs
 #######################################################################################################################
 from gui import adapter as A
-from gui.core import forms
+from gui.core import forms, present
 from gui.core import tutorials as tut
 from gui.core.style import table
 from gui.views.registry import PAGES
@@ -98,6 +98,7 @@ def runs(t):
             st.session_state[f"goto|{t['mode']}"] = 'Run'
         st.session_state['tutorial'] = t['id']
         st.toast(f"Run '{t['runs'][k]['label']}' loaded", icon=':material/check:')
+        st.session_state['expert'] = True
         if _target(t) in PAGES:
             st.switch_page(PAGES[_target(t)])
 
@@ -117,6 +118,9 @@ def _title(t):
 
 
 def _load(t):
+    if not forms.expert() and _target(t) != t.get('page'):                    # its steps name the views of the Expert view
+        st.session_state['expert'] = True
+        st.toast("Switched to the Expert view: the steps of the tutorial refer to it.", icon=':material/info:')
     forms.set_config(tut.load(t['id']), f"tutorials/{t['id']}")
     if t['mode'] in A.MODES:
         st.session_state[f"goto|{t['mode']}"] = 'Theory' if 'Theory' in _views(t['mode']) else 'Parameters'
@@ -146,8 +150,8 @@ def page():
     m = st.segmented_control("Mode", ['all'] + modes, default='all', key='tut|mode',
                              format_func=lambda x: 'All modes' if x == 'all' else _mode(x))
     lst = [t for t in tut.TUTORIALS if m in (None, 'all') or t['mode'] == m]
-    c1, c2 = st.columns([2, 5])
-    with c1:
+    c1, c2 = st.columns([2, 5], gap='medium')
+    with c1, present.box("Choose a tutorial", f"{len(lst)} cases", 'school'):
         ids = [t['id'] for t in lst]
         cur = st.session_state.get('tutorial')
         sel = st.radio("Tutorial", ids, index=ids.index(cur) if cur in ids else 0, key='tut|sel',
@@ -155,13 +159,12 @@ def page():
                        label_visibility='collapsed')
     t = next(x for x in lst if x['id'] == sel)
     with c2:
-        with st.container(border=True):
-            st.markdown(f"### {t['title']}")
+        with present.box(t['title'], "What it is about and what you learn.", 'lightbulb'):
             st.markdown(f":{LEVEL_COL[t['level']]}-badge[{t['level']}] :gray-badge[:material/schedule: about "
                         f"{t['minutes']} min] :gray-badge[{_mode(t['mode'])}]")
             st.markdown(f"**Scenario.** {t['story']}")
             st.markdown("**You will learn to** " + "; ".join(t['goals']) + ".")
-            b1, b2, _ = st.columns([2, 2, 3])
+            b1, b2 = st.columns([2, 3])
             with b1:
                 if st.button("Load tutorial", type='primary', icon=':material/download:', key='tut|load',
                              width='stretch'):
@@ -174,18 +177,19 @@ def page():
                     st.page_link(PAGES[_target(t)], label=f"Open {_title(t)}", icon=':material/arrow_forward:')
             if st.session_state.get('cfg_name') == f"tutorials/{t['id']}":
                 st.caption(":material/check_circle: This tutorial is the active configuration.")
-        t1, t2, t3, t4 = st.tabs(["Steps", "What you should see", "Exercises", "Settings of the tutorial"])
-        with t1:
-            for i, s in enumerate(t['steps'], start=1):
-                st.markdown(f"{i}. {s}")
-        with t2:
-            st.markdown(t['look'] or "–")
-        with t3:
-            for s in t['exercise']:
-                st.markdown(f"- {s}")
-        with t4:
-            table(_changes(t), hide_index=True, width='stretch')
-            st.caption(f"Config file: {A.CONFIG_DIR}/tutorials/{t['id']}.json — all other parameters are those of the "
-                       f"base configuration. Load it in the sidebar or import it as JSON.")
-            if t.get('runs'):
-                runs(t)
+        with present.box("How it works", "Load the tutorial, follow the steps and compare.", 'checklist'):
+            t1, t2, t3, t4 = st.tabs(["Steps", "What you should see", "Exercises", "Settings of the tutorial"])
+            with t1:
+                for i, s in enumerate(t['steps'], start=1):
+                    st.markdown(f"{i}. {s}")
+            with t2:
+                st.markdown(t['look'] or "–")
+            with t3:
+                for s in t['exercise']:
+                    st.markdown(f"- {s}")
+            with t4:
+                table(_changes(t), hide_index=True, width='stretch')
+                st.caption(f"Config file: {A.CONFIG_DIR}/tutorials/{t['id']}.json — all other parameters are those of the "
+                           f"base configuration. Load it in the sidebar or import it as JSON.")
+                if t.get('runs'):
+                    runs(t)

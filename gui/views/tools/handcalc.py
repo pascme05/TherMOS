@@ -77,11 +77,9 @@ def _mat(c, label, default, key, help=None):
 
 
 def _head(n, title, text):
-    """Step heading with its text on the left and a placeholder for the sketch of the tab on the right."""
-    c = st.columns([3, 2], vertical_alignment='center')
-    with c[0]:
-        cm.section(n, title, text, divider=False)
-    return c[1]
+    """First step of a tab; returns the place of its sketch above the inputs."""
+    cm.section(n, title, text)
+    return st.columns([1, 2, 1])[1]
 
 
 def _pic(slot, svg):
@@ -100,7 +98,7 @@ def page():
                 "before a 3D model is built?", "Every tab answers one question with textbook correlations. Use the "
                 "results as inputs of the Thermal stack, the Board designer (cooling h) or the modes, and as a "
                 "plausibility check of simulations.")
-    tabs = st.tabs(TABS)
+    tabs = cm.tabs(TABS)
     for t, f in zip(tabs, [_stack, _contact, _spreading, _convection, _radiation, _fins, _vias, _coolant, _pulse,
                            _skin]):
         with t:
@@ -171,7 +169,7 @@ def _stack():
     it["R'' [K·mm²/W]"] = it['R'] * RPP
     it['share [%]'] = 100 * it['R'] / res['R_tot']
     it['ΔT [K]'] = res['q'] * it['R']
-    tabs = st.tabs(["Where is the temperature lost?", "Temperature through the stack", "Table", "Unit converter"])
+    tabs = cm.tabs(["Where is the temperature lost?", "Temperature through the stack", "Table", "Unit converter"])
     with tabs[0]:
         col = {'layer': SERIES[0], 'contact': SERIES[1], 'convection': SERIES[2]}
         fig = go.Figure(go.Bar(y=it['element'], x=it['ΔT [K]'], orientation='h',
@@ -304,7 +302,7 @@ def _contact():
     if not 1e-5 <= ratio <= 2e-2:
         st.warning(f"p/H_c = {ratio:.2g} lies outside the range of the correlation (1e-5 … 2e-2).",
                    icon=':material/warning:')
-    tabs = st.tabs(["How does pressure help?", "Dry joint or TIM?", "Measured values"])
+    tabs = cm.tabs(["How does pressure help?", "Dry joint or TIM?", "Measured values"])
     p = np.logspace(-2, np.log10(30), 120)
     rr = hc.contact(p * 1e6, k1, k2, Hc, s1, s2, kg, M, mm)
     with tabs[0]:

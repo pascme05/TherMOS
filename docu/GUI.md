@@ -4,7 +4,7 @@ The TherMOS GUI is a local web application built with Streamlit. It wraps the Py
 without changing it: every run calls `src.py.main.main(setup, path)`, exactly as the start scripts do.
 
 - **Where parameters live.** They are edited in the browser and stored as JSON under `config/gui/`. For a run, the GUI
-  writes them into `config/_gui_run.xlsx`, and the toolkit loads that workbook as usual.
+  writes them into `config/gui/_gui_run.xlsx`, and the toolkit loads that workbook as usual.
 - **Where it runs.** On your own machine only (`http://localhost:8501`). No data leaves it.
 
 ## 1. Installation and start
@@ -22,9 +22,35 @@ python start_gui.py                      # opens http://localhost:8501
 
 ## 2. Layout
 
+The switch **View** in the sidebar selects one of two views of the same toolkit. Both use the same configuration and
+the same calculation, so an answer of the Simple view can be opened in the Expert view and the other way round.
+
+### Simple view (default)
+
+The start page asks *What do you want to know?*. Every page has three tabs:
+- **1 · Concept:** the method in four pictures, a small experiment, what you need and what you get.
+- **2 · Inputs:** the question, the data, the key settings; everything else is under *More settings*. *Load example*
+  fills in a complete example and replaces the current inputs.
+- **3 · Results:** a traffic light with the answer, three key figures, one chart, the next steps and the reasons.
+
+| Page | Question | Model |
+|---|---|---|
+| One part | What does the cooling flow change? How warm does it get? | RC |
+| Several parts | How much do they heat each other? How fast do they react together? | SF, SS |
+| Temperature map | Where is the hot spot (2D)? What happens inside a body (3D)? | PO, PS |
+| Learned models | Quick estimate, long records, records with physics | ML, DL, PI |
+
+The traffic light compares the hottest temperature with the *highest allowed temperature* [°C] (default 125) and the
+mean absolute error with the *accepted error* [% of the heating] (default 5). Both are stored with the
+configuration (`Run › limT`, `errT`) and are not passed to the toolkit; changing them needs no new run.
+
+### Expert view
+
+All parameters, charts and theory explorers, one page per model:
+
 | Area | Content |
 |---|---|
-| **Sidebar** | Expert switch, configuration manager (load / save / download / import / reset), the runs of this session |
+| **Sidebar** | Pages, configuration manager (load / save / download / import / reset), switch *Simple / Expert*, the runs of this session |
 | **Project › Setup** | Ready-made setups (tutorials, journal, lecture), project settings (name, output, numerics, train/test switches), data (format, dimension, split, files, channels) |
 | **Project › Input data** | 1D time series and 2D/3D fields of the data sets, read with the toolkit loader (`DataLoader`) |
 | **Operating modes** | One page per model family (RC, SS, SF, PO, PS, ML, DL, PI) plus the **Study** page |
@@ -43,11 +69,11 @@ python start_gui.py                      # opens http://localhost:8501
 
 Every page has the views below:
 - **Workflow:** flow chart showing the current settings; skipped steps are dashed.
-- **Parameters:** model parameters with help. Expert parameters appear with the switch in the sidebar.
+- **Parameters:** model parameters with help. Parameters without effect are marked *inactive*.
 - **Inputs:** the training and test data of the mode.
 - **Theory:** equations, symbols, an interactive explorer and an interpretation.
 - **Run:** summary, blocking checks, streamed console output.
-- **Results:** key figures and interactive charts.
+- **Results:** *Result in brief* (verdict, key figures), then one tab per question, each with an interpretation.
 
 | Mode | Model | Variants | Data | Theory explorer |
 |---|---|---|---|---|
@@ -356,6 +382,12 @@ configurations. The configs are in `config/gui/tutorials/`; regenerate them with
 | A config from an older version misses parameters | Missing parameters are filled with the defaults when it is loaded |
 
 **Known limits**
+- **One run at a time:** the settings of a run are written to one workbook (`_gui_run.xlsx`). Two runs started at the
+  same moment in two browser windows can mix their settings.
+- **Many windows at once:** opening about ten pages at the same moment can crash the server process (access violation in a
+  native library, cause open). Restart `start_gui.py`; stored results are not affected.
+- **Large 3D fields:** the first view of a 3D data set triangulates its nodes, about 40 s for 78,000 nodes; later views
+  in the same session are fast.
 - **SF mode:** sources driven always together (e.g. diagonal chips of a full bridge) cannot be separated by the
   network fit; the R_th matrix entries of such pairs are not identifiable (see SF › Theory).
 - **PO on exported board data:**

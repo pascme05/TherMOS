@@ -320,7 +320,8 @@ def flat_setup(setup, mode):
         G[s] = (int(G.get(s) or 1) if m == mode else 0)
     if str(G.get('config', '')).strip('/') == '_gui_run':
         G['config'] = '/gui/_gui_run'
-    G.pop('mode', None)
+    for k in ('mode', 'limT', 'errT'):                                # GUI only: rating of the answer (Simple view)
+        G.pop(k, None)
     return G
 
 

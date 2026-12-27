@@ -132,7 +132,7 @@ def page():
               ("POD error, K = 3", f"{fmt(err['POD-Galerkin'][2])} K", f"{100 * err['POD-Galerkin'][2] / rise:.2f} % "
                                                                        f"of the max. rise {fmt(rise)} K"),
               ("Modal error, K = 3", f"{fmt(err['Modal truncation'][2])} K", None)])
-    tabs = st.tabs(["Error over K", "Mode shapes", "Singular values", "Test response"])
+    tabs = cm.tabs(["Error over K", "Mode shapes", "Singular values", "Test response"])
     with tabs[0]:
         fig = go.Figure([line(err['K'], err['POD-Galerkin'], 'POD-Galerkin', 0),
                          line(err['K'], err['Modal truncation'], 'Modal truncation', 1)])

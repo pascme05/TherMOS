@@ -28,6 +28,7 @@ The data come from adapter.compact (metrics, thinned predictions, model data wit
 #######################################################################################################################
 # Import libs
 #######################################################################################################################
+from gui.core import facts
 from gui.core.style import show, line, fmt, table, color, SEQ, DIV, TEMP, INK2, MUTED
 
 import numpy as np
@@ -127,7 +128,7 @@ def _depChart(curves, d, key):
 
 
 def tiles(data, setup, key):
-    """Key figures: average metrics over all outputs, table per output (all / transient / steady-state samples)."""
+    """Key figures: average metrics over all outputs."""
     tag = _tag(data)
     r = data['results'][tag]
     err = r['err']
@@ -137,8 +138,14 @@ def tiles(data, setup, key):
         c.metric(lab, fmt(float(np.nanmean(err['tot'][k]))), help=hlp + (" Average over all outputs." if n > 1
                                                                          else ""))
     t = r.get('time', {})
-    cols[-1].metric("Train / test (s)", f"{fmt(t.get('train', 0))} / {fmt(t.get('test', 0))}",
+    cols[-1].metric("Train / test (s)", f"{fmt(t.get('train', 0), digits=2)} / {fmt(t.get('test', 0), digits=2)}",
                     help="Training time of the model and time of the prediction of the testing data.")
+
+
+def error_table(data, setup, key):
+    """Errors per output for all, transient and steady-state samples."""
+    err = data['results'][_tag(data)]['err']
+    n = len(np.atleast_1d(err['tot']['MAE']))
     if n <= 50:
         rows = []
         names = _names(setup, n) if n <= 10 else [f"node {i}" for i in range(n)]
@@ -149,11 +156,9 @@ def tiles(data, setup, key):
                     row[f"{k} {sl} (K)"] = float(np.atleast_1d(err[s][k])[i])
             row['FIT (%)'] = float(np.atleast_1d(err['tot']['FIT'])[i])
             rows.append(row)
-        with st.expander("Errors per output", expanded=n > 1):
-            st.caption("Transient samples: |dT| > th·max|dT| (Par › gen › th), the rest is steady-state. A model "
-                       "with a small steady-state but large transient error has the right resistances but wrong "
-                       "time constants.")
-            table(pd.DataFrame(rows), hide_index=True)
+        table(pd.DataFrame(rows), hide_index=True)
+        st.caption("Transient samples: |dT| > th·max|dT| (Par › gen › th), the rest is steady-state. A model with a small "
+                   "steady-state but large transient error has the right resistances but wrong time constants.")
 
 
 def response(data, setup, key):
@@ -171,7 +176,7 @@ def response(data, setup, key):
     field = _is_field(g)
     if field:
         idx = [int(np.argmax(np.max(yT, axis=0)))]
-        st.caption(f"Field data: node {idx[0]} (hottest node of the test data) is shown; the field view below "
+        st.caption(f"Field data: node {idx[0]} (hottest node of the test data) is shown; the tab *Temperature field* "
                    f"shows all nodes.")
         names = [f"node {i}" for i in idx]
     else:
@@ -454,7 +459,8 @@ def _grid(v, D, z0=0.0):
         return [map2D(v, g[:, 0], g[:, 1], x, y, 2), x, y]
     z = np.arange(0, float(D['Lz']) + float(D['dz']) * 1e-6, float(D['dz']))
     iz = int(np.argmin(np.abs(z - z0)))
-    return [map3D(v, g[:, 0], g[:, 1], g[:, 2], x, y, z, 2)[..., iz], x, y]
+    with st.spinner("Preparing the 3D mesh; for a large mesh this takes about a minute, once per session …"):
+        return [map3D(v, g[:, 0], g[:, 1], g[:, 2], x, y, z, 2)[..., iz], x, y]
 
 
 def heat(F, x, y, title, unit, scale=SEQ, lim=None, mid=None):
@@ -470,9 +476,11 @@ def heat(F, x, y, title, unit, scale=SEQ, lim=None, mid=None):
 
 
 def pod_view(data, setup, key):
+    """POD modes: captured energy and mode shapes."""
+    key = f"{key}|m"
     tag = _tag(data)
     m = data['mdls'].get(tag, {})
-    g, p = data['grt'][tag], data['pred'][tag]
+    g = data['grt'][tag]
     D = g.get('Data') or {}
     z0 = float((setup or {}).get('Dat', {}).get('gen', {}).get('inpZ', 0) or 0)
     lam = np.asarray(m.get('lam', []), dtype=float)
@@ -504,13 +512,11 @@ def pod_view(data, setup, key):
                                                           if m.get('matCond') is not None else ''))
     if not D or 'geo' not in D:
         return
-    from gui.core.field_explore import zslice, profiles, probes
-    zs = zslice(D['geo'], key, z0)
-    z0 = z0 if zs is None else zs
-
-    # Mode shapes
+    from gui.core.field_explore import zslice
     Phi = m.get('rPhi')
     if Phi is not None:
+        zs = zslice(D['geo'], key, z0)
+        z0 = z0 if zs is None else zs
         Phi = np.asarray(Phi, dtype=float)
         k = st.slider("Mode shape φₖ", 1, Phi.shape[1], 1, key=f"{key}|k")
         [F, x, y] = _grid(Phi[:, k - 1], D, z0)
@@ -520,7 +526,19 @@ def pod_view(data, setup, key):
              "describe how the heat spreads in time (sign changes = heat moving from one region to another). The "
              "field is T(x, t) ≈ T̄(x) + Σ aₖ(t)·φₖ(x).")
 
-    # Fields
+
+def field_view(data, setup, key):
+    """Measured and predicted temperature field with line profiles, probes and the error over time."""
+    from gui.core.field_explore import zslice, profiles, probes
+    tag = _tag(data)
+    g, p = data['grt'][tag], data['pred'][tag]
+    D = g.get('Data') or {}
+    if 'geo' not in D:
+        st.info("The geometry is not stored in this run; run again to see the field.")
+        return
+    z0 = float((setup or {}).get('Dat', {}).get('gen', {}).get('inpZ', 0) or 0)
+    zs = zslice(D['geo'], key, z0)
+    z0 = z0 if zs is None else zs
     yT, yP = np.asarray(g['y'], dtype=float), np.asarray(p['y'], dtype=float)
     Ts = float(g.get('Ts', 1))
     it = st.slider("Time step", 0, len(yT) - 1, len(yT) - 1, key=f"{key}|t",
@@ -674,25 +692,32 @@ def dl_view(data, setup, key):
 #######################################################################################################################
 # Render functions per mode
 #######################################################################################################################
-def _make(*parts):
-    def render(data, setup, key):
-        tiles(data, setup, key)
-        if not _is_field(data['grt'][_tag(data)]):
-            st.divider()
-            response(data, setup, key)
-        for f in parts:
-            st.divider()
-            f(data, setup, key)
-    return render
+def error_view(data, setup, key):
+    scatter(data, setup, key)
+    error_table(data, setup, key)
 
 
+# mode -> tabs of the results: label -> (question, one line of explanation, icon, function, interpretation)
+_PRED = ("How well does the model follow the measurement?", "Measured and predicted temperature over time, error below.",
+         'show_chart', response, facts.prediction)
+_ERR = ("Where are the errors?", "Every sample compared with the measurement, spread of the error, errors per output.",
+        'troubleshoot', error_view, facts.errors)
+_POD = ("What does the reduced model keep?", "Energy and shape of the modes.", 'compress', pod_view, facts.modes)
+_FLD = ("Where is it hot, and where is the model wrong?", "Measured field, predicted field and their difference.", 'grid_on',
+        field_view, facts.field)
+_DL = ("Did the training converge?", "Losses and learning rate over the training.", 'model_training', dl_view, facts.training)
 RENDER = {
-    'RC': _make(rc_view, scatter),
-    'SS': _make(ss_view, scatter),
-    'SF': _make(sf_view, scatter),
-    'PO': _make(pod_view),
-    'PS': _make(pod_view, ss_view),
-    'ML': _make(scatter),
-    'DL': _make(dl_view, scatter),
-    'PI': _make(dl_view, scatter),
+    'RC': {'Prediction': _PRED, 'Model': ("What does the heat path look like?", "Fitted RC network and its thermal "
+                                          "impedance.", 'electrical_services', rc_view, facts.rc), 'Errors': _ERR},
+    'SS': {'Prediction': _PRED, 'Model': ("How fast does the system react, and who heats whom?", "Poles, time constants and "
+                                          "steady-state gains.", 'linear_scale', ss_view, facts.ss), 'Errors': _ERR},
+    'SF': {'Prediction': _PRED, 'Model': ("How strongly do the parts heat each other?", "Resistance matrix and fitted "
+                                          "network.", 'hub', sf_view, facts.sf), 'Errors': _ERR},
+    'PO': {'Temperature field': _FLD, 'Modes': _POD},
+    'PS': {'Temperature field': _FLD, 'Modes': _POD,
+           'Dynamics': ("How fast do the modes react?", "Poles and time constants of the modal model.", 'linear_scale', ss_view,
+                        facts.ss)},
+    'ML': {'Prediction': _PRED, 'Errors': _ERR},
+    'DL': {'Prediction': _PRED, 'Training': _DL, 'Errors': _ERR},
+    'PI': {'Prediction': _PRED, 'Training': _DL, 'Errors': _ERR},
 }

@@ -23,7 +23,8 @@ shared by all modes.
 #######################################################################################################################
 from gui import adapter as A
 from gui.core import config as conf
-from gui.core import dataset, files, forms
+from gui.core import dataset, files, forms, present
+from gui.views.registry import PAGES
 
 import os
 
@@ -38,7 +39,7 @@ def _file(cfg, var, kind, label, help=None):
     cur = cfg[A.RUN_SECTION].get(var)
     if cur not in opts:
         opts = [cur] + opts
-    cfg[A.RUN_SECTION][var] = st.selectbox(label, opts, index=opts.index(cur), key=f"g|{var}",
+    cfg[A.RUN_SECTION][var] = st.selectbox(label, opts, index=opts.index(cur), key=forms.wk(f"g|{var}"),
                                            help=help or f"Workbooks in the folder '{A.FOLDERS[kind]}/'.")
 
 
@@ -50,12 +51,12 @@ def run_field(cfg, var, kind, label, help=None):
             return
         kind = kind[7:]
     if kind == 'text':
-        G[var] = st.text_input(label, value=str(G.get(var, '')), key=f"g|{var}", help=help)
+        G[var] = st.text_input(label, value=str(G.get(var, '')), key=forms.wk(f"g|{var}"), help=help)
     elif kind == 'toggle':
-        v = st.toggle(label, value=bool(G.get(var)), key=f"g|{var}", help=help)
+        v = st.toggle(label, value=bool(G.get(var)), key=forms.wk(f"g|{var}"), help=help)
         G[var] = type(G.get(var, False))(v) if isinstance(G.get(var), (bool, int)) else v
     elif kind == 'int':
-        G[var] = int(st.number_input(label, value=int(G.get(var, 0) or 0), step=1, key=f"g|{var}", help=help))
+        G[var] = int(st.number_input(label, value=int(G.get(var, 0) or 0), step=1, key=forms.wk(f"g|{var}"), help=help))
     elif kind.startswith('file:'):
         _file(cfg, var, kind[5:], label, help)
     elif kind.startswith('select:'):
@@ -64,7 +65,7 @@ def run_field(cfg, var, kind, label, help=None):
         opts = [cast(o) for o in opts]
         cur = G.get(var, opts[0])
         opts = opts if cur in opts else [cur] + opts
-        G[var] = st.selectbox(label, opts, index=opts.index(cur), key=f"g|{var}", help=help)
+        G[var] = st.selectbox(label, opts, index=opts.index(cur), key=forms.wk(f"g|{var}"), help=help)
 
 
 def file_groups(cfg):
@@ -104,7 +105,7 @@ def _upload(cfg, fields, key):
     if up is not None and st.session_state.get(f"upd|{key}") != up.file_id:
         st.session_state[f"upd|{key}"] = up.file_id
         cfg[A.RUN_SECTION][var] = files.save_upload(kind, up)
-        st.session_state.pop(f"g|{var}", None)
+        st.session_state.pop(forms.wk(f"g|{var}"), None)
         st.toast(f"{up.name} stored in {A.FOLDERS[kind]}/", icon=':material/upload:')
         st.rerun()
 
@@ -129,7 +130,7 @@ def _lst(v):
 
 def _multi(G, var, label, opts, help):
     cur = [c for c in _lst(G.get(var)) if c not in opts]
-    G[var] = st.multiselect(label, cur + opts, default=_lst(G.get(var)), key=f"g|{var}", help=help,
+    G[var] = st.multiselect(label, cur + opts, default=_lst(G.get(var)), key=forms.wk(f"g|{var}"), help=help,
                             accept_new_options=True)
 
 
@@ -140,7 +141,7 @@ def _single(G, var, label, opts, help, none=None):
     opts = opts if cur in opts else [cur] + opts
     if none:
         help = help + f" Empty: {none}."
-    G[var] = st.selectbox(label, opts, index=opts.index(cur), key=f"g|{var}", help=help, accept_new_options=True,
+    G[var] = st.selectbox(label, opts, index=opts.index(cur), key=forms.wk(f"g|{var}"), help=help, accept_new_options=True,
                           format_func=lambda v: '(none)' if v == '' else str(v))
 
 
@@ -149,7 +150,7 @@ def _deps(G, cols):
     cur = G.get('dep')
     cur = [v.strip() for v in str(cur or '').replace(',', ';').split(';') if v.strip()]         if not isinstance(cur, (list, tuple)) else [str(v) for v in cur]
     opts = [c for c in cur if c not in cols] + list(cols)
-    sel = st.multiselect("Dependence variables", opts, default=cur, key="g|dep", max_selections=2,
+    sel = st.multiselect("Dependence variables", opts, default=cur, key=forms.wk("g|dep"), max_selections=2,
                          accept_new_options=True,
                          help="Measured operating parameters x of resistances that depend on them (Parameters "
                               "rc/sf: dep = 1), at most two data columns, e.g. the volume flow Vdot and the coolant / "
@@ -161,7 +162,7 @@ def _deps(G, cols):
 
 
 def _ints(G, var, label, help):
-    txt = st.text_input(label, value=', '.join(str(int(v)) for v in _lst(G.get(var))), key=f"g|{var}", help=help)
+    txt = st.text_input(label, value=', '.join(str(int(v)) for v in _lst(G.get(var))), key=forms.wk(f"g|{var}"), help=help)
     try:
         G[var] = [int(float(v)) for v in txt.replace(';', ',').split(',') if v.strip()]
     except ValueError:
@@ -173,17 +174,17 @@ def data_form(cfg):
     G = cfg[A.RUN_SECTION]
     c = st.columns(3)
     with c[0]:
-        G['format'] = st.segmented_control("Format", ['mat', 'xlsx'], default=G.get('format', 'mat'), key="g|format",
+        G['format'] = st.segmented_control("Format", ['mat', 'xlsx'], default=G.get('format', 'mat'), key=forms.wk("g|format"),
                                            help="mat: MATLAB files (1D struct 'data' or 2D/3D fields), xlsx: one "
                                                 "table per sheet.") or G.get('format', 'mat')
     with c[1]:
         dims = {1: '1D signals', 2: '2D field', 3: '3D field'}
-        G['datDim'] = st.segmented_control("Dimension", list(dims), default=int(G.get('datDim', 1)), key="g|datDim",
+        G['datDim'] = st.segmented_control("Dimension", list(dims), default=int(G.get('datDim', 1)), key=forms.wk("g|datDim"),
                                            format_func=dims.get, help="1D: time series of losses and "
                                            "temperatures; 2D/3D: temperature fields on a grid (PO, PS).") or 1
     with c[2]:
         seps = {1: 'File', 2: 'Sheet', 3: 'ID', 4: 'Ratio'}
-        G['datSep'] = st.segmented_control("Split by", list(seps), default=int(G.get('datSep', 1)), key="g|datSep",
+        G['datSep'] = st.segmented_control("Split by", list(seps), default=int(G.get('datSep', 1)), key=forms.wk("g|datSep"),
                                            format_func=seps.get, help="How training, validation and testing data "
                                            "are separated: separate files, sheets of one workbook, profile IDs "
                                            "(column 'id') or a ratio of one file.") or 1
@@ -238,11 +239,11 @@ def data_form(cfg):
     elif sep == 4:
         c = st.columns(2)
         with c[0]:
-            G['rTr'] = st.slider("Training share", 0.1, 0.95, float(G.get('rTr', 0.7)), 0.05, key="g|rTr",
+            G['rTr'] = st.slider("Training share", 0.1, 0.95, float(G.get('rTr', 0.7)), 0.05, key=forms.wk("g|rTr"),
                                  help="Share of the samples used for training, the rest is testing.")
         with c[1]:
             G['rVl'] = st.slider("Validation share (of training)", 0.0, 0.5, float(G.get('rVl', 0.2)), 0.05,
-                                 key="g|rVl", help="Taken from the training share.")
+                                 key=forms.wk("g|rVl"), help="Taken from the training share.")
 
     # Channels
     if int(G['datDim']) == 1:
@@ -274,44 +275,35 @@ def page():
         st.title(A.NAME)
     st.markdown(f"{A.TITLE} — {A.TAGLINE}")
 
-    with st.container(border=True):
-        st.markdown("#### :material/rocket_launch: Start from a ready-made setup")
+    with present.box("Start from a ready-made setup", "Loading replaces the current configuration.", 'rocket_launch'):
         c1, c2 = st.columns([3, 1], vertical_alignment='bottom')
         names = [n for n in conf.list_configs() if n != 'default']
         with c1:
-            pick = st.selectbox("Setup script", names, key='sb|script', help="Configs generated from start*.py and "
+            pick = st.selectbox("Setup script", names, key=forms.wk('sb|script'), help="Configs generated from start*.py and "
                                 "setup/**/*.py (run settings + config workbook). Loading replaces the current config.")
         with c2:
-            if st.button("Load", icon=':material/download:', width='stretch', key='sb|scriptload'):
+            if st.button("Load", icon=':material/download:', width='stretch', key=forms.wk('sb|scriptload')):
                 forms.set_config(conf.read_config(pick), pick)
                 st.toast(f"Setup '{pick}' loaded", icon=':material/check:')
                 st.rerun()
 
-    with st.container(border=True):
-        st.markdown("#### :material/badge: Project")
+    with present.box("Project", "Name of the simulation and what a run does and stores.", 'badge'):
         other = [f for f in A.RUN_FIELDS if not f[1].startswith('file:')]
-        cols = st.columns(4)
-        for i, (var, kind, label, hlp) in enumerate(other):
-            with cols[i % 4]:
-                run_field(cfg, var, kind, label, hlp)
+        for i in range(0, len(other), 4):
+            for c, f in zip(st.columns(4, gap='medium', vertical_alignment='bottom'), other[i:i + 4]):
+                with c:
+                    run_field(cfg, *f)
 
-    with st.container(border=True):
-        st.markdown("#### :material/database: Data")
+    with present.box("Data", "Files, split into training and testing, and the channels of the model.", 'database'):
         data_form(cfg)
 
     if any(p['var'] not in A.RUN for p in forms.schema().get(A.RUN_SECTION, [])):
-        with st.container(border=True):
-            c1, c2 = st.columns([5, 1])
-            with c1:
-                st.markdown(f"#### :material/functions: {A.RUN_SECTION} parameters")
-            with c2:
-                forms.reset_section(A.RUN_SECTION)
-            forms.section(A.RUN_SECTION, cols=4)
+        forms.section(A.RUN_SECTION, cols=4)
 
-    st.markdown("#### Operating modes")
-    cols = st.columns(min(len(A.MODES), 3))
-    for i, (m, d) in enumerate(A.MODES.items()):
-        with cols[i % len(cols)]:
-            with st.container(border=True):
-                st.markdown(f"**{d['icon']} {d['title']}**")
-                st.caption(d['text'])
+    with present.box("Models", "One page per model; all of them use the data selected above.", 'model_training'):
+        for i in range(0, len(A.MODES), 4):
+            for c, (m, d) in zip(st.columns(4, gap='medium'), list(A.MODES.items())[i:i + 4]):
+                with c:
+                    if m in PAGES:
+                        st.page_link(PAGES[m], label=f"**{m} · {d['title']}**")
+                    st.caption(d['text'])

@@ -188,7 +188,6 @@ def page():
         "that carry the energy, so the stiffness disappears and large steps become accurate."])
 
     from gui.views.tools import numerics_rom
-    st.divider()
     st.markdown("#### Numerics of the reduced models")
     numerics_rom.quadrature()
     numerics_rom.element_size()

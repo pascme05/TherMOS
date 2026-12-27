@@ -153,7 +153,7 @@ def theory_po(cfg):
               ("Energy E_K", f"{100 * rom['E'][K - 1]:.4f} %", None),
               ("Galerkin error (test)", f"{fmt(r['e'])} K", f"{100 * r['e'] / rise:.2f} % of the rise"),
               ("Without the h_v term", f"{fmt(r['e0'])} K", "projection without the cooling")])
-    tabs = st.tabs(["Modes", "Energy", "Error over K", "Test response"])
+    tabs = cm.tabs(["Modes", "Energy", "Error over K", "Test response"])
     with tabs[0]:
         c = st.columns(3)
         for i in range(min(3, K)):
@@ -226,7 +226,7 @@ def theory_ps(cfg):
                "(τ ≈ 0.1–1 s) settle within one sample of T_s = 1 s, so the temperature at sample k already responds "
                "to the loss of sample k; the input is therefore aligned one sample ahead for the identification "
                "(state-space model without feedthrough).")
-    tabs = st.tabs(["Modal coordinates", "Time constants"])
+    tabs = cm.tabs(["Modal coordinates", "Time constants"])
     with tabs[0]:
         fig = go.Figure([line(b['t'], r['at'][:, i], f'a_{i + 1} true', i, width=3) for i in range(min(3, K))] +
                         [line(b['t'], r['ap'][:, i], f'a_{i + 1} PS', i, dash='dot') for i in range(min(3, K))])

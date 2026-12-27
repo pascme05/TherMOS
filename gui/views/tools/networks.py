@@ -93,7 +93,7 @@ def page():
     with c[1]:
         table(pd.DataFrame({'Cauer R_k (K/W)': Rc, 'C_k (Ws/K)': Cc, 'ΣR (K/W)': np.cumsum(Rc),
                             'ΣC (Ws/K)': np.cumsum(Cc)}), hide_index=True)
-    tabs = st.tabs(["Z_th(t)", "Structure function", "Pulse response"])
+    tabs = cm.tabs(["Z_th(t)", "Structure function", "Pulse response"])
     t = np.logspace(np.log10(tau.min() / 20), np.log10(tau.max() * 20), 300)
     with tabs[0]:
         fig = go.Figure([line(t, zth(t, R, tau), 'Z_th(t)', 0)] +

@@ -370,7 +370,7 @@ def calculator():
               ("Hottest junction", f"{Tj_max:.1f} °C", " · ".join(f"{k}: {v:.1f} °C" for k, v in r['Tj'].items())),
               ("Losses per position", " · ".join(f"{fmt(v)} W" for v in per.values()), ", ".join(per))])
     _equations(topo, d)
-    tabs = st.tabs(["Loss split", "Over switching frequency", "Over current"])
+    tabs = cm.tabs(["Loss split", "Over switching frequency", "Over current"])
     with tabs[0]:
         fig = go.Figure()
         for i, p in enumerate(PARTS):
@@ -557,7 +557,7 @@ def comparison():
 def page():
     cm.page_head("Power losses", "Conduction and switching losses of Si, SiC and GaN power semiconductors in "
                                  "inverters and DC/DC converters with electro-thermal coupling.")
-    tabs = st.tabs(["Loss calculator", "Technology comparison"])
+    tabs = cm.tabs(["Loss calculator", "Technology comparison"])
     with tabs[0]:
         calculator()
     with tabs[1]:

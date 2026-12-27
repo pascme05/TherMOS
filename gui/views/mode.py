@@ -21,10 +21,11 @@ Page of one operating mode with the views workflow (if defined), parameters, inp
 # Import libs
 #######################################################################################################################
 from gui import adapter as A
-from gui.core import files, forms, theory, workflow
+from gui import look
+from gui.core import files, forms, present, theory, workflow
 from gui.core import viz_inputs as vi
 from gui.core import viz_results as vr
-from gui.views.project import files_form, file_groups, active_files
+from gui.views.project import files_form
 
 import os
 
@@ -70,7 +71,7 @@ def variant(m):
     var, opts = d['pick']
     cur = int(G.get(var) or list(opts)[0])
     cur = cur if cur in opts else list(opts)[0]
-    G[var] = st.segmented_control("Model variant", list(opts), default=cur, format_func=opts.get, key=f"g|{var}",
+    G[var] = st.segmented_control("Model variant", list(opts), default=cur, format_func=opts.get, key=forms.wk(f"g|{var}"),
                                   help=f"setup['{var}'] of the start script.") or cur
 
 
@@ -90,28 +91,27 @@ def load_example(m):
 
 def parameters(m):
     d = A.MODES[m]
-    c1, c2, c3 = st.columns([4, 2, 1], vertical_alignment='bottom')
-    with c1:
-        variant(m)
-    with c2:
-        load_example(m)
-    with c3:
-        forms.reset_section(d['section'])
-    if m == 'PI':
-        st.info("The PINN settings — physics, loss weights α, β, γ, warm-up, initial state, prediction, collocation, "
-                "reference temperature, constants and loss sources — are in the view **Physics**. Here: the "
-                "general settings and the training of the network (dl: window W, stride, epochs, learning rate and "
-                "its schedule, batch, early stopping).", icon=':material/device_thermostat:')
-    forms.section(d['section'], cats=d.get('cats'))
-    for sec in d.get('extra', []):
-        with st.expander(f"**{sec}** · {SECTION_TITLES.get(sec, '')}", expanded=False):
+    with present.box("Model", "Variant of the model and a ready example.", d['icon'][10:-1]):
+        c1, c2, c3 = st.columns([4, 2, 1.4], vertical_alignment='bottom')
+        with c1:
+            variant(m)
+        with c2:
+            load_example(m)
+        with c3:
+            forms.reset_section(d['section'])
+        if m == 'PI':
+            st.caption("The physics, the loss weights and the loss sources are in the view **Physics**. Here: general settings "
+                       "and the training of the network.")
+    extra = d.get('extra', [])
+    tabs = st.tabs(["Model"] + [SECTION_TITLES[s] for s in extra])
+    with tabs[0]:
+        forms.section(d['section'], cats=d.get('cats'))
+    for tab, sec in zip(tabs[1:], extra):
+        with tab:
             forms.section(sec)
 
 
-SECTION_TITLES = {'Exp': 'experiment: resampling, initial values, padding',
-                  'Dat': 'data: dimension reduction, probe positions',
-                  'Par': 'pre-processing: interpolation, normalisation, loss correction',
-                  'Mdl': 'model'}
+SECTION_TITLES = {'Exp': 'Experiment', 'Dat': 'Data', 'Par': 'Pre-processing', 'Mdl': 'Model'}
 
 
 #######################################################################################################################
@@ -119,22 +119,11 @@ SECTION_TITLES = {'Exp': 'experiment: resampling, initial values, padding',
 #######################################################################################################################
 def inputs(m):
     cfg = forms.cfg()
-    with st.expander("Input files", expanded=False):
+    with look.more(f"files-{m}", "files, sheets and channels of training and testing", "Data selection", 'database'):
         files_form(cfg, upload=False)
-    if m in vi.INPUTS:
+    with present.panel("What do the data look like?", "The selected data as stored, before resampling and scaling.",
+                       'table_chart'):
         vi.INPUTS[m](cfg)
-        return
-    fields = active_files(cfg)
-    if not fields:
-        st.info("This mode reads no input workbooks.")
-        return
-    title = next((g['title'] for g, _, a in file_groups(cfg) if a and g['title']), None)
-    if title:
-        st.caption(f"Input files of the **{title}** (selected by the topology).")
-    for tab, (var, kind, label, _) in zip(st.tabs([f"{f[2]} · {cfg[A.RUN_SECTION].get(f[0])}" for f in fields]),
-                                          fields):
-        with tab:
-            vi.workbook(kind[5:], cfg[A.RUN_SECTION].get(var), key=f"m{m}|{var}")
 
 
 #######################################################################################################################
@@ -200,19 +189,20 @@ def _checks(m):
 
 def run_view(m):
     cfg = forms.cfg()
-    c1, c2 = st.columns([3, 2])
-    with c1:
-        with st.container(border=True):
-            st.markdown("**Run settings**")
-            for k, v in _summary(m):
-                st.markdown(f"<span style='color:#52514e'>{k}</span> &nbsp; {v}", unsafe_allow_html=True)
-    with c2:
+    c1, c2 = st.columns([3, 2], gap='medium')
+    with c1, present.box("What will run", "Settings of this run; change them on the Setup page.", 'list_alt'):
+        for k, v in _summary(m):
+            a, b = st.columns([1, 2.6])
+            a.markdown(f":gray[{k}]")
+            b.markdown(v)
+    with c2, present.box("Start", "The simulation runs on this computer.", 'play_arrow'):
         checks = _checks(m)
         for kind, txt in checks:
             getattr(st, kind)(txt)
+        if not checks:
+            st.success("Data and settings fit together.")
         start = st.button(f"Run {A.MODES[m]['title']}", type='primary', icon=':material/play_arrow:',
                           width='stretch', key=f"run|{m}", disabled=any(k == 'error' for k, _ in checks))
-        st.caption("The simulation runs locally in this process; the console output is streamed below.")
 
     if start:
         from gui.core.runner import run_mode
@@ -270,7 +260,7 @@ def make_page(m):
         d = A.MODES[m]
         if A.MODE_VAR:                                                  # activity rules and saved configs see the mode
             forms.cfg()[A.RUN_SECTION][A.MODE_VAR] = m
-        st.title(f"{m} · {d['title']}" if len(A.MODES) > 1 else d['title'])
+        st.title(f"{m} · {d['title']}")
         st.caption(d['text'])
         vs = views(m)
         key = f"view|{m}"
@@ -278,9 +268,9 @@ def make_page(m):
             st.session_state[key] = st.session_state.pop(f"goto|{m}")
         if st.session_state.get(key) not in vs:
             st.session_state[key] = vs[0]
-        view = st.segmented_control("View", vs, key=key, label_visibility='collapsed',
-                                    format_func=lambda v: f"{VIEW_ICONS[v]} {v}") or vs[0]
-        st.divider()
+        with st.container(key=f"tabs-{m}"):
+            view = st.segmented_control("View", vs, key=key, label_visibility='collapsed', required=True,
+                                        format_func=lambda v: f"{VIEW_ICONS[v]} {v}")
         {'Workflow': workflow.view, 'Parameters': parameters, 'Inputs': inputs, 'Theory': theory_view,
          'Network': network_view, 'Physics': physics_view, 'Run': run_view, 'Results': results_view}[view](m)
 

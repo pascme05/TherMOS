@@ -27,6 +27,7 @@ settings are shown; hidden parameters keep their value.
 # Internal
 # ==============================================================================
 from gui import adapter as A
+from gui import look
 from gui.core.config import default_config, load_schema, merge, slot
 from gui.core.help import HELP, CATEGORY_TITLES, RELEVANT, key as help_key, is_basic, is_active
 
@@ -37,7 +38,20 @@ import math
 
 import streamlit as st
 
-WIDGET_PREFIXES = ('p|', 'g|', 'sb|name', 'sb|pick')
+WIDGET_PREFIXES = ('p|', 'g|', 'sb|name', 'sb|pick', 'sq|', 'topic|')
+# (section, category) -> role (colour), title and purpose of the card; other categories: green card of a model
+CARDS = {
+    ('Exp', 'gen'): ('orange', "Experiment", "Sampling time, start value and time grid of the data."),
+    ('Dat', 'gen'): ('orange', "Data", "Dimension of the model and position of heat source and probe."),
+    ('Par', 'gen'): ('grey', "Pre-processing", "Scaling of the data and threshold of the error split."),
+    ('Par', 'loss'): ('orange', "Temperature-dependent losses", "Correction of the losses with the temperature."),
+    ('Mdl', 'gen'): ('grey', "General", "Settings shared by all models."),
+    ('Mdl', 'rc'): ('green', "RC network", "Number of RC pairs, limits and dependences of the fit."),
+    ('Mdl', 'ss'): ('green', "State space", "Order and identification of the linear model."),
+    ('Mdl', 'sf'): ('green', "Coupled network", "How the heat sources are coupled and fitted."),
+    ('Mdl', 'pod'): ('green', "POD", "Number of modes and how the heat equation is projected."),
+    ('Mdl', 'dl'): ('violet', "Training of the network", "Window, epochs, learning rate and early stopping."),
+}
 
 
 #######################################################################################################################
@@ -53,8 +67,19 @@ def set_config(cfg, name):
     """Replaces the session configuration; the widgets are re-initialised from it."""
     st.session_state.cfg = merge(default_config(), cfg)
     st.session_state.cfg_name = name
+    _renew()
     for k in [k for k in st.session_state if isinstance(k, str) and k.startswith(WIDGET_PREFIXES)]:
         del st.session_state[k]
+
+
+def _renew():
+    """New widget keys: the browser keeps the old value of a field as long as its key stays the same."""
+    st.session_state['_wk'] = st.session_state.get('_wk', 0) + 1
+
+
+def wk(key):
+    """Key of a widget that shows a value of the configuration; it changes when a configuration is loaded."""
+    return f"{key}|{st.session_state.get('_wk', 0)}"
 
 
 def cfg():
@@ -109,7 +134,7 @@ def param(section, p, c=None, disabled=False):
     c = c or cfg()
     store = slot(c, section, p)
     cur = store.get(p['var'], p['default'])
-    key = f"p|{section}|{p['cat']}|{p['var']}"
+    key = wk(f"p|{section}|{p['cat']}|{p['var']}")
     unit = '%' if p['percent'] else p['unit']
     label = str(p['name']) + (f" [{unit}]" if unit else '')
     active = is_active(section, p, c)
@@ -174,23 +199,25 @@ def section(name, cats=None, cols=3, exclude=()):
               and not (name == A.RUN_SECTION and p['var'] in A.RUN)]
     shown = [p for p in params if visible(name, p, c)]
     hidden = len(params) - len(shown)
+    n = 0
     for cat in dict.fromkeys(p['cat'] for p in params):
         rel = RELEVANT.get(name, {}).get(cat)
         used = True if rel is None else bool(rel(c))
-        title = CATEGORY_TITLES.get(cat, cat)
         cat_params = [p for p in shown if p['cat'] == cat]
         if not cat_params or (not used and not expert()):
             hidden += len(cat_params)
             continue
-        with st.expander(f"**{title}**" + ("" if used else "  ·  _not used by the selected sub-mode_"),
-                         expanded=used):
-            grid = st.columns(cols)
-            for i, p in enumerate(cat_params):
-                with grid[i % cols]:
-                    param(name, p, c)
+        role, title, sub = CARDS.get((name, cat), ('green', CATEGORY_TITLES.get(cat, cat), 'Settings of this model.'))
+        n += used
+        with look.card(role, f"{name}-{cat}", title, sub, num=n) if used else \
+                look.more(f"{name}-{cat}", "not used by the selected variant", title):
+            for i in range(0, len(cat_params), cols):
+                for g, p in zip(st.columns(cols, gap='medium', vertical_alignment='bottom'), cat_params[i:i + cols]):
+                    with g:
+                        param(name, p, c)
     if hidden and not expert():
-        st.caption(f":material/visibility_off: {hidden} expert or inactive parameters hidden — switch on "
-                   f"**Expert mode** in the sidebar to edit them (their current values are still used).")
+        st.caption(f":material/visibility_off: {hidden} further parameters are hidden; the *Expert* view (sidebar) shows "
+                   f"them. Their current values are used.")
 
 
 def reset_section(name, label='Reset to defaults'):
@@ -202,6 +229,7 @@ def reset_section(name, label='Reset to defaults'):
         st.session_state.cfg[name] = d
         for k in [k for k in st.session_state if isinstance(k, str) and k.startswith(f"p|{name}|")]:
             del st.session_state[k]
+        _renew()
         st.rerun()
 
 

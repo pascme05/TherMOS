@@ -22,7 +22,8 @@ of the results folder and the console log.
 #######################################################################################################################
 # Import libs
 #######################################################################################################################
-from gui.core import files
+from gui import look
+from gui.core import facts, files, present
 from gui.core.style import fmt, table
 
 import os
@@ -124,9 +125,9 @@ def gallery(run, key='gal'):
 
 
 #######################################################################################################################
-# Interactive results per mode: mode -> function(data, setup, key)
+# Interactive results per mode: mode -> tabs of the results
 #######################################################################################################################
-from gui.core.viz_thermos import RENDER                                 # TherMOS views per mode
+from gui.core.viz_thermos import RENDER, tiles                                 # TherMOS views per mode
 
 
 #######################################################################################################################
@@ -135,23 +136,43 @@ from gui.core.viz_thermos import RENDER                                 # TherMO
 def run_view(run, key='res'):
     """Interactive results (if the data are available), figures and files, and the log of one run."""
     if run is None:
-        st.info("No results yet — start a simulation in the **Run** view or open a results folder.")
+        with present.box("No results yet", "The results of a run appear here.", 'hourglass_empty'):
+            st.markdown("Start a simulation in the view **Run**, or open an earlier run in the results browser.")
         return
-    if run.get('error'):
-        st.error(f"The simulation stopped with an error:\n\n```\n{run['error']}\n```")
-    st.caption(f"Run {run.get('time', '')} · {fmt(run.get('duration', 0))} s")
-    view = st.segmented_control("Show", ['Interactive', 'Figures & files', 'Console log'], default='Interactive',
-                                key=f"{key}|v", label_visibility='collapsed')
-    if view == 'Interactive':
-        if run.get('data') is not None:
-            try:
-                RENDER.get(run['mode'], generic)(run['data'], run.get('setup'), key=f"{key}|{run['mode']}")
-            except Exception as e:
-                st.warning(f"Interactive charts not available for this run ({type(e).__name__}: {e}). The figures "
-                           f"of the toolkit are shown under 'Figures & files'.")
+    data, setup, F = run.get('data'), run.get('setup'), None
+    stamp = f"Run of {run.get('time', '')}, {fmt(run.get('duration', 0))} s."
+    with present.box("Result in brief", stamp, 'summarize'):
+        if run.get('error'):
+            look.verdict_line('bad', "The simulation stopped with an error.")
+            st.code(run['error'], language=None)
+        elif data is None:
+            look.verdict_line('info', "This run stored figures and files only.")
         else:
-            st.info("No interactive data stored for this run — see 'Figures & files'.")
-    elif view == 'Figures & files':
+            try:
+                F = facts.facts(data, setup)
+                G = (setup or {}).get('Run', {})
+                tol = float(G.get('errT') or facts.TOL)
+                look.verdict_line(facts.accuracy_level(F, tol), facts.summary(F))
+                tiles(data, setup, key)
+                present.interpretation(facts.cause(F))
+            except Exception as e:
+                look.verdict_line('info', f"The key figures of this run cannot be shown ({type(e).__name__}: {e}).")
+    T = dict(RENDER.get(run['mode'], {})) if F is not None else {}
+    if data is not None and not T:
+        T = {'Data': ("What did the run return?", "Key figures and tables.", 'table', generic, lambda F: None)}
+    heads = {k: v[:3] for k, v in T.items()}
+    heads['Figures & files'] = ("Which figures and files were written?", "Figures of the toolkit and downloads.", 'folder')
+    heads['Log'] = ("What did the toolkit print?", "Console output of the run.", 'terminal')
+    row = present.panel_tabs(heads, skip=('Figures & files', 'Log', 'Data'))
+    for tab, (k, v) in zip(row, T.items()):
+        with tab:
+            try:
+                v[3](data, setup, f"{key}|{run['mode']}")
+            except Exception as e:
+                st.warning(f"Interactive charts are not available for this run ({type(e).__name__}: {e}). The figures of the "
+                           f"toolkit are in the tab *Figures & files*.")
+            present.interpretation(v[4](F))
+    with row[-2]:
         gallery(run, key=f"{key}|g")
-    elif view == 'Console log':
+    with row[-1]:
         st.code(run.get('log') or '(log not stored for this run)', language=None, height=500)

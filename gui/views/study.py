@@ -36,6 +36,7 @@ import streamlit as st
 from gui import adapter as A
 from gui.core import forms, study as S
 from gui.core.style import table, show, line, fmt
+from gui.core import present
 from gui.views.tools import _common as cm
 
 #######################################################################################################################
@@ -138,7 +139,9 @@ def page():
     # ------------------------------------------
     # Setup
     # ------------------------------------------
-    c = st.columns([2, 3, 1.2, 2])
+    st.session_state['_tools_page'] = True
+    cm.section(1, "What to study", "Model, kind of study and the error that decides.")
+    c = st.columns([2.2, 3.6, 1.2, 1.9], vertical_alignment='bottom')
     modes = list(A.MODES)
     mode = c[0].selectbox("Operating mode", modes, format_func=lambda m: f"{m} · {A.MODES[m]['title']}",
                           key=f"{K}|mode")
@@ -146,7 +149,7 @@ def page():
         or 'grid'
     metric = c[2].selectbox("Objective", list(S.METRICS), key=f"{K}|metric",
                             help="MAE, RMSE, MAX are minimised (K), FIT is maximised (%).")
-    useVal = c[3].toggle("Objective on validation data", True, key=f"{K}|val",
+    useVal = c[3].toggle("Use validation data", True, key=f"{K}|val",
                          help="Recommended: the testing data stay unseen; check the best setting with a normal run "
                               "of the mode afterwards.")
     base, note = S.study_cfg(cfg, mode, useVal)
@@ -158,7 +161,8 @@ def page():
 
     tun = S.tunable(schema, mode)
     plan, space, n = None, None, 0
-    with st.container(border=True):
+    cm.section(2, "Values and number of runs", "Every run trains and tests the model once.")
+    with st.container():
         if kind == 'grid':
             st.markdown("**Grid search** — every combination of the values is evaluated.")
             keys = st.multiselect("Parameters (1–3)", [k for k, _ in tun], max_selections=3,
@@ -235,6 +239,7 @@ def page():
         go_ = c[0].button("Start study", type='primary', icon=':material/play_arrow:', key=f"{K}|go",
                           disabled=n == 0, width='stretch')
 
+    present.close_steps()
     if go_:
         state = {'mode': mode, 'kind': kind, 'metric': metric, 'note': note, 'base': base, 'rows': [], 'n': n,
                  'done': False, 'time': time.strftime('%Y-%m-%d %H:%M:%S')}
@@ -264,7 +269,7 @@ def results(state):
     if not state or not state['rows']:
         return
     metric, rows = state['metric'], state['rows']
-    cm.section(None, f"Result: {KINDS[state['kind']]} of {state['mode']} ({len(rows)} runs, {state['time']})")
+    cm.section(3, f"Result: {KINDS[state['kind']]} of {state['mode']} ({len(rows)} runs, {state['time']})")
     ok = [r for r in rows if not (isinstance(r['obj'], float) and math.isnan(r['obj']))]
     b = _best(rows, metric)
     if b is None:

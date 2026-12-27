@@ -24,6 +24,7 @@ from gui import adapter as A
 from gui.core import forms
 from gui.core.config import ROOT
 from gui.core.help import HELP, BASIC, key as help_key
+from gui.core import present
 from gui.core.style import table
 
 import os
@@ -48,9 +49,9 @@ def page():
     titles = [c.split('\n', 1)[0].strip() for c in chapters] + ['Parameter reference']
     tabs = st.tabs(titles)
     for tab, c in zip(tabs, chapters):
-        with tab:
+        with tab, present.panel(c.split('\n', 1)[0].strip(), "Chapter of the user guide.", 'menu_book'):
             st.markdown(c.split('\n', 1)[1] if '\n' in c else '')
-    with tabs[-1]:
+    with tabs[-1], present.panel("Parameter reference", "Every parameter with its options and meaning.", 'manage_search'):
         q = st.text_input("Search", placeholder="name, variable or text", key='doc|q')
         rows = []
         for sec, ps in forms.schema().items():

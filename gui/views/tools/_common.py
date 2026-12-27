@@ -24,12 +24,15 @@ inputs → equation with symbols → key figures → charts with 'How to read' �
 #######################################################################################################################
 import io
 import json
+from contextlib import contextmanager, nullcontext
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 
-from gui.core.style import table, fmt, SERIES
+from gui.core import present
+from gui.core.present import footer as foot, group, tabs                # noqa: F401  (used by the tools pages)
+from gui.core.style import table, fmt
 from gui.core import literature as lit
 
 KEY = 'tl'                                                                     # prefix of all widget keys
@@ -39,6 +42,7 @@ KEY = 'tl'                                                                     #
 # Functions
 #######################################################################################################################
 def page_head(title, text):
+    st.session_state['_tools_page'] = True                                     # chart help below the chart (style.show)
     st.title(title)
     st.caption(text + " The tools are self-contained calculators: they do not change the configuration or the "
                       "workbooks. Results can be exported and copied into the input workbooks of the modes. Typical "
@@ -55,27 +59,32 @@ def question(q, text=None, art=None):
         from gui.views.tools import task_art
         pic = task_art.svg(art)
     cols = st.columns([3, 2], vertical_alignment='center') if pic else [st.container()]
-    with cols[0].container(border=True):
-        st.markdown(f":material/help: **Question.** {q}")
+    with cols[0].container(key=f"qx-{present._name()}"):
+        st.markdown(f":blue[:material/help:] **Question.** {q}")
         if text:
             st.caption(text)
     if pic:
         cols[1].markdown(pic, unsafe_allow_html=True)
+    present.theory_start()                                                     # theory page: the tab row follows
 
 
 def section(n, title, text=None, divider=True):
     """
-    Numbered step heading with a coloured bar (n = None: unnumbered, e.g. 'Result'). Separates the inputs, the result
-    and the interpretation of a tool so that a page reads as a sequence of steps.
+    Numbered step (n = None: next number, e.g. 'Result'): a box with title and one line of explanation that holds
+    everything up to the next step. On a theory page a step is the next tab (gui/core/present.py).
     """
-    if divider:
-        st.divider()
-    lab = f"{n} · {title}" if n is not None else title
-    col = SERIES[0] if n is not None else SERIES[2]
-    st.markdown(f"<div style='border-left:4px solid {col};padding:2px 0 2px 10px;margin:0 0 6px 0;"
-                f"font-weight:600;font-size:1.08rem'>{lab}</div>", unsafe_allow_html=True)
-    if text:
-        st.caption(text)
+    present.step(n, title, text)
+
+
+@contextmanager
+def _maybe_box(title, sub, icon):
+    """Own box after the open step; plain inside a tab or column of a step."""
+    present.close_steps()
+    if present.in_box():
+        yield
+    else:
+        with present.box(title, sub, icon, kind='tbox'):
+            yield
 
 
 def expert():
@@ -86,8 +95,18 @@ def expert():
 def hidden(n, what="advanced inputs"):
     """Caption for inputs that are hidden outside the expert mode (they keep their default values)."""
     if n and not expert():
-        st.caption(f":material/visibility_off: {n} {what} use their default values — switch on *Expert mode* in "
+        st.caption(f":material/visibility_off: {n} {what} use their default values — switch to the *Expert* view in "
                    f"the sidebar to change them.")
+
+
+def _theory():
+    return bool(st.session_state.get('_theory'))
+
+
+def _equation_box():
+    """The equations stand in their own box on a tools page and directly in the tab on a theory page."""
+    return nullcontext() if _theory() else \
+        _maybe_box("Equations and symbols", "How the result follows from the inputs, step by step.", 'function')
 
 
 def equations(steps, sym=None, title="Equations", expanded=False):
@@ -95,7 +114,7 @@ def equations(steps, sym=None, title="Equations", expanded=False):
     Numbered equation steps [(title, latex, meaning)] in the order input → intermediate → result, followed by the
     symbol table (rows symbol, meaning, unit).
     """
-    with st.expander(title, icon=':material/function:', expanded=expanded):
+    with _equation_box(), st.expander(title, icon=':material/function:', expanded=expanded or _theory()):
         for i, s in enumerate(steps, 1):
             st.markdown(f"**{i} · {s[0]}**")
             for tex in ([s[1]] if isinstance(s[1], str) else s[1]):
@@ -113,9 +132,10 @@ def interpret(paragraphs, title="Interpretation"):
     Plain-language interpretation at the bottom of a tool: a few paragraphs of prose built from the current results
     (what was computed, the key number and its meaning, which input drives it, what to do).
     """
-    st.divider()
-    with st.container(border=True):
-        st.markdown(f"**:material/lightbulb: {title}**")
+    if _theory():
+        present.interpretation([p for p in paragraphs if p])
+        return
+    with _maybe_box(title, "What the result means and what to do.", 'lightbulb'):
         for p in paragraphs:
             if p:
                 st.markdown(p)
@@ -130,8 +150,10 @@ def symbols(rows, title="Symbols of the equation", expanded=False):
 
 def findings(lines, title="What the result means"):
     """Plain-language interpretation of the result (list of markdown sentences)."""
-    with st.container(border=True):
-        st.markdown(f"**:material/lightbulb: {title}**")
+    if present.in_box():
+        present.interpretation([x for x in lines if x])
+        return
+    with present.box(title, "Built from the current results.", 'lightbulb', kind='tbox'):
         st.markdown("\n".join(f"- {x}" for x in lines if x))
 
 
@@ -143,11 +165,13 @@ def refs(keys, prefix="Literature: "):
 
 
 def tiles(items):
-    """Row of key figures [(label, value, help)]."""
-    cols = st.columns(len(items))
-    for c, it in zip(cols, items):
-        lab, val = it[0], it[1]
-        c.metric(lab, val, help=it[2] if len(it) > 2 else None)
+    """Row of key figures [(label, value, help)], more than five in two rows; outside a box in their own box."""
+    per = len(items) if len(items) <= 5 else (len(items) + 1) // 2
+    with nullcontext() if present.in_box() else present.box("Key figures", "The answer for the current inputs.", 'speed',
+                                                          kind='tbox'):
+        for i in range(0, len(items), per):
+            for c, it in zip(st.columns(per), items[i:i + per]):
+                c.metric(it[0], it[1], help=it[2] if len(it) > 2 else None)
 
 
 def num(c, label, value, key, help=None, **kw):

@@ -25,6 +25,8 @@ Reference: PyPowerSim gui/core/theory.py (+ gui/core/toolkit.py), OPTELIA gui/co
 #######################################################################################################################
 # Import libs
 #######################################################################################################################
+from gui.core import present
+
 import streamlit as st
 
 
@@ -35,22 +37,24 @@ def _intro(text):
 #######################################################################################################################
 # Theory per mode: mode -> function(cfg)
 #######################################################################################################################
-def _lazy(module, fn):
-    """Imports the theory module only when the view is opened (torch, sklearn, board model)."""
+def _lazy(module, fn, *tabs):
+    """Imports the theory module only when the view is opened (torch, sklearn, board model). tabs: names of the tabs
+    after 'Overview', one per step (cm.section) of the theory function."""
     def run(cfg):
         import importlib
-        getattr(importlib.import_module(f"gui.core.{module}"), fn)(cfg)
+        with present.theory_tabs(['Overview', *tabs]):
+            getattr(importlib.import_module(f"gui.core.{module}"), fn)(cfg)
     return run
 
 
 THEORY = {
-    'RC': _lazy('theory_lumped', 'theory_rc'),
-    'SS': _lazy('theory_lumped', 'theory_ss'),
-    'SF': _lazy('theory_lumped', 'theory_sf'),
-    'PO': _lazy('theory_pod', 'theory_po'),
-    'PS': _lazy('theory_pod', 'theory_ps'),
-    'ML': _lazy('theory_dl', 'theory_ml'),
-    'DL': _lazy('theory_dl', 'theory_dl'),
-    'PI': _lazy('theory_dl', 'theory_pi'),
+    'RC': _lazy('theory_lumped', 'theory_rc', 'Explorer', 'Options'),
+    'SS': _lazy('theory_lumped', 'theory_ss', 'Explorer'),
+    'SF': _lazy('theory_lumped', 'theory_sf', 'Explorer', 'Coupling'),
+    'PO': _lazy('theory_pod', 'theory_po', 'Explorer'),
+    'PS': _lazy('theory_pod', 'theory_ps', 'Explorer'),
+    'ML': _lazy('theory_dl', 'theory_ml', 'Explorer'),
+    'DL': _lazy('theory_dl', 'theory_dl', 'Architecture', 'Windows'),
+    'PI': _lazy('theory_dl', 'theory_pi', 'Architecture', 'Example'),
 }
 

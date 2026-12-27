@@ -327,7 +327,7 @@ def stack_designer():
         bd_name = st.selectbox("Board technology", list(td.BOARDS), key=f"{K}|bd",
                                help="Replaces the board layers of the outside stack.")
     outer = _with_board(pk['outer'], td.BOARDS[bd_name])
-    with st.container(border=True):
+    with cm.group():
         main = _side_ui(f"{K}|{pk_name}|{bd_name}|m", pk_name, 'main', pk['chip'], pk['inner'], outer, pk['h'],
                         "cooled side")
 
@@ -348,11 +348,11 @@ def stack_designer():
     second, extra = None, []
     if dsc:
         sec = pk.get('second') or {'inner': pk['inner'], 'outer': pk['outer'], 'h': pk['h']}
-        with st.container(border=True):
+        with cm.group():
             second = _side_ui(f"{K}|{pk_name}|s", pk_name, 'second', dict(pk['chip'], t=1e-3), sec['inner'],
                               sec['outer'], sec['h'], "second side")
     if top_on or pin_on:
-        with st.container(border=True):
+        with cm.group():
             c = st.columns(5)
             if top_on:
                 Rjt = cm.num(c[0], "R_th,j-top [K/W]", xd['R_jtop'], f"th|{pk_name}|rjt", min_value=1e-6,
@@ -413,7 +413,7 @@ def stack_designer():
                                                                                  "of the package."),
               ("Mean time constant", f"{fmt(tau_eq)} s", "R-weighted mean τ: the junction reaches ≈ 63 % of its "
                                                          "rise after about this time.")])
-    tabs = st.tabs(["Z_th inside / outside / total", "Cross-section", "Resistance per layer", "Temperature profile",
+    tabs = cm.tabs(["Z_th inside / outside / total", "Cross-section", "Resistance per layer", "Temperature profile",
                     "Equations & materials"])
     with tabs[0]:
         fo = res['foster']
@@ -683,7 +683,7 @@ def die_attach():
                 "heat above it must flow sideways through the thin die, which makes a local hot spot. Power cycling "
                 "grows cracks and voids, which is why R_th / Z_th is the end-of-life criterion of power cycling tests.")
     cm.section(1, "Die and attach layer")
-    with st.container(border=True):
+    with cm.group():
         c = st.columns(5)
         a = cm.num(c[0], "Die edge a [mm]", 10.0, "da|a", min_value=0.1, help="Edge of a square die, e.g. 10 mm "
                                                                             "for a 200 A IGBT.")
@@ -832,7 +832,7 @@ def die_attach():
 def page():
     cm.page_head("Thermal", "Thermal stack of power semiconductors: packages, boards, interface materials and "
                             "cooling in one 1D model with heat spreading, Foster networks and junction temperature.")
-    tabs = st.tabs(["Stack designer", "Transient T_j", "Die attach & voids"])
+    tabs = cm.tabs(["Stack designer", "Transient T_j", "Die attach & voids"])
     with tabs[0]:
         stack_designer()
     with tabs[1]:
