@@ -81,7 +81,7 @@ PARAMS = {
     # ==================================================================================================================
     'Dat.gen.dOut': (
         "Dimension of the model",
-        "Part of the data that the model uses. The PO and PS models need the full field. All other models need signals over "
+        "Part of the data that the model uses. The PO, PS and KR models need the full field. All other models need signals over "
         "time. The toolkit cannot cut a plane out of a 3D field.",
         {1: ("1D signal", "one point of the field, or the measured channels"), 2: ("2D field", "all points of a plane"),
          3: ("3D field", "all points of a body")}),
@@ -208,6 +208,14 @@ PARAMS = {
         "Number of patterns",
         "The model describes the temperature field as a sum of this many patterns (POD modes). Usual: 3 to 8. Too few "
         "patterns miss local hot spots. Too many patterns make the fit unstable.", {}),
+    'Mdl.kr.q': (
+        "Number of moment blocks",
+        "Size of the Krylov model. Every block adds one state for each heat source. The first block holds the steady state, the "
+        "next ones hold faster changes. Usual: 2 to 6. More blocks reduce the error at load steps.", {}),
+    'Mdl.kr.hold': (
+        "Load between two samples",
+        "How the load changes between two samples. Use *Constant* for data of the board designer.",
+        {0: ("Constant", "the value of a sample acts during the step before it"), 1: ("Linear", "the load follows a straight line")}),
     'Mdl.pod.sel': (
         "Choice of the patterns",
         "How the toolkit chooses the number of patterns.",
@@ -402,12 +410,12 @@ PARAMS = {
                        4: ("Makima", "smooth curve without overshoot")}),
     'Par.gen.normX': (
         "Scaling of the inputs",
-        "Brings all inputs to a similar size. ML, DL and PI models learn better with it. Keep *Off* for RC, SS, SF, PO and PS.",
+        "Brings all inputs to a similar size. ML, DL and PI models learn better with it. Keep *Off* for RC, SS, SF, PO, PS and KR.",
         _NORM),
     'Par.gen.normY': (
         "Scaling of the temperatures",
         "Brings all temperatures to a similar size. The toolkit removes the scaling after the prediction. Keep *Off* for RC, "
-        "SS, SF, PO and PS.", _NORM),
+        "SS, SF, PO, PS and KR.", _NORM),
     'Par.gen.err': (
         "Limit of the loss iteration (SS)",
         "The SS model repeats the prediction with corrected losses. It stops when the mean change is below this value in K.", {}),
@@ -566,6 +574,14 @@ TERMS = {
                                        "of the neighbour.",
     "Training profiles": "Load for the fit. Single steps heat one chip at a time. Operation heats all chips together.",
     "Fitted stages K": "RC stages for each chip. More stages describe the fast heating better.",
+    "Position of chip T1 [mm]": "Distance of the chip from the left edge of the board. A new position is a new board.",
+    "Cooling h [W/m²K]": "Heat transfer from the board to the coolant. Air: 10 to 100. Water: 1000 to 10,000.",
+    "Pattern": "Number of the pattern in the picture. The first patterns are the steady maps of the heat sources.",
+    "Temperature map": "*One layer:* one temperature for each place of the board, small files. *All layers:* every layer of the board "
+                       "has its own map, large files.",
+    "Model of the config": "Model that the new settings use. You can change it later.",
+    "Model to open": "Shows the curves, the parameters and the export of this model on its own page.",
+    "Moment blocks q": "Size of the Krylov model. Every block adds one state for each heat source. Usual: 2 to 6.",
     "Modes K": "Number of patterns in the model. More patterns give a smaller error until the noise starts.",
     "States K_s": "Number of memory cells of the linear model. Start with the number of patterns.",
     "Mode shape φₖ": "Number of the pattern in the chart. The first pattern holds the most energy.",
@@ -598,6 +614,37 @@ TERMS = {
     "Error of C₀, G₀ (%)": "Error of the start matrices. It shows how well each method corrects a wrong start.",
     "rcond (protocol 5)": "The fit ignores information that is weaker than this share. A larger value ignores more and is safer.",
     "λ (protocol 6)": "Weight that holds the matrices near the start values. A larger value changes them less.",
+    # ==================================================================================================================
+    # Model designer
+    # ==================================================================================================================
+    "Kind of model": "Body that you want to calculate. The last entry opens the Board designer with its own reduced models.",
+    "Name of the design": "Name of the file in data/design. A design with the same name is replaced.",
+    "Saved designs": "Designs in the folder data/design. *Open* replaces the present design.",
+    "What to write": "Curves: losses and the hottest temperature of every part, small files. Map: the temperature of every cell, for models "
+                     "that predict the whole body.",
+    "Largest load [%]": "Largest loss in the data, relative to the losses of the design. A model is reliable only up to this load.",
+    "Name of the data set": "Name of the files in data/parts and of the settings. The name gets *part_* in front.",
+    "Cells of the map": "Mesh for the temperature map. Normal has more points, and its files are several times larger.",
+    "Use them for": "Opens a model that can learn from these data, with all settings filled in.",
+    "Look inside": "On: the picture leaves out the parts that hide the inside.",
+    "Hidden regions": "Regions that the picture leaves out. Use it to see the layers below.",
+    "Region": "Part of the model with one material. A click on the picture selects it too.",
+    "design:Material": "Material of the region. The list holds the materials of the library.",
+    "Switch": "Switch from the library with loss data. Its values describe a typical part.",
+    "Input voltage [V]": "Voltage at the input of the circuit. The start value is half of the rated voltage.",
+    "Output voltage [V]": "Voltage at the output. It must be smaller than the input voltage.",
+    "Output current [A]": "Average current of the coil.",
+    "Peak current [A]": "Largest value of the sine current at the output.",
+    "Switching frequency [kHz]": "Number of switching cycles in a second. The switching losses are proportional to it.",
+    "Inductance [µH]": "Inductance of the coil. A larger value gives a smaller current ripple.",
+    "Mesh": "Size of the cells. Coarse is good for a first look. Use fine for the final values.",
+    "Loss of each die [W]": "Heat of one die. Try a value and see the temperature change.",
+    # ==================================================================================================================
+    # Study in the Simple view
+    # ==================================================================================================================
+    "study:Model": "Model that the study trains with every value. The list holds the models that fit your data.",
+    "Largest value to try": "The study starts with 1 and ends with this value. More values take longer.",
+    "Accepted error [% of the heating]": "Average error that you allow. 3 % of a heating of 60 K are 1.8 K.",
     # ==================================================================================================================
     # Board designer
     # ==================================================================================================================

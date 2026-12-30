@@ -22,11 +22,12 @@ then the steps lead through the views of the mode page.
 # Import libs
 #######################################################################################################################
 from gui import adapter as A
-from gui.core import forms, present
+from gui.core import designer, forms, present
 from gui.core import tutorials as tut
 from gui.core.style import table
 from gui.views.registry import PAGES
 from gui.core.terms import tip
+from src.py.design import designLib as dl
 
 import pandas as pd
 import streamlit as st
@@ -38,7 +39,7 @@ LEVEL_COL = {'Beginner': 'green', 'Intermediate': 'blue', 'Advanced': 'orange'}
 # Helper
 #######################################################################################################################
 def _mode(m):
-    return f"{m} · {A.MODES[m]['title']}" if m in A.MODES else str(m)
+    return f"{m} · {A.MODES[m]['title']}" if m in A.MODES else {'Design': 'Model designer'}.get(m, str(m))
 
 
 RUN_LABELS = {'physPI': 'physics structure (view Physics)', 'selPI': 'network variant (1 CNN, 2 LSTM, 3 CNN + LSTM)'}
@@ -110,18 +111,24 @@ def _title(t):
     p = _target(t)
     if p == 'study':
         return 'Study'
+    if p == 'designer':
+        return 'Model designer'
     if p in A.MODES:
         return A.MODES[p]['title']
     return getattr(A, 'TOOLS', {}).get(p, (None, p))[1]
 
 
 def _load(t):
-    if not forms.expert() and _target(t) != t.get('page'):                    # its steps name the views of the Expert view
+    if not forms.expert() and (_target(t) != t.get('page') or t['mode'] == 'Study' or t.get('page', '').startswith('tools')):                    # its steps name the views of the Expert view
         st.session_state['expert'] = True
         st.toast("Switched to the Expert view: the steps of the tutorial refer to it.", icon=':material/info:')
     forms.set_config(tut.load(t['id']), f"tutorials/{t['id']}")
     if t['mode'] in A.MODES:
         st.session_state[f"goto|{t['mode']}"] = 'Theory' if 'Theory' in _views(t['mode']) else 'Parameters'
+    if t.get('design'):
+        kind, par = t['design']
+        d = dl.defaults(kind)
+        designer.replace({**d, 'par': {**d['par'], **par}})
     for k, v in (t.get('preset') or {}).items():                    # widget values of the study / tool page
         st.session_state[k] = v
     st.session_state['tutorial'] = t['id']

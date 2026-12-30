@@ -343,10 +343,11 @@ TUTORIALS = [
                 "Open *PO* › *Run*, then *Results*."],
          look="- Board: T_j,max 64.9 °C, board steady-state maximum 63.4 °C at 104 W total loss; the board's own "
               "POD model (5 modes) reproduces the field with 0.07 K maximum error.\n"
-              "- PO mode on the exported data: protocol 2 MAE **1.06 K**, FIT 42.7 %; protocol 5 MAE 1.03 K, FIT "
-              "49.3 %.\n"
+              "- PO mode on the exported data: protocol 2 MAE **0.22 K**, FIT 84.9 %; protocol 5 MAE 0.15 K, FIT "
+              "90.2 %.\n"
+              "- KR mode on the same files (*Model of the config: Krylov reduction*, q = 4): MAE **0.09 K** with 12 states.\n"
               "- The PO pipeline is less accurate than the discrete projection of the board model (regridding, "
-              "mean-centred modes, finite-difference gradients) — see docu/GUI.md, known limits.",
+              "mean-centred modes, finite-difference gradients).",
          exercise=["Switch on vias under the chips on an FR4 6-layer board: how much lower is T_j?",
                    "Export the cross-section view and train PO on it."]),
 
@@ -365,6 +366,30 @@ TUTORIALS = [
               "- Test at 10 W: mean MAE over the nodes **0.11 K** (worst node 0.55 K), MAX 2.65 K, FIT 96.9 % — the "
               "linear model scales to twice the training load.",
          exercise=["Increase the number of states (*Order of the model*): does the error drop?"]),
+
+    # ------------------------------------------
+    # KR
+    # ------------------------------------------
+    dict(id='kr_board', mode='KR', level='Intermediate', minutes=5, base='tutorial_KR',
+         title="Krylov model of a board on a heat sink",
+         story="A circuit board (60 mm × 40 mm) with three chips lies on a gap filler and an aluminium heat sink. The board designer "
+               "wrote its thermal matrices into the data file. You reduce 1302 equations to 12 without any training temperature.",
+         goals=["relate the number of moment blocks to the error", "see what the reduction needs: the matrices of the board"],
+         changes={},
+         runs=[dict(label="q = 1 (steady state only)", changes={'Mdl.kr.q': 1}), dict(label="q = 2", changes={'Mdl.kr.q': 2}),
+               dict(label="q = 4 (tutorial)", changes={}), dict(label="q = 4, linear load", changes={'Mdl.kr.hold': 1})],
+         steps=["Open *Theory*: move the chip and see the error over the number of blocks.",
+                "*Run* the tutorial configuration, then load the other rows of the table.",
+                "Open *Results*: temperature field, size and time constants of the model.",
+                "Make your own board: Model designer › Bare chips on a layered board, then *Export* for the KR mode."],
+         look="| run | states | typical error RMSE (K) | MAE (K) | MAX (K) |\n|---|---|---|---|---|\n"
+              "| q = 1 | 3 | 1.69 | 1.25 | 10.6 |\n| q = 2 | 6 | 0.97 | 0.73 | 5.5 |\n"
+              "| **q = 4** | 12 | **0.055** | 0.038 | 0.75 |\n| q = 4, linear load | 12 | 0.22 | 0.13 | 3.8 |\n\n"
+              "The slowest time constant is 47 s; with q = 1 the model finds only 28 s. *Linear* is worse here, because the losses of "
+              "the board designer jump between two samples. On the same data the PO and PS models with 3 patterns reach 2.1 K and "
+              "1.8 K.",
+         exercise=["How many blocks do you need for a largest error below 2 K?",
+                   "Export the board with another cooling and use it only as test data. What does the log say?"]),
 
     # ------------------------------------------
     # ML
@@ -545,6 +570,42 @@ TUTORIALS = [
          exercise=["Reduce the training profiles to one sheet (Setup › trSheet = train1): how much does the physics "
                    "help now?", "Set the output of the hidden node of T1 to 1 in the node table: what changes?",
                    "Set lrAdapt = 0 (fixed steps every 4 epochs): compare the convergence chart."]),
+
+    # ------------------------------------------
+    # Model designer
+    # ------------------------------------------
+    dict(id='design_system', mode='Design', runMode='SF', page='designer', level='Beginner', minutes=10,
+         base='tutorial_heatsink', design=('system', {}), title="A device in a housing without a measurement",
+         story="A small aluminium box holds a board with one warm chip and two smaller ones. You calculate the temperatures, repair the "
+               "design, and make data for a small model.",
+         goals=["build a 3D model from a few values", "find the layer that stops the heat", "make training and test data"],
+         changes={},
+         steps=["The tutorial opens the Model designer with *Device in a housing*.",
+                "Open the results. The chip U1 is above its limit of 105 °C.",
+                "Look at the heat path. The board and the air inside stop most of the heat.",
+                "Go back to the inputs and join the warm parts and the lid with gap filler.",
+                "Open *Reference data*, make the curves, and open a model with them."],
+         look="| design | U1 (°C) | U2 (°C) | U3 (°C) |\n|---|---|---|---|\n"
+              "| first design | 109.3 | 109.2 | 102.3 |\n| gap filler to the lid | 93.3 | 96.2 | 91.2 |\n| h = 25 W/m²K around the housing | 97.1 | 97.0 | 90.1 |\n\n"
+              "The limit is 105 °C. On the way from U1 to the air, 24 K arise in the board, 21 K at the housing surface and 18 K in the air "
+              "inside. Gap filler opens a second way through the lid.",
+         exercise=["Use a plastic housing instead of aluminium. How much warmer does U1 get?",
+                   "Raise the heat transfer coefficient around the housing from 8 to 25 W/m²K, as with a weak fan. Does it help more than gap filler?",
+                   "Choose *Constant temperature* with 50 °C around the housing. How much does the housing surface matter?"]),
+    dict(id='design_study', mode='Design', runMode='SF', page='study', level='Beginner', minutes=5, base='tutorial_heatsink',
+         title="How detailed must a model of a heat sink be?",
+         story="The data come from the Model designer: a heat sink with two devices of 12 W and 8 W and a sensor noise of 0.2 K. The study finds "
+               "the smallest coupled network that is good enough.",
+         goals=["read the error over the detail of a model", "see where more detail only follows the noise"], changes={},
+         preset={'study|q': 'detail', 'st|mode': 'SF', 'st|kind': 'grid', 'st|metric': 'MAE', 'st|val': True, 'st|gk': ['Mdl.rc.K'],
+                 'st|gv|Mdl.rc.K': '1:4'},
+         steps=["Load the tutorial. The page has the data and the model already.", "Start the study (about half a minute).",
+                "Read the smallest value below the accepted error of 3 %."],
+         look="Average error on the validation data:\n\n| RC pairs | 1 | 2 | 3 | 4 |\n|---|---|---|---|---|\n"
+              "| error (K) | 1.01 | **0.26** | 0.25 | 0.25 |\n\n"
+              "Two RC pairs are enough. The rest of the error is the noise of the sensor, which no model can follow.",
+         exercise=["Simple view: ask *How large may the time step be?* A step of 10 s is still good enough.",
+                   "Simple view: ask *How long must I measure?* 10 % of the record are enough here."]),
 
     # ------------------------------------------
     # Studies

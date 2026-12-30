@@ -3,6 +3,7 @@
 address = "localhost"          # local use only, not reachable from the network
 port = 8501
 maxUploadSize = 500            # MB, data workbooks can be large
+enableStaticServing = true     # gui/static: plotly.js for the 3D view of the model designer
 runOnSave = false
 fileWatcherType = "none"       # no search for changed program files: it blocks the pages while a run starts
 

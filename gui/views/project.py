@@ -180,7 +180,7 @@ def data_form(cfg):
         dims = {1: '1D signals', 2: '2D field', 3: '3D field'}
         G['datDim'] = st.segmented_control("Dimension", list(dims), default=int(G.get('datDim', 1)), key=forms.wk("g|datDim"),
                                            format_func=dims.get, help="Kind of data in the file. 1D: losses and temperatures over time. "
-                                           "2D or 3D: temperature fields, only for the models PO and PS.") or 1
+                                           "2D or 3D: temperature fields, only for the models PO, PS and KR.") or 1
     with c[2]:
         seps = {1: 'File', 2: 'Sheet', 3: 'ID', 4: 'Ratio'}
         G['datSep'] = st.segmented_control("Split by", list(seps), default=int(G.get('datSep', 1)), key=forms.wk("g|datSep"),
@@ -205,7 +205,7 @@ def data_form(cfg):
     if inf['kind'] in ('missing', 'error'):
         st.warning(f"Data set '{teName}.{fmt}' not found under data/ — the run will stop.")
     elif inf['kind'] != '1D' and int(G['datDim']) == 1:
-        st.info(f"'{teName}' is a {inf['kind']} field: set Dimension to {inf['kind']} for PO/PS.")
+        st.info(f"'{teName}' is a {inf['kind']} field: set Dimension to {inf['kind']} for PO/PS/KR.")
     elif inf['kind'] == '1D' and int(G['datDim']) > 1:
         st.warning(f"'{teName}' contains 1D signals, but Dimension is {G['datDim']}D.")
 

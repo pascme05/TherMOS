@@ -77,7 +77,9 @@ def facts(data, setup):
     F = dict(tag=tag, field=field, names=lab, t=t, yT=yT, yP=yP, mae=float(np.nanmean(mae)), max=float(np.nanmax(mx)),
              span=span, rel=100 * float(np.nanmean(mae)) / max(span, 1e-9), src=g.get('src', 'test'),
              bias=float(np.nanmean(yP - yT)), maes=mae, model=data['mdls'].get(tag, {}) or {}, setup=setup or {})
-    F['ptp'] = rise
+    far = p.get('far')
+    F['ptp'], F['new'] = rise, bool(p.get('new'))
+    F['far'] = np.asarray(far, dtype=bool) if far is not None and len(far) == len(yT) else None
     k, i = np.unravel_index(int(np.nanargmax(yP)), yP.shape)
     F.update(peak=float(yP[k, i]), peakT=float(np.nanmax(yT)), at=float(t[k]), out=int(i), step=int(k))
     F['worst'] = int(np.nanargmax(mae / np.maximum(rise, 1e-9))) if not field else int(np.nanargmax(mae))
@@ -125,6 +127,9 @@ def cause(F):
     tr, ss = F['tr'], F['ss']
     if not (np.isfinite(tr) and np.isfinite(ss)) or max(tr, ss) < 1e-9:
         return None
+    if max(tr, ss) < 0.01 * F['span']:
+        return f"The error is below 1 % of the heating, while the temperature changes ({fmt(tr, digits=2)} K) and in steady state " \
+               f"({fmt(ss, digits=2)} K). A more detailed model is not needed."
     if tr > 1.5 * ss:
         return f"The error is larger while the temperature changes ({fmt(tr, digits=2)} K) than in steady state " \
                f"({fmt(ss, digits=2)} K): the resistances fit, the time constants do not. A higher model order or a smaller " \
@@ -262,6 +267,25 @@ def modes(F):
     return [f"{x['K']} modes describe {x['nodes']:,} temperatures and hold {share(x['E'])} of the variation of the training "
             f"data. " + ("More modes would hardly change the field." if x['E'] > 99.9 else
                          "Add modes if the error is too large.")]
+
+
+def kr_numbers(F):
+    m = F['model']
+    if F['tag'] != 'kr' or m.get('tau') is None:
+        return None
+    tau = np.asarray(m['tau'], dtype=float)
+    return dict(r=int(m['r']), M=int(m['M']), S=int(m['S']), q=int(m['q']), tau=tau, ms=1e3 * float(m.get('tRed', 0)))
+
+
+def krylov(F):
+    x = kr_numbers(F)
+    if x is None:
+        return ["The model is not stored in this run; run again to see it."]
+    return [f"{x['r']} states replace {x['M']:,} nodes: {x['q']} blocks for {x['S']} heat source{'s' if x['S'] > 1 else ''}. The "
+            f"reduction took {fmt(x['ms'], digits=2)} ms.",
+            f"The slowest time constant is {seconds(x['tau'][0])}: the map is steady about {seconds(4 * x['tau'][0])} after a load step.",
+            "The model belongs to this board. A new layout or another cooling needs the matrices of the new board." if not F.get('new')
+            else "The test file belongs to another board or heats other places: the toolkit repeated the reduction for it."]
 
 
 def place(F):

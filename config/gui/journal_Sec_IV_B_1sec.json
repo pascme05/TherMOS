@@ -194,6 +194,7 @@
     "selSF": 2,
     "selPO": 1,
     "selPS": 1,
+    "selKR": 1,
     "selML": 1,
     "selDL": 1,
     "selPI": 3,
@@ -207,6 +208,10 @@
       50
     ],
     "legacy": 0,
+    "small": 0,
+    "smallErr": 1.0,
+    "smallEp": 5,
+    "export": 0,
     "archDL": null,
     "archPI": null,
     "physPI": null

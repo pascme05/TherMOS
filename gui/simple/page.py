@@ -27,7 +27,7 @@ calculation is the same as in the Expert view (gui/core/runner.py); the configur
 from gui import adapter as A
 from gui import look
 from gui.core import config as conf
-from gui.core import dataset, facts, files, forms
+from gui.core import dataset, exports, facts, files, forms, preview
 from gui.core import tutorials as tut
 from gui.core import viz_results as vr
 from gui.simple import answer as ans
@@ -124,7 +124,7 @@ def checks(cfg, x):
     """What is missing, in plain words: [(level, text)]; an error locks Run."""
     from gui.views.mode import _checks
     G, out, m = cfg[A.RUN_SECTION], [], x['mode']
-    want, dim = {'PO': 2, 'PS': 3}.get(m, 1), int(G.get('datDim', 1) or 1)
+    want, dim = {'PO': 2, 'PS': 3, 'KR': 2}.get(m, 1), int(G.get('datDim', 1) or 1)
     if not _files(G):
         return [('error', "No data chosen. Choose a file under *Your measurements*, or press *Load example*.")]
     miss = [n for n in _files(G) if dataset.info(n, G.get('format', 'mat'))['kind'] in ('missing', 'error')]
@@ -149,6 +149,12 @@ def checks(cfg, x):
             out.append(('error', "Choose the column with the flow under *Your measurements* (field *Dependence variables*)."))
     if not out:                                                              # everything else the model itself checks
         out = [('error', t) for k, t in _checks(m) if k == 'error']
+    if not any(k == 'error' for k, _ in out):
+        far = preview.warn(cfg)
+        if far:
+            out.append(('warning' if m != 'KR' else 'info', ' '.join(far)))
+    if preview.same(G):
+        out.append(('warning', "Training and test use the same record. The error then does not show how good the model is for another load."))
     if not G.get('teFile'):
         out.append(('warning', "No test data chosen: the model is only compared with the data it learned from."))
     return out
@@ -156,8 +162,8 @@ def checks(cfg, x):
 
 def _notes(notes):
     for lv, text in notes:
-        c = 'red' if lv == 'error' else 'orange'
-        st.markdown(f":{c}[:material/{'error' if lv == 'error' else 'warning'}:] {text}")
+        c, i = {'error': ('red', 'error'), 'info': ('blue', 'info')}.get(lv, ('orange', 'warning'))
+        st.markdown(f":{c}[:material/{i}:] {text}")
 
 
 #######################################################################################################################
@@ -212,7 +218,7 @@ def _summary(cfg, x):
         ('folder', facts.listed(dict.fromkeys(_files(G))) or "no file", "File in the folder data/."),
         ('school', f"Learns from {facts.listed(tr) if len(tr) < 7 else f'{len(tr)} records'}" if tr else "Learns from all other records",
          "Training data."),
-        ('fact_check', f"Is checked with {te}" if te else "Is not checked with a second record", "Test data, unknown to the model.")] +
+        ('fact_check', f"Is checked with {te}" if te else "Is not checked with a second record", "Test data, also used for the training." if preview.same(G) else "Test data, unknown to the model.")] +
         ([('input', facts.listed(G.get('inp') or []) or "none", "Inputs, usually the losses."),
           ('thermostat', facts.listed(G.get('out') or []) or "none", "Temperatures to predict.")]
          if int(G.get('datDim', 1) or 1) == 1 else [('grid_on', "All points of the map", "Heat sources and temperatures.")]))
@@ -227,10 +233,11 @@ def inputs(t, q):
     with look.box(f"data-{t}", "Your measurements", "What the model learns from and what it is checked with.", 'database'):
         c1, c2 = st.columns([3, 2], gap='large')
         with c1:
-            _summary(cfg, x)
+            preview.show(cfg, f"prev-{t}")
         with c2:
-            st.markdown("The files lie in the folder **data/** of the toolkit: one table per sheet with the columns *time*, *id*, the "
-                        "losses and the temperatures.")
+            _summary(cfg, x)
+            st.caption("The files lie in the folder **data/** of the toolkit: " + ("one table per sheet with the columns *time*, *id*, the "
+                       "losses and the temperatures." if int(cfg['Run'].get('datDim', 1) or 1) == 1 else "one .mat file for each field simulation."))
             if 'data' in PAGES:
                 st.page_link(PAGES['data'], label="Look at the data", icon=':material/show_chart:')
     with look.more(f"form-{t}", "files, records and columns", "Choose other data", 'folder_open'):
@@ -286,6 +293,12 @@ def result(run, q, cfg, key):
         return
     key = f"{key}|{abs(hash(run.get('time'))) % 10 ** 8}"                     # charts of another run are not reused
     look.result(a, key)
+    with look.box(f"export-{key.replace('|', '-')}", "Use the model in another program", exports.HEAD[1], 'download'):
+        c1, c2 = st.columns([3, 1], vertical_alignment='center')
+        c1.markdown("Every row holds one number with its unit and its meaning. The numbers belong to the time step and the units of the "
+                    "training data.")
+        with c2:
+            exports.button(run, key)
     with look.more(f"files-{key.replace('|', '-')}", "for reports and for experts", "Figures, files and log", 'folder'):
         vr.gallery(run, key=f"{key}|gal")
         if run.get('log'):
@@ -364,7 +377,7 @@ def make_page(t):
         T, cfg, ss = TOPICS[t], forms.cfg(), st.session_state
         q = current(t)
         x = _question(t, q)
-        if cfg['Run'].get('mode') != x['mode'] or not matches(cfg, x):
+        if cfg['Run'].get('mode') != x['mode'] or not matches(cfg, x) or x['mode'] == 'KR':
             apply(cfg, x)
         st.title(T['title'])
         st.caption(T['text'])

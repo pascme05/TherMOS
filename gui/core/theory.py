@@ -53,6 +53,7 @@ THEORY = {
     'SF': _lazy('theory_lumped', 'theory_sf', 'Explorer', 'Coupling'),
     'PO': _lazy('theory_pod', 'theory_po', 'Explorer'),
     'PS': _lazy('theory_pod', 'theory_ps', 'Explorer'),
+    'KR': _lazy('theory_kr', 'theory_kr', 'Explorer'),
     'ML': _lazy('theory_dl', 'theory_ml', 'Explorer'),
     'DL': _lazy('theory_dl', 'theory_dl', 'Architecture', 'Windows'),
     'PI': _lazy('theory_dl', 'theory_pi', 'Architecture', 'Example'),

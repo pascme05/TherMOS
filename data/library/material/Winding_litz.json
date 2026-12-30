@@ -1,0 +1,14 @@
+{
+  "kind": "material",
+  "name": "Winding (litz)",
+  "group": "Magnetics",
+  "order": 42,
+  "quality": "estimate",
+  "text": "litz wire, across the strands",
+  "source": {"From": "Estimate", "Literature": "Mixture of copper, enamel and air"},
+  "values": {
+    "k": {"value": 0.8, "unit": "W/(m K)", "meaning": "Thermal conductivity. Larger: the heat passes more easily.", "source": "estimate"},
+    "rho": {"value": 4600, "unit": "kg/m³", "meaning": "Density.", "source": "estimate"},
+    "cp": {"value": 522, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "estimate"}
+  }
+}

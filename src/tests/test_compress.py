@@ -154,7 +154,7 @@ def test_eight_bits(tmp_path):
 def root(tmp_path_factory):
     """Toolkit folder with one data set of the part library."""
     r = str(tmp_path_factory.mktemp('small'))
-    for f in ('config/default/default.xlsx', 'start.py'):
+    for f in ('config/default/default.xlsx', 'setup/start.py'):
         os.makedirs(os.path.dirname(os.path.join(r, f)), exist_ok=True)
         shutil.copyfile(os.path.join(BASE, f), os.path.join(r, f))
     for d in ('mdl', 'results'):

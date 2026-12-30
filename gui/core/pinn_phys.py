@@ -729,7 +729,7 @@ def board_import(cfg):
     M = len(_outs(cfg))
     folder = os.path.join(A.ROOT, 'data', 'board')
     files = sorted(glob.glob(os.path.join(folder, '*_pinn.json')))
-    st.caption("The board designer (Theory & Tools › Board designer) fits a coupled Cauer network of the chips to "
+    st.caption("The board designer (Model designer › Bare chips on a layered board) fits a coupled Cauer network of the chips to "
                "the step responses of its finite-volume model. *Export to TherMOS* writes the PINN data "
                "(data/board/<name>_pinn.xlsx), this network (<name>_pinn.json) and a PI config. Or upload the CSV "
                "'Download G_th, C_th, E' of the board designer.")

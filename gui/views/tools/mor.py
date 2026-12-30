@@ -44,6 +44,7 @@ FAMILIES = pd.DataFrame([
     ('SF', 'Nodal Foster', 'matrix of Foster networks (self- and cross-heating)', 'lumped, physical', '1D'),
     ('PO', 'POD-Galerkin', 'POD modes of field snapshots, heat equation projected on them', 'projection', '2D/3D'),
     ('PS', 'POD state space', 'POD modes + identified modal dynamics', 'projection + data', '2D/3D'),
+    ('KR', 'Krylov reduction', 'steady maps and delays from the matrices C, G of a board', 'projection', '2D/3D'),
     ('ML', 'Machine learning', 'regression of T on (rolled) features of P', 'data driven', '1D'),
     ('DL', 'Deep learning', 'CNN/LSTM/… on windows of P', 'data driven', '1D'),
     ('PI', 'Physics-informed NN', 'network with an RC residual in the loss', 'hybrid', '1D'),

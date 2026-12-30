@@ -22,7 +22,7 @@ Page of one operating mode with the views workflow (if defined), parameters, inp
 #######################################################################################################################
 from gui import adapter as A
 from gui import look
-from gui.core import files, forms, present, theory, workflow
+from gui.core import files, forms, present, preview, theory, workflow
 from gui.core import viz_inputs as vi
 from gui.core import viz_results as vr
 from gui.views.project import files_form
@@ -122,6 +122,8 @@ def inputs(m):
     cfg = forms.cfg()
     with look.more(f"files-{m}", "files, sheets and channels of training and testing", "Data selection", 'database'):
         files_form(cfg, upload=False)
+    with present.box("Training and test data", "The records that a run uses, after resampling. Left: training. Right: test.", 'preview'):
+        preview.show(cfg, f"prev|{m}")
     with present.panel("What do the data look like?", "The selected data as stored, before resampling and scaling.",
                        'table_chart'):
         vi.INPUTS[m](cfg)
@@ -158,15 +160,15 @@ def _checks(m):
     out = []
     dim = int(G.get('datDim', 1))
     dOut = int(forms.value('Dat', 'gen', 'dOut') or 1)
-    if not (dOut == dim or (dim == 3 and dOut == 2) or (dim > 1 and dOut == 1)):
+    if not (dOut == dim or (dim > 1 and dOut == 1)):
         out.append(('error', f"Data reduction {dim}D → {dOut}D is not possible: set *Dimension of the "
                              f"model* to {dim}D, or to 1D for one point of the field."))
-    if m in ('PO', 'PS') and (dim == 1 or dOut == 1):
-        out.append(('error', "PO/PS need 2D or 3D field data (Setup › Data › Dimension) and *Dimension of the model* 2D or 3D."))
-    if m not in ('PO', 'PS') and dim > 1 and dOut == 1:
+    if m in A.FIELD_MODES and (dim == 1 or dOut == 1):
+        out.append(('error', "PO, PS and KR need 2D or 3D field data (Setup › Data › Dimension) and *Dimension of the model* 2D or 3D."))
+    if m not in A.FIELD_MODES and dim > 1 and dOut == 1:
         out.append(('info', f"The {dim}D field is reduced to the probe (inpX, inpY) → (outX, outY) of the Dat "
                             f"parameters for this 1D model."))
-    if m not in ('PO', 'PS') and dOut > 1:
+    if m not in A.FIELD_MODES and dOut > 1:
         out.append(('error', f"The {A.MODES[m]['title']} model works on 1D signals; set *Dimension of the model* to 1D."))
     if m == 'PS' and dim == 3 and int(G.get('selPS') or 1) != 2:
         out.append(('warning', "3D data with the 2D variant: choose the 3D variant under Parameters."))
@@ -176,12 +178,25 @@ def _checks(m):
     miss = [n for n in names if dataset.info(n, G.get('format', 'mat'))['kind'] in ('missing', 'error')]
     if miss:
         out.append(('error', f"Data set(s) not found under data/: {', '.join(map(str, miss))}"))
+    if m == 'KR' and not miss and dim > 1:
+        bare = [n for n in dict.fromkeys(names) if not dataset.info(n, 'mat').get('mat')]
+        if bare:
+            out.append(('error', f"The thermal matrices are missing in {', '.join(map(str, bare))}. The board designer writes them "
+                                 f"(Model designer › Reference data). Use PO or PS for other temperature maps."))
+        if forms.value('Par', 'gen', 'normX') != 1 or forms.value('Par', 'gen', 'normY') != 1:
+            out.append(('error', "The KR model works with physical units: switch the scaling of the inputs and outputs off."))
     if not G.get('train'):
         tag = m.lower()
         f = [os.path.join(A.ROOT, 'mdl', f"mdl_{tag}_{G.get('name')}{e}") for e in ('.pkl', '.pt')]
         if not any(os.path.isfile(x) for x in f):
             out.append(('warning', f"Training is off, but no stored model mdl/mdl_{tag}_{G.get('name')}.pkl/.pt "
                                    f"was found; train the model first."))
+    if preview.same(G):
+        out.append(('warning', "Training and test use the same record. The error then does not show how good the model is for another load."))
+    if not any(k == 'error' for k, _ in out):
+        far = preview.warn(forms.cfg())
+        if far:
+            out.append(('warning' if m != 'KR' else 'info', ' '.join(far)))
     if m in ('DL', 'PI') and G.get('train'):
         out.append(('info', "Deep learning on the CPU: a training run can take from minutes to hours "
                             "(epochs, window length, data size)."))

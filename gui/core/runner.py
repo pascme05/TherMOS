@@ -45,7 +45,7 @@ import traceback
 # Internal
 # ==============================================================================
 from gui import adapter as A
-from gui.core.config import ROOT, build_setup
+from gui.core.config import CONFIG_DIR, ROOT, RUN_FILE, build_setup
 
 MAX_FIGS = 60
 LOCK = threading.RLock()                                              # one run at a time in this server process
@@ -59,8 +59,12 @@ class LogStream:
 
     def __init__(self, callback=None, every=0.5):
         self.parts, self.callback, self.every, self.last = [], callback, every, 0.0
+        self.thread = threading.get_ident()
 
     def write(self, text):
+        # sys.stdout belongs to the whole process: output of another page (e.g. the preview of the data) is not part of the run
+        if threading.get_ident() != self.thread:
+            return len(text)
         # tqdm redraws its bar with carriage returns, only the final state of a line is kept
         if '\r' in text:
             text = text.split('\r')[-1]
@@ -185,6 +189,8 @@ def _run(cfg, mode, schema, stream):
         out['error'] = f"{type(e).__name__}: {e}\n\n{traceback.format_exc()}"
     finally:
         os.chdir(cwd)
+        with contextlib.suppress(OSError):                                    # workbook of this run (config.build_setup)
+            os.remove(os.path.join(CONFIG_DIR, RUN_FILE + '.xlsx'))
         try:
             out['figs'] = _figures()
         finally:

@@ -14,7 +14,7 @@
 # Function Description
 #######################################################################################################################
 """
-Documentation page: renders docs/GUI.md (one tab per chapter) and a searchable reference of all parameters.
+Documentation page: renders the README (one tab per chapter) and a searchable reference of all parameters.
 """
 
 #######################################################################################################################
@@ -30,11 +30,25 @@ from gui.core.terms import tip
 
 import os
 import re
+from urllib.parse import unquote
 
 import pandas as pd
 import streamlit as st
 
-DOC = os.path.join(ROOT, getattr(A, 'DOC', 'docs/GUI.md'))
+DOC = os.path.join(ROOT, getattr(A, 'DOC', 'README.md'))
+
+
+#######################################################################################################################
+# Functions
+#######################################################################################################################
+def text(md):
+    """Markdown with the pictures of the repository; the browser cannot open local files."""
+    md = re.sub(r'(?m)^(#+) ', r'#\1 ', md)                                              # smaller than the box title
+    for i, part in enumerate(re.split(r'(?m)^!\[.*?\]\((.+?)\)\s*$', md)):
+        if i % 2 == 0:
+            st.markdown(re.sub(r'\[([^\]]+)\]\(#[^)]*\)', r'*\1*', part))                 # links to other chapters
+        elif os.path.isfile(os.path.join(ROOT, unquote(part))):
+            st.image(os.path.join(ROOT, unquote(part)), width=720)
 
 
 #######################################################################################################################
@@ -44,14 +58,12 @@ def page():
     st.title("Documentation")
     chapters = []
     if os.path.isfile(DOC):
-        parts = re.split(r'(?m)^## ', open(DOC, encoding='utf-8').read())
-        st.markdown(re.sub(r'(?m)^# .*\n', '', parts[0]))
-        chapters = parts[1:]
+        chapters = re.split(r'(?m)^# ', open(DOC, encoding='utf-8').read())[1:]
     titles = [c.split('\n', 1)[0].strip() for c in chapters] + ['Parameter reference']
     tabs = st.tabs(titles)
     for tab, c in zip(tabs, chapters):
-        with tab, present.panel(c.split('\n', 1)[0].strip(), "Chapter of the user guide.", 'menu_book'):
-            st.markdown(c.split('\n', 1)[1] if '\n' in c else '')
+        with tab, present.panel(c.split('\n', 1)[0].strip(), "Chapter of the README.", 'menu_book'):
+            text(c.split('\n', 1)[1] if '\n' in c else '')
     with tabs[-1], present.panel("Parameter reference", "Every setting with its meaning. The numbers after the options stand in the setup file.", 'manage_search'):
         q = st.text_input("Search", placeholder="name, variable or text", key='doc|q', help=tip("Search"))
         rows = []

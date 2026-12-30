@@ -3,9 +3,9 @@
 # Title:        Thermal Model Order Reduction and Simulation (TherMOS)
 # Topic:        Power Electronics, Model Order Reduction
 # File:         main
-# Date:         07.11.2026
+# Date:         30.12.2026
 # Author:       Dr. Pascal A. Schirmer
-# Version:      V.1.1
+# Version:      V.1.3
 # Copyright:    Pascal Schirmer
 #######################################################################################################################
 #######################################################################################################################
@@ -19,7 +19,9 @@ removal, dimension reduction, normalisation, padding), training and testing of a
 post-processing (de-normalisation, offset correction, gradient/flux, performance, saving, printing and plotting).
 Inputs:     1) setup:   includes all simulation variables
             2) path:    includes all path variables
-Outputs:    1) out:     dictionary with data, pred, grt, results, mdls and para
+Outputs:    1) out:     dictionary with data, pred, grt, results, mdls, para, small (smaller models), range (testing data
+                        and trained range, None without testing data), export (parameter tables of the models) and kB (size
+                        of the models)
 
 V1.0: 07.11.2026, Pascal Schirmer
 - Python port of main.m; several models can be selected at the same time, the identification data are rebuilt
@@ -33,6 +35,10 @@ V1.2: 01.12.2026, Pascal Schirmer
 - Training-only runs: missing validation data is replaced by the training data, missing testing data by a copy of
   the training data (data['te']['src'] = 'train', results are labelled 'training fit')
 - Non-uniform time grids (Exp.gen.grid = 2) are only allowed for the Foster (RC) and nodal network (SF) models
+
+V1.3: 30.12.2026, Pascal Schirmer
+- Krylov model (setup['selKR']), check of the testing data against the range of the training data (rangeCheck),
+  parameters of the models as tables (exportPara, CSV files with setup['export'] = 1)
 """
 
 #######################################################################################################################
@@ -52,10 +58,13 @@ from src.py.data.padData import padData
 from src.py.data.concatData import calcIdData
 from src.py.general.calcGrad import calcGrad
 from src.py.general.calcGrad3D import calcGrad3D
+from src.py.general.exportPara import exportPara, writePara
 from src.py.general.performance import performance
+from src.py.general.rangeCheck import LEARNED, rangeCheck, rangeErr, rangeMask, rangeText
 from src.py.general.saving import saving
 from src.py.training import training
 from src.py.model.compress import compress
+from src.py.model.mdlReg import mdlkB
 from src.py.testing import testing
 from src.py.plotting.printConsole import printConsole
 from src.py.plotting.plotMdl import plotMdl
@@ -99,7 +108,8 @@ def main(setup, path):
     setup.setdefault('EWMS', [5, 50])
     setup.setdefault('featRank', 0)
     setup.setdefault('small', 0)
-    for k in ('selRC', 'selSS', 'selSF', 'selPO', 'selPS', 'selML', 'selDL', 'selPI'):
+    setup.setdefault('export', 0)
+    for k in ('selRC', 'selSS', 'selSF', 'selPO', 'selPS', 'selKR', 'selML', 'selDL', 'selPI'):
         setup.setdefault(k, 0)
     lg = setup['legacy']
 
@@ -120,8 +130,8 @@ def main(setup, path):
     print("Train Data:   %s" % str(setup.get('trFile')))
     print("Test Data:    %s" % str(setup.get('teFile')))
     print("Val Data:     %s" % str(setup.get('vlFile')))
-    print("Models:       " + ', '.join(k[3:] for k in ('selRC', 'selSS', 'selSF', 'selPO', 'selPS', 'selML', 'selDL',
-                                                       'selPI') if setup[k] != 0))
+    print("Models:       " + ', '.join(k[3:] for k in ('selRC', 'selSS', 'selSF', 'selPO', 'selPS', 'selKR', 'selML',
+                                                       'selDL', 'selPI') if setup[k] != 0))
     print("Legacy:       %d (%s)" % (lg, 'MATLAB behaviour' if lg == 1 else 'corrected behaviour'))
     print("\n")
 
@@ -140,11 +150,11 @@ def main(setup, path):
         data['te'] = dict(data['tr'])
         data['te']['src'] = 'train'
     setup['teSrc'] = data['te'].get('src', 'test')
-    other = [k[3:] for k in ('selSS', 'selPO', 'selPS', 'selML', 'selDL', 'selPI') if setup[k] != 0]
+    other = [k[3:] for k in ('selSS', 'selPO', 'selPS', 'selKR', 'selML', 'selDL', 'selPI') if setup[k] != 0]
     if not all(data[s].get('uni', True) for s in ('tr', 'te', 'vl')) and len(other) > 0:
         sys.exit('ERROR: The time grid is not uniform (Exp.gen.grid = 2), but the models ' + ', '.join(other) +
                  ' need a constant sampling time; use Exp.gen.grid = 1 (resampling) or only the RC/SF models')
-    if data['tr']['Dim'] < 2 and (setup['selPO'] != 0 or setup['selPS'] != 0):
+    if data['tr']['Dim'] < 2 and any(setup[k] != 0 for k in ('selPO', 'selPS', 'selKR')):
         sys.exit('ERROR: 1D data input and 2D/3D model')
     _banner("END: Loading Para and Data")
     print("\n")
@@ -176,6 +186,18 @@ def main(setup, path):
     [data['tr'], _] = dimData(data['tr'], setup, para)
     [data['vl'], _] = dimData(data['vl'], setup, para)
     [data['te'], setup] = dimData(data['te'], setup, para)
+
+    # ==============================================================================
+    # Range of the Training Data
+    # ==============================================================================
+    rng = rangeCheck(data['tr'], data['te'], setup) if data['te'].get('src') != 'train' else None
+    bad = [t.upper() for t in LEARNED if setup['sel' + t.upper()] != 0]
+    txt = rangeText(rng, bool(bad)) if rng is not None else []
+    for s in txt:
+        print("WARN: Outside the training data: " + s)
+    if txt:
+        print("INFO: " + ("The %s model follows the training data only and is unreliable there" % '/'.join(bad) if bad else
+                          "The selected models scale with the load; check the temperature of the materials"))
 
     # ==============================================================================
     # Normalisation
@@ -261,6 +283,10 @@ def main(setup, path):
     # Performance
     # ==============================================================================
     results = {tag: performance(grt[tag], pred[tag], para, mdls.get(tag), lg) for tag in pred}
+    if rng is not None:
+        rng['err'] = {tag: rangeErr(rng, grt[tag], pred[tag], tag) for tag in pred}
+        for tag in pred:
+            pred[tag]['far'] = rangeMask(rng, tag)
     _banner("END: Post-Processing")
     print("\n")
 
@@ -274,6 +300,9 @@ def main(setup, path):
         saving({'data': data, 'pred': pred, 'grt': grt, 'results': results}, setup, para, path)
     else:
         print("INFO: Saving deactivated")
+    tabs = exportPara(mdls, data, setup, para)
+    if setup['export'] == 1:
+        writePara(tabs, setup, path)
 
     # ==============================================================================
     # Printing
@@ -307,7 +336,8 @@ def main(setup, path):
     ###################################################################################################################
     # Return
     ###################################################################################################################
-    return {'data': data, 'pred': pred, 'grt': grt, 'results': results, 'mdls': mdls, 'para': para, 'small': small}
+    return {'data': data, 'pred': pred, 'grt': grt, 'results': results, 'mdls': mdls, 'para': para, 'small': small,
+            'range': rng, 'export': tabs, 'kB': {tag: mdlkB(tag, m, setup) for tag, m in mdls.items()}}
 
 
 #######################################################################################################################

@@ -39,6 +39,8 @@ from src.py.model.PS.psFit import psFit
 from src.py.model.PS.psSol import psSol
 from src.py.model.PS.ps3Fit import ps3Fit
 from src.py.model.PS.ps3Sol import ps3Sol
+from src.py.model.KR.krFit import krFit
+from src.py.model.KR.krSol import krSol
 from src.py.model.ML.mlFit import mlFit
 from src.py.model.ML.mlSol import mlSol
 from src.py.model.DL.dlFit import dlFit
@@ -49,6 +51,8 @@ from src.py.model.PINN.pinnSol import pinnSol
 # ==============================================================================
 # External
 # ==============================================================================
+import pickle
+
 import numpy as np
 
 
@@ -64,6 +68,16 @@ def _nRC(m):
         return int(np.size(m['Rth']) + np.size(m['Cth']))
     n = 2 * sum(len(ins) * k for (_, ins, k) in m['ch'])
     return int(n + sum(np.size(d['b']) for d in m['dep'] if d is not None))
+
+
+def mdlkB(tag, mdl, setup):
+    """Size of a model in kB: numbers of 32 bits (as in compress); a machine learning model as it is stored."""
+    try:
+        if tag == 'ml':
+            return len(pickle.dumps(mdl)) / 1024
+        return 4 * next(r['size'] for r in mdlReg(setup) if r['tag'] == tag)(mdl) / 1024
+    except Exception:                                                    # model from an older file without these fields
+        return np.nan
 
 
 def _nSys(s):
@@ -106,6 +120,10 @@ def mdlReg(setup):
                     'fit': lambda d, v, p: (ps3Fit if f3 else psFit)(d, v, p, lg),
                     'sol': lambda m, d, p: (ps3Sol if f3 else psSol)(m, d, p, lg),
                     'size': lambda m: int(np.size(m['rPhi']) + _nSys(m['sys']))})
+    if setup.get('selKR', 0) != 0:
+        reg.append({'tag': 'kr', 'name': 'Krylov reduction', 'siso': 0,
+                    'fit': lambda d, v, p: krFit(d, v, p, lg), 'sol': lambda m, d, p: krSol(m, d, p, lg),
+                    'size': lambda m: int(np.size(m['V']) + np.size(m['Cr']) + np.size(m['Gr']) + np.size(m['Br']))})
     if setup.get('selML', 0) != 0:
         reg.append({'tag': 'ml', 'name': 'Machine Learning', 'siso': 1,
                     'fit': lambda d, v, p: mlFit(d, v, p, setup, lg), 'sol': lambda m, d, p: mlSol(m, d, p, setup, lg),

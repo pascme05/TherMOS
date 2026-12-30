@@ -20,7 +20,7 @@ Thermal model and training data of a part of the library (partLib): switch, modu
     2) quickModel(net):      ready model for the RC mode; for a transformer also for the SF mode (exact two-node network)
     3) genLoad(kind, ...):   losses over time: steps, pulses, random levels or a drive cycle
     4) genData(net, load):   time, losses, temperatures and reference temperatures of one profile
-    5) writeData(...):       training, validation and test file, config workbook and setup script like start.py
+    5) writeData(...):       training, validation and test file, config workbook and setup script like setup/start.py
 The networks are linear: the resistances do not depend on the temperature.
 """
 
@@ -262,6 +262,8 @@ def genLoad(kind, net, P, t, seed=1):
     elif kind == 'cycle':
         up, dn, v = _cycle(rng, t, 6 * tm)
         s = [up + 0.35 * dn, 0.35 * up + dn] if net['kind'] == 'switch' else [up + dn, 0.3 * (v > 0) + 0.7 * v]
+        if N > 2:                                                       # every further part follows its own mixture of both
+            s += [w * s[0] + (1 - w) * s[1] for w in rng.uniform(0.1, 0.9, N - 2)]
         x = np.stack(s[:N], axis=1)
         x = x / np.maximum(x.max(axis=0), 1e-12)
     else:
@@ -278,22 +280,29 @@ def sim(net, X, t):
 
 def genData(net, X, t, Tref=25.0, noise=0.0, seed=1):
     """One profile as table {column: values}: time, id, losses, temperatures, reference temperature."""
-    T = sim(net, X, t) + Tref
+    T0 = np.broadcast_to(np.asarray(Tref, dtype=float), len(net['out']))    # one value or one for every output
+    T = sim(net, X, t) + T0
     if noise > 0:
         T = T + np.random.default_rng(1000 + seed).normal(0, noise, T.shape)
     d = {'time': t, 'time_id': t, 'id': np.ones(len(t))}
     d.update({n: X[:, i] for i, n in enumerate(net['inp'])})
     d.update({n: T[:, j] for j, n in enumerate(net['out'])})
-    d['T_ref'] = np.full(len(t), float(Tref))
+    d.update({n: np.full(len(t), v) for n, v in zip(refs(net, T0), T0)})
     return d
+
+
+def refs(net, Tref):
+    """Names of the reference temperatures: one for all outputs, or one for every output if they differ."""
+    one = np.ptp(Tref) < 1e-6
+    return ['T_ref' if one else 'T_ref_' + n[2:] for n in net['out']]
 
 
 #######################################################################################################################
 # Files
 #######################################################################################################################
 def _setup(name, run, root):
-    """Text of start.py with the settings of this run; every line and its explanation stay in place."""
-    with open(os.path.join(root, 'start.py'), 'r', encoding='utf-8') as f:
+    """Text of setup/start.py with the settings of this run; every line and its explanation stay in place."""
+    with open(os.path.join(root, 'setup', 'start.py'), 'r', encoding='utf-8') as f:
         txt = f.read().replace('\r\n', '\n')
     txt = re.sub(r'(# File: +)start\.py', lambda m: f"{m.group(1)}{name}.py", txt)
     txt = txt.replace('(Python version of start.m)', '(data made from the part library)')

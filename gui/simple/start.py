@@ -29,8 +29,11 @@ from gui.views.registry import PAGES
 
 import streamlit as st
 
-TOOLS = {'tools-board': ("Design", "How do I place the parts on a board?", "Draw a board with its heat sources and see its temperatures.",
-                         art.c_several),
+TOOLS = {'designer': ("Design", "I have no measurement. Can I calculate one?", "Build a circuit, a component or a small device and make data from it.",
+                      art.d_start),
+         'study': ("Study", "Which setting is best?", "How detailed, how fast and with how much data your model must work.", art.t_detail),
+         'compare': ("Compare", "Which model fits best?", "Trains several models with your data and names the best one.", art.t_models),
+         'tools-library': ("Library", "Which parts are ready to load?", "Switches, modules, boards and transformers with their data.", art.d_module),
          'tools-thermal': ("Estimate", "How good is my cooling?", "Layers from the chip to the coolant, without any measurement.",
                            art.q_body)}
 

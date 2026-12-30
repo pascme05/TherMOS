@@ -18,6 +18,7 @@ This function plots the structure of the trained models:
 RC:     transient thermal impedance Zth(t) = Σ Rth_k·(1 - exp(-t/τ_k)) (K/W) and the RC pairs (Rth, τ, Cth).
 SS/PS:  poles of the discrete system in the complex plane (unit circle = stability limit).
 SF:     resistance matrix Rth (K/W) and the dependent ladder resistances R(x).
+KR:     time constants of the reduced model and the first patterns (columns of V).
 PO/PS:  singular values σ_i of the POD (log scale), captured energy and the first spatial modes φ_i (-).
 DL/PI:  training and validation loss over the iterations/epochs.
 Inputs:     1) data:    training, validation and testing data
@@ -243,6 +244,29 @@ def plotMdl(data, mdls, setup):
                 fig.colorbar(im, ax=ax[1, i])
             for a in ax[1, n:]:
                 a.axis('off')
+            fig.tight_layout()
+
+        # ==============================================================================
+        # Krylov Reduction
+        # ==============================================================================
+        if tag == 'kr':
+            geo = np.asarray(data['tr']['Data']['geo'], dtype=float)
+            n = min(m['r'], 3)
+            fig, ax = plt.subplots(1, n + 1, figsize=(4.2 * (n + 1), 4), squeeze=False)
+            fig.suptitle('Krylov model: %d nodes -> %d states (%d heat sources, %d blocks)' % (m['M'], m['r'], m['S'],
+                                                                                              m['q']))
+            ax[0, 0].semilogy(np.arange(1, m['r'] + 1), m['tau'], 'o-')
+            ax[0, 0].set_xlabel('State (-)')
+            ax[0, 0].set_ylabel('Time constant (sec)')
+            ax[0, 0].grid(True)
+            for i in range(0, n):
+                v = m['V'][:, i]
+                s = np.ones(len(geo), dtype=bool) if geo.shape[1] < 3 else geo[:, 2] == geo[np.argmax(np.abs(v)), 2]
+                im = ax[0, i + 1].scatter(geo[s, 0] * 1e3, geo[s, 1] * 1e3, c=v[s], s=8, marker='s', cmap='RdBu_r')
+                ax[0, i + 1].set_aspect('equal')
+                ax[0, i + 1].set_title('Pattern v_%d' % (i + 1))
+                ax[0, i + 1].set_xlabel('x (mm)')
+                fig.colorbar(im, ax=ax[0, i + 1])
             fig.tight_layout()
 
         # ==============================================================================

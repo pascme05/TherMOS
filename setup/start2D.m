@@ -92,6 +92,7 @@ clc
 %===================================================
 % Path
 %===================================================
+addpath(fileparts(fileparts(mfilename('fullpath'))));                       % root directory of the toolkit
 path = initPath();
 
 %===================================================

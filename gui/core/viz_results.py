@@ -23,7 +23,7 @@ of the results folder and the console log.
 # Import libs
 #######################################################################################################################
 from gui import look
-from gui.core import facts, files, present, viz_small
+from gui.core import exports, facts, files, present, ranges, viz_small
 from gui.core.style import fmt, table
 from gui.core.terms import tip
 
@@ -166,9 +166,12 @@ def run_view(run, key='res'):
     small = F is not None and run['mode'] in viz_small.MODES and bool(F['model'])
     if small:
         heads['Smaller model'] = viz_small.HEAD
+    if F is not None:
+        heads['Trained range'], heads['Export'] = ranges.HEAD, exports.HEAD
     heads['Figures & files'] = ("Which figures and files were written?", "Figures of the toolkit and downloads.", 'folder')
     heads['Log'] = ("What did the toolkit print?", "Console output of the run.", 'terminal')
     row = present.panel_tabs(heads, skip=('Figures & files', 'Log', 'Data'))
+    at = dict(zip(heads, row))
     for tab, (k, v) in zip(row, T.items()):
         with tab:
             try:
@@ -178,9 +181,16 @@ def run_view(run, key='res'):
                            f"toolkit are in the tab *Figures & files*.")
             present.interpretation(v[4](F))
     if small:
-        with row[-3]:
+        with at['Smaller model']:
             viz_small.view(run, F, f"{key}|{run['mode']}|small")
-    with row[-2]:
+    if F is not None:
+        with at['Trained range']:
+            ranges.view(data, setup, f"{key}|{run['mode']}")
+            present.interpretation(ranges.interpret(F, data.get('range'), run['mode']))
+        with at['Export']:
+            exports.view(run, f"{key}|{run['mode']}|exp")
+            present.interpretation(exports.interpret(run))
+    with at['Figures & files']:
         gallery(run, key=f"{key}|g")
-    with row[-1]:
+    with at['Log']:
         st.code(run.get('log') or '(log not stored for this run)', language=None, height=500)

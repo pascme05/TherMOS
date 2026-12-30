@@ -31,7 +31,7 @@ All numbers come from gui/core/facts.py, which is also used by the Expert view.
 # ==============================================================================
 from gui import look
 from gui.core import facts as fc
-from gui.core import present
+from gui.core import present, ranges
 from gui.look import fmt
 
 # ==============================================================================
@@ -59,6 +59,14 @@ def _curve(F, i, limit, title):
                      go.Scatter(x=t, y=b, mode='lines', name='predicted', line=dict(color=look.MAIN, width=2.2),
                                 hovertemplate='predicted %{y:.1f} °C<extra></extra>')])
     look.layout(fig, title, 380, f"time [{u}]", "temperature [°C]")
+    if F.get('risk') and F['far'] is not None:                                # the model does not know these loads
+        from gui.core.preview import SHADE, spans
+        S = spans(t, F['far'][::s])
+        for v, w in S:
+            fig.add_vrect(x0=v, x1=w, fillcolor=SHADE, line_width=0, layer='below')
+        if S:
+            fig.add_annotation(xref='paper', yref='paper', x=1, y=1, yanchor='bottom', xanchor='right', showarrow=False,
+                               text="orange: load outside the training", font=dict(size=12, color=look.INK2))
     lo, hi = float(np.nanmin([a, b])), float(np.nanmax([a, b]))
     near = limit < hi + 0.8 * (hi - lo)
     top = max(hi, limit if near else hi)
@@ -142,13 +150,16 @@ def _steps(F, level, why, limit, tol, mode, dep):
     if bad:
         w = '' if F['field'] or len(F['names']) < 2 else f" {F['names'][F['worst']]} is off by {two(F['maes'][F['worst']], 'K')} " \
                                                          f"on average."
-        if mode in ('DL', 'PI'):
+        if mode == 'KR':
+            out.append("**Use more moment blocks or a shorter time step.** The model comes from the matrices of the board, so more "
+                       "training data do not help.")
+        elif mode in ('DL', 'PI'):
             n = int(F['setup'].get('Mdl', {}).get('dl', {}).get('epoch', 0) or 0)
             out.append(f"**Train longer.** This network was trained for at most {n} rounds; 30 to 100 are usual.{w}")
         elif mode == 'ML':
             out.append("**Let the model remember the load** and compare another kind of model." + w if not
                        int(F['setup'].get('Run', {}).get('featRoll', 0) or 0) else
-                       "**Compare another kind of model**, or add records with loads like the one of the check." + w)
+                       "**Compare another kind of model** on the page *Which model fits best?*, or add records with loads like the one of the check." + w)
         elif np.isfinite(F['ss']) and np.isfinite(F['tr']) and F['tr'] > 1.5 * F['ss']:
             out.append(f"**Use a more detailed model or a shorter time step.** The model misses fast changes: it is off by "
                        f"{two(F['tr'], 'K')} while the temperature moves and by {two(F['ss'], 'K')} when it is steady.{w}")
@@ -188,6 +199,8 @@ def _steps(F, level, why, limit, tol, mode, dep):
     if not bad:
         out.append(f"**Use the model for your own load.** Choose the record as test data under Inputs; keep a margin of "
                    f"{two(F['max'], 'K')}, the largest error seen here.")
+    if F.get('risk'):
+        out.insert(0 if F['risk'][2] else 1, f"**Add training data with such a load.** {F['risk'][0]}")
     if F['src'] == 'train':
         out.insert(0, "**Choose a second record as test data.** So far the model was only compared with the data it learned from.")
     if len(out) < 2:
@@ -218,6 +231,10 @@ def answer(run, q=None, cfg=None):
     G, mode = (cfg or run.get('setup') or {}).get('Run', {}), run['mode']
     limit, tol = float(G.get('limT') or fc.LIMIT), float(G.get('errT') or fc.TOL)
     level, why = fc.verdict(F, limit, tol)
+    rng = run['data'].get('range')
+    if ranges.level(rng, mode) == 'warn':
+        a, b = ranges.texts(rng, mode)
+        F['risk'] = (a, b, mode in ranges.LEARNED or any(c['kind'] == 'dep' and c['out'] > 0 for c in rng['ch']))
     where = "The hot spot" if F['field'] else F['names'][F['out']] if len(F['names']) > 1 else "The part"
 
     # Answer
@@ -238,6 +255,10 @@ def answer(run, q=None, cfg=None):
     else:
         head, tag = f"It stays cool enough: {fmt(F['peak'])} °C", "Good"
         text = f"{top}, {two(limit - F['peak'], 'K')} below the limit of {fmt(limit)} °C. {acc}"
+    if F.get('risk'):
+        text += f" **Note:** {F['risk'][0]} {F['risk'][1]}"
+        if F['risk'][2] and level == 'good':
+            level, head, tag = 'warn', f"Cool enough at {fmt(F['peak'])} °C, but the model does not know this load", "Use with care"
     if F['src'] == 'train':
         text += " This compares the model with its own training data."
 
@@ -275,6 +296,10 @@ def answer(run, q=None, cfg=None):
     elif F['field'] and fc.pod_numbers(F):
         p = fc.pod_numbers(F)
         kpi = ("Size of the model", f"{p['K']} instead of {p['nodes']:,}", "Patterns instead of points of the map.")
+        fig = _map(F, f"The hottest point reaches {fmt(F['peak'])} °C after {fc.seconds(F['at'])}")
+    elif fc.kr_numbers(F):
+        p = fc.kr_numbers(F)
+        kpi = ("Size of the model", f"{p['r']} instead of {p['M']:,}", "Equations of the small model instead of the full one.")
         fig = _map(F, f"The hottest point reaches {fmt(F['peak'])} °C after {fc.seconds(F['at'])}")
     fig = fig or _curve(F, F['out'], limit, follow)
     kpis = [("Hottest temperature", f"{fmt(F['peak'])} °C", f"Highest predicted temperature; measured: {fmt(F['peakT'])} °C."),

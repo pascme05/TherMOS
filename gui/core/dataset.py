@@ -31,6 +31,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+MATRICES = ('Cn', 'Gi', 'Gj', 'Gv', 'Vn')                                 # thermal matrices of the board designer (KR mode)
 FIELD_KEYS = ['X', 'y', 'r', 't', 'Ts', 'geo', 'dx', 'dy', 'dz', 'Lx', 'Ly', 'Lz', 'k', 'rho', 'Cp', 'hc', 'fl', 'Ta']
 
 
@@ -89,7 +90,8 @@ def _info(name, fmt, _m):
     geo = shape.get('geo', (0, 2))
     X = shape.get('X', (0, 0))
     return {'kind': '3D' if len(geo) > 1 and geo[1] == 3 else '2D', 'sheets': [], 'cols': [], 'ids': [],
-            'nodes': X[1] if len(X) > 1 else 0, 'steps': X[0] if len(X) else 0}
+            'nodes': X[1] if len(X) > 1 else 0, 'steps': X[0] if len(X) else 0,
+            'mat': all(k in shape for k in MATRICES)}
 
 
 def info(name, fmt):

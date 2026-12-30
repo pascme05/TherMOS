@@ -300,7 +300,7 @@ def _start(m, view, runs=None):
         st.switch_page(PAGES[m])
 
 
-def _gui_config(run, para, mode, train):
+def gui_config(run, para, mode, train):
     """Configuration of the GUI for a data set."""
     cfg = conf.default_config()
     cfg['Run'].update({k: v for k, v in run.items() if not k.startswith('sel') and k != 'config'})
@@ -392,7 +392,7 @@ def use(p):
         with LOCK:                                                             # a second window may write the same files
             out = pm.writeData(name, net, sets, run, para)
             st.session_state[f"{K}|made"] = {'part': p['name'], 'name': name, 'files': out, 'run': run, 'para': para}
-            conf.save_config(_gui_config(run, para, 'SS', 1), name)
+            conf.save_config(gui_config(run, para, 'SS', 1), name)
             if quick:
                 _quick(name, net, Ts, run, para)
     made = st.session_state.get(f"{K}|made")
@@ -403,7 +403,7 @@ def use(p):
                            help=tip("Model to train"))
         if c[1].button("Open the model", icon=':material/arrow_forward:', width='stretch', key=f"{K}|go",
                        help="Loads the settings of this data set and opens the page of the model."):
-            forms.set_config(_gui_config(made['run'], made['para'], m, 1), made['name'])
+            forms.set_config(gui_config(made['run'], made['para'], m, 1), made['name'])
             _start(m, 'Parameters')
 
 
@@ -412,7 +412,7 @@ def _quick(name, net, Ts, run, para):
     from gui.core.runner import run_mode
     pm.writeModels(name, pm.quickModel(net, Ts))
     m = 'SF' if net['nodal'] is not None else 'RC'
-    cfg = _gui_config(run, para, m, 0)
+    cfg = gui_config(run, para, m, 0)
     cfg['Run']['plotMdl'] = 1
     with st.spinner("The ready model calculates the test load …"):
         r = run_mode(cfg, m, forms.schema())

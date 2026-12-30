@@ -227,7 +227,7 @@ def page():
             if mode == 'PI':
                 st.info("The physics loss of the PI mode reads T_amb from feature 2 and I_s from feature 4; feature "
                         "selection changes these positions — use β = 0 or keep the order.", icon=':material/info:')
-            if mode in ('RC', 'SF', 'PO', 'PS'):
+            if mode in ('RC', 'SF', 'PO', 'PS', 'KR'):
                 st.info("This mode does not use a list of input features in the same way; feature selection is "
                         "meant for SS, ML, DL and PI.", icon=':material/info:')
             n = budget if cand else 0

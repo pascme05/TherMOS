@@ -128,6 +128,15 @@ def q_body():
     return svg(CARD, b, "Board with copper and a hot device as a 3D body")
 
 
+def q_board():
+    """Board on a finned cooler and the small model that replaces it."""
+    V, b = _cooler(66, 24, 0.5, 118, 62)
+    b += V.box(4, 4, 20, 110, 54, 4, BOARD) + V.box(14, 14, 24, 26, 24, 5, RED) + V.box(56, 28, 24, 20, 18, 5, '#46586b') + \
+        V.box(86, 12, 24, 18, 18, 5, '#46586b')
+    return svg(CARD, b + arrow(118, 48, 136, 48, GREY) + text(166, 46, "12", 24, BLUE, b=True) + text(166, 62, "equations", 11),
+               "Board on a cooler becomes a model with 12 equations")
+
+
 def q_learn():
     b = card(12, 10, 78, 56) + ''.join(circle(18 + 2.5 * i, 58 - 1.45 * i + 7 * math.sin(2.4 * i), 1.9, BLUE) for i in range(27))
     b += line(20, 58, 84, 20, RED, 1.6) + arrow(98, 38, 116, 38, GREY) + card(122, 10, 66, 56)
@@ -216,3 +225,171 @@ def c_answer():
     b += trace(22, 34, 156, 50, HEAT, BLUE, 1.6, 1.08)
     return svg(STEP, b + text(24, 21, "limit", 11, RED, 'start') + text(100, 110, "checked with unseen data", 12, INK),
                "Predicted temperature on top of the measured one, below the limit")
+
+
+#######################################################################################################################
+# Model Designer
+#######################################################################################################################
+def d_board(ox=100, oy=20, s=0.62, size=CARD):
+    V = View(ox, oy, s)
+    b = V.box(0, 0, 0, 124, 84, 5, BOARD) + V.flat(8, 8, 5.2, 46, 66, COPPER)
+    b += V.box(16, 14, 5, 22, 18, 6, '#46586b') + V.box(16, 48, 5, 22, 18, 6, '#46586b') + V.box(64, 24, 5, 36, 36, 18, '#5b6770')
+    b += V.box(108, 14, 5, 8, 14, 7, '#e9e3d5') + V.box(106, 54, 5, 12, 12, 4, '#46586b')
+    return b if size is None else svg(size, b, "Circuit board with two switches, a coil and a control chip")
+
+
+def d_module():
+    V = View(100, 18, 0.62)
+    b = V.box(0, 0, 0, 128, 92, 9, STEEL) + V.box(6, 6, 9, 116, 80, 4, COPPER) + V.box(14, 12, 13, 100, 68, 4, '#f3efe4') + \
+        V.box(18, 16, 17, 92, 60, 2, COPPER)
+    b += ''.join(V.box(30 + 42 * (i % 2), 22 + 28 * (i // 2), 19, 24, 18, 3, RED) for i in range(4))
+    return svg(CARD, b, "Four dies on a ceramic substrate and a base plate")
+
+
+def _core(V, w=100, d=34, h=62, c='#5b6770'):
+    """E core with a winding around its centre leg, seen from the front."""
+    b = V.box(0, -14, 14, w - 20, 14, h - 24, '#c98f5a')
+    b += V.box(-10, 0, 0, w, d, 13, c) + V.box(-10, 0, 13, 14, d, h - 24, c)
+    return b + V.box(8, 0, 13, w - 36, d + 16, h - 24, '#c98f5a') + V.box(w - 24, 0, 13, 14, d, h - 24, c) + \
+        V.box(-10, 0, h - 11, w, d, 13, c)
+
+
+def d_trafo():
+    return svg(CARD, _core(View(92, 40, 0.58)), "Transformer with an E core and its windings")
+
+
+def d_planar():
+    V = View(96, 26, 0.62)
+    b = V.box(16, -26, 12, 92, 30, 7, COPPER) + V.box(0, 0, 0, 124, 62, 12, '#5b6770') + V.box(0, 0, 12, 20, 62, 7, '#5b6770') + \
+        V.box(104, 0, 12, 20, 62, 7, '#5b6770') + V.box(0, 0, 19, 124, 62, 12, '#5b6770')
+    b += V.box(16, 62, 12, 92, 28, 4, BOARD) + V.box(16, 62, 16, 92, 28, 3, COPPER)
+    return svg(CARD, b, "Flat core with windings inside a circuit board")
+
+
+def d_sink():
+    V2 = View(88, 20, 0.6)
+    b = ''.join(V2.box(3 + 13.5 * i, 0, -10, 5, 78, 26, '#5e7389') for i in range(10)) + V2.box(0, 0, 16, 128, 78, 7, '#9fb0c2')
+    b += V2.box(20, 24, 23, 32, 30, 8, '#46586b') + V2.box(76, 24, 23, 32, 30, 8, '#46586b')
+    return svg(CARD, b, "Heat sink with fins and two devices")
+
+
+def d_system():
+    V = View(94, 24, 0.55)
+    c = '#aebac6'
+    b = V.box(0, 0, 0, 134, 92, 4, c) + V.box(0, 0, 4, 134, 5, 28, c) + V.box(0, 5, 4, 5, 87, 28, c)
+    b += V.box(14, 14, 12, 110, 68, 4, BOARD) + V.box(34, 28, 16, 34, 32, 6, RED) + V.box(86, 24, 16, 18, 16, 5, '#46586b') + \
+        V.box(86, 54, 16, 18, 14, 5, '#46586b')
+    return svg(CARD, b + V.box(129, 5, 4, 5, 87, 10, c) + V.box(5, 87, 4, 124, 5, 10, c), "Open housing with a board and three parts")
+
+
+def d_start():
+    """Tile of the start page: parts that become a model."""
+    return svg(CARD, d_board(74, 22, 0.52, None) + arrow(134, 46, 150, 46, GREY) + _field(176, 28, 0.24, 8, 6)[1] +
+               text(172, 78, "model", 12, INK, b=True), "Circuit board becomes a temperature map")
+
+
+def s_choose():
+    b = d_board(66, 34, 0.42, None)
+    V = View(150, 30, 0.42)
+    b += V.box(0, 0, 0, 90, 76, 8, STEEL) + V.box(8, 8, 8, 74, 60, 4, COPPER) + ''.join(
+        V.box(18 + 32 * (i % 2), 16 + 26 * (i // 2), 12, 20, 16, 3, RED) for i in range(4))
+    return svg(STEP, b + text(100, 108, "six ready models", 12.5, INK, b=True), "Circuit board and power module")
+
+
+def s_enter():
+    V, b = _part(70, 40, 0.72)
+    p = V.P(66, 38, 29)
+    b += line(*p, 134, 28, GREY, 0.7) + text(138, 32, "60 W", 15, RED, 'start', True) + arrow(150, 100, 112, 88, BLUE, 2) + \
+        text(121, 114, "5,000 W/m²K", 11.5, DEEP, 'start', True)
+    return svg(STEP, b, "Chip with a loss of 60 W and the heat transfer coefficient h below it")
+
+
+def s_cells():
+    V = View(92, 24, 0.8)
+    b = ''
+    for i in range(7):
+        for j in range(5):
+            d = math.hypot(i - 2.3, j - 1.9) / 2.3
+            b += V.box(16 * i, 16 * j, 0, 16, 16, 12, HOT[max(0, 4 - int(2 * d))])
+    return svg(STEP, b + text(100, 114, "about 10,000 cells", 12.5, INK, b=True), "Body divided into small cells with their temperatures")
+
+
+def s_data():
+    b = card(12, 12, 86, 66) + trace(18, 20, 74, 24, LOAD, '#7f93a8', 1.4, 10) + trace(18, 48, 74, 24, _warm(), RED, 1.6, 10)
+    b += arrow(104, 45, 122, 45, GREY) + _net(134, 45, 0.72)
+    return svg(STEP, b + text(100, 104, "data for every model", 12.5, INK, b=True), "Load and temperature train a model")
+
+
+#######################################################################################################################
+# Study
+#######################################################################################################################
+def _stairs(x, y, w, h, v, best, c=SKY):
+    """Standing bars with one marked."""
+    n, k = len(v), w / len(v)
+    return ''.join(f"<rect x='{x + i * k + 0.12 * k:.1f}' y='{y + h * (1 - a / max(v)):.1f}' width='{0.76 * k:.1f}' height='{h * a / max(v):.1f}' "
+                   f"rx='2' fill='{BLUE if i == best else c}'/>" for i, a in enumerate(v))
+
+
+def t_detail():
+    b = card(16, 8, 168, 60) + _stairs(24, 16, 152, 48, [9, 4.2, 1.6, 1.4, 1.35, 1.3], 2) + line(20, 53, 180, 53, RED, 1.3, '5 3')
+    return svg(CARD, b + text(100, 86, "3 are enough", 12.5, INK, b=True), "Error of six models, the third one is good enough")
+
+
+def t_models():
+    b = ''
+    for i, (n, w) in enumerate((("network", 30), ("patterns", 62), ("learned", 92))):
+        b += text(70, 21 + 22 * i, n, 12, INK, 'end') + f"<rect x='78' y='{10 + 22 * i}' width='{w}' height='14' rx='3' " \
+             f"fill='{SKY if i else BLUE}'/>"
+    return svg(CARD, b + text(100, 86, "smallest error wins", 12.5, INK, b=True), "Error of three models as bars, the first one is the best")
+
+
+def t_step():
+    b = card(16, 8, 168, 60) + trace(24, 16, 152, 44, _warm(), SKY, 4, 9.5)
+    P = _warm()
+    b += ''.join(circle(24 + 152 * i / 27, 16 + 44 * (1 - P[i] / 9.5), 2.6, 'white', BLUE, 1.4) for i in range(0, 28, 3))
+    return svg(CARD, b + text(100, 86, "one point every 10 s?", 12.5, INK), "Temperature curve with a few calculated points")
+
+
+def t_data():
+    b = card(16, 8, 168, 44)
+    for i, c in enumerate((BLUE, BLUE, '#dfe6ee', '#dfe6ee')):
+        b += f"<rect x='{24 + 39 * i}' y='16' width='35' height='28' rx='3' fill='{LIGHT if c == BLUE else '#f4f6f9'}'/>"
+        b += trace(26 + 39 * i, 20, 31, 20, LOAD[5 * i:5 * i + 12], c if c == BLUE else '#b9c8da', 1.5, 9.5)
+    return svg(CARD, b + text(62, 70, "enough", 13, DEEP, b=True) + text(141, 70, "not needed", 12, GREY), "Half of a long record is enough")
+
+
+def t_inputs():
+    b = ''
+    for i, (n, w) in enumerate((("current", 84), ("speed", 52), ("coolant", 24))):
+        b += text(62, 18 + 21 * i, n, 12, INK, 'end') + f"<rect x='70' y='{7 + 21 * i}' width='{w}' height='14' rx='3' " \
+             f"fill='{BLUE if i < 2 else SKY}'/>"
+    return svg(CARD, b + text(100, 86, "which one matters?", 12.5, INK), "Influence of three inputs as bars")
+
+
+def r_base():
+    b = card(14, 14, 172, 62) + trace(22, 22, 156, 46, _warm(), SKY, 5, 9.5) + trace(22, 22, 156, 46, [v * 0.93 + 0.3 for v in _warm()], BLUE,
+                                                                                1.7, 9.5)
+    return svg(STEP, b + text(100, 98, "your model and your data", 12.5, INK, b=True), "Predicted temperature on top of the measured one")
+
+
+def r_change():
+    b = ''
+    for i, k in enumerate((0.25, 0.5, 0.8)):
+        y = 24 + 28 * i
+        b += line(40, y, 160, y, '#b9c8da', 3) + line(40, y, 40 + 120 * k, y, BLUE, 3) + circle(40 + 120 * k, y, 6, 'white', BLUE, 2)
+    return svg(STEP, b + text(100, 108, "one setting at a time", 12.5, INK, b=True), "Three sliders for the settings of a model")
+
+
+def r_runs():
+    b = ''
+    for i in range(6):
+        x, y = 14 + 60 * (i % 3), 10 + 42 * (i // 3)
+        b += card(x, y, 52, 36) + trace(x + 5, y + 6, 42, 24, _warm(), RED, 1.2, 9.5) + \
+            trace(x + 5, y + 6, 42, 24, [v * (0.55 + 0.09 * i) for v in _warm()], BLUE, 1.2, 9.5)
+    return svg(STEP, b + text(100, 110, "six models in one go", 12.5, INK, b=True), "Six models with rising accuracy")
+
+
+def r_best():
+    b = card(14, 8, 172, 76) + _stairs(24, 18, 152, 60, [9, 4.2, 1.6, 1.4, 1.35, 1.3], 2) + line(18, 64, 182, 64, RED, 1.3, '5 3')
+    return svg(STEP, b + text(178, 24, "accepted", 11, RED, 'end') + text(100, 104, "the smallest good value", 12.5, INK, b=True),
+               "Bars of the error with the best setting marked")

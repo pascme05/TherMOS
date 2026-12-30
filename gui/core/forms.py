@@ -51,6 +51,7 @@ CARDS = {
     ('Mdl', 'ss'): ('green', "State space", "Order of the linear model and how the toolkit fits it."),
     ('Mdl', 'sf'): ('green', "Coupled network", "How the heat sources are connected and fitted."),
     ('Mdl', 'pod'): ('green', "Temperature patterns (POD)", "Number of patterns and how the toolkit fits them."),
+    ('Mdl', 'kr'): ('green', "Krylov reduction", "Size of the reduced model and the load between two samples."),
     ('Mdl', 'dl'): ('violet', "Training of the network", "Window, training rounds, learning rate and patience."),
 }
 

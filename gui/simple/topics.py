@@ -27,6 +27,7 @@ belongs to one model (mode) of the toolkit; 'set' are the settings the question 
 # ==============================================================================
 # Internal
 # ==============================================================================
+from gui import adapter as A
 from gui import look
 from gui.simple import art
 from gui.core.terms import tip
@@ -130,6 +131,8 @@ _K = ('Mdl', 'rc', 'K', "Number of RC pairs", "Steps of the heat path from the p
       "follow fast changes better, but need cleaner data.")
 _TS = ('Exp', 'gen', 'Ts', "Time step [s]", "Distance of two calculated moments. It should be shorter than the fastest change "
        "that matters, for example 0.1 s for a chip and 10 s for a motor.")
+_KR = ('Mdl', 'kr', 'q', "Detail of the model", "Every step adds one equation for each heat source. 2 to 6 are usual; more follow "
+                                                   "load steps better.")
 _POD = ('Mdl', 'pod', 'K', "Number of patterns", "The map is a sum of this many patterns. 3 to 6 are usual.")
 _ROLL = ('Run', None, 'featRoll', "Remember the load history", "Adds averages of the load over the past. Without them the "
          "model only knows the present moment.")
@@ -228,7 +231,13 @@ TOPICS = {
                          simple="The same for a body with height, for example a circuit board with its layers.",
                          example="Circuit board: trained with 5 W, checked with 10 W.",
                          need="Two 3D field simulations with different loads.",
-                         result="Map of the hottest layer, hot spot and error.")}),
+                         result="Map of the hottest layer, hot spot and error."),
+            'board': dict(mode='KR', set={}, tut='kr_board', limit=105.0, key=[_KR],
+                          title="Can I skip the training?", get="Fast model of a designed board", picture=art.q_board,
+                          simple="Makes the model straight from the board designer, without any measured temperature.",
+                          example="Circuit board with three chips on a heat sink, 1,302 equations.",
+                          need="A map from *Design a model* (Reference data).",
+                          result="Map, hot spot and a model that is ready in less than a second.")}),
     'learn': dict(
         title="Learned models", icon=':material/neurology:', ask="Can a model learn from my records?", picture=art.q_deep,
         text="Learns the temperature from long records, even if the loss is unknown.",
@@ -299,5 +308,7 @@ def apply(cfg, x):
         if p != 'Run.datDim':
             d, k = _slot(cfg, p)
             d[k] = v
-    if x['mode'] not in ('PO', 'PS'):
+    if x['mode'] not in A.FIELD_MODES:
         cfg['Dat']['gen']['dOut'] = 1
+    elif x['mode'] == 'KR' and int(cfg['Run'].get('datDim', 1) or 1) > 1:   # flat maps and maps with height
+        cfg['Dat']['gen']['dOut'] = int(cfg['Run']['datDim'])

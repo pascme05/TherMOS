@@ -20,9 +20,9 @@ One switch in the sidebar selects the view, both use the same configuration and 
     Simple:     start page, one page per topic (gui/simple) with concept, inputs and results, data, results, tools, help
     Expert:     1) Project:     run settings, input files, shared parameters; input data
                 2) Modes:       workflow, parameters, inputs, theory, run and results of every operating mode
-                3) Tools:       theory and calculators, study
+                3) Tools:       theory and calculators, comparison of the models, study
                 4) Results:     browser of all results folders
-                5) Help:        tutorials, documentation (docu/GUI.md) and parameter reference
+                5) Help:        tutorials, documentation (README.md) and parameter reference
 The configuration is saved and loaded as JSON (sidebar); config workbooks can be imported. Look: gui/look.
 """
 
@@ -47,10 +47,12 @@ from gui import look
 from gui.core import config as conf
 from gui.core import forms, present
 from gui.core import tutorials as tut
+from gui.simple import design
 from gui.simple import page as simple
 from gui.simple import start
+from gui.simple import study as study1
 from gui.simple.topics import TOPICS, topic_of
-from gui.views import project, inputs, mode, results, docs, tutorials, study
+from gui.views import project, inputs, mode, results, docs, tutorials, study, compare, designer
 from gui.views.registry import PAGES
 from gui.core.terms import tip
 
@@ -155,16 +157,16 @@ def _sidebar(P, cur):
         with st.container(key='nav', gap=None):
             if ex:
                 _head("Project")
-                _links([P[k] for k in ('home', 'data', 'tools-library', 'results') if k in P])
+                _links([P[k] for k in ('home', 'data', 'designer', 'tools-library', 'results') if k in P])
                 _head("Operating modes")
-                _links([P[m] for m in A.MODES] + [P['study']])
+                _links([P[m] for m in A.MODES] + [P['compare'], P['study']])
             else:
                 _links([P['home']])
                 _head("Questions")
-                _links([P[t] for t in TOPICS])
-                _head("Files")
-                _links([P[k] for k in ('data', 'tools-library', 'results') if k in P])
-            for title, group in (('Theory & Tools' if ex else 'Tools', [P[u] for u in A.TOOLS if u in P and u != 'tools-library']),
+                _links([P[t] for t in TOPICS] + [P['compare'], P['study']])
+                _head("Project")
+                _links([P[k] for k in ('designer', 'data', 'tools-library', 'results') if k in P])
+            for title, group in (('Theory & Tools' if ex else 'Tools', [P[u] for u in A.TOOLS if u in P and u not in ('tools-library', 'tools-board')]),
                                  ('Help', [P[k] for k in ('tutorials', 'docs') if k in P])):
                 with st.expander(title, expanded=any(p.url_path == cur.url_path for p in group)):
                     _links(group)
@@ -194,7 +196,11 @@ def _pages():
               for t, d in TOPICS.items()})
     P.update({m: st.Page(mode.make_page(m), title=f"{m} · {d['title']}", icon=d['icon'], url_path=f"mode{m}")
               for m, d in A.MODES.items()})
-    P['study'] = st.Page(study.page, title='Study', icon=':material/tune:', url_path='study')
+    P['compare'] = st.Page(compare.page, title='Compare models' if ex else 'Which model fits best?', icon=':material/leaderboard:',
+                           url_path='compare')
+    P['study'] = st.Page(study.page if ex else study1.page, title='Study' if ex else 'Which setting is best?', icon=':material/tune:', url_path='study')
+    P['designer'] = st.Page(designer.page if ex else design.page, title='Model designer' if ex else 'Design a model',
+                            icon=':material/view_in_ar:', url_path='designer')
     P['data'] = st.Page(inputs.page, title='Input data' if ex else 'Data', icon=':material/table_chart:', url_path='data')
     P['results'] = st.Page(results.page, title='Results browser' if ex else 'Results', icon=':material/folder_data:',
                            url_path='results')
@@ -226,12 +232,7 @@ def _other(P, cur):
         ss[f"goto|{t}"] = {'Results': 'Results', 'Parameters': 'Inputs', 'Inputs': 'Inputs',
                            'Run': 'Inputs'}.get(ss.get(f"view|{m}"), 'Concept')
         return P[t]
-    if cur.url_path != P['study'].url_path:
-        return None
-    if ss.get('_opened'):                                                     # the switch was set to Simple on this page
-        return P['home']
-    ss['expert'] = True                                                       # opened by its address: only in Expert
-    st.rerun()
+    return None
 
 
 P = _pages()
@@ -239,7 +240,6 @@ PAGES.clear()
 PAGES.update(P)
 cur = st.navigation(list(P.values()), position='hidden')
 to = _other(P, cur)
-st.session_state['_opened'] = True
 if to is not None:
     st.switch_page(to)
 _sidebar(P, cur)

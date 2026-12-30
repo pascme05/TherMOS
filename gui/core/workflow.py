@@ -137,7 +137,7 @@ PRE_STEPS = [('Data / Config', "the data sets of the Setup page and the paramete
              ('Offset', "start values or reference temperatures are removed (offRemove) and added back at the end."),
              ('Loss correction', "optional: the losses are scaled with θ(T) of the measured temperature (updLoss)."),
              ('Normalise', "optional scaling of inputs and outputs (normData)."),
-             ('Dimension', "a 2D/3D field is kept (PO/PS) or reduced to one probe node (1D models, dimData).")]
+             ('Dimension', "a 2D/3D field is kept (PO/PS/KR) or reduced to one probe node (1D models, dimData).")]
 POST_STEPS = [('Predict', "the model simulates the testing data from its initial state; with *Correct the test losses: Yes* the "
                           "losses are iterated with the predicted temperature."),
               ('Metrics', "errors per output on all / transient / steady-state samples (performance)."),
@@ -227,6 +227,22 @@ def _po(cfg, sub, ps=False):
         POST_STEPS
 
 
+def _kr(cfg, sub):
+    f = Flow()
+    last = _pre(f, cfg)
+    f.node('mat', 'Thermal matrices', ["C, G, V of the data file"], kind='inp')
+    f.node('src', 'Heat sources', ["Q(x, t) = U(x)·p(t)"])
+    f.node('kry', 'Krylov patterns', [f"q = {val('Mdl', 'kr', 'q')} blocks", "steady maps, delays"])
+    f.node('gal', 'Projection', ["C = VᵀCV, G = VᵀGV", f"load: {opt('Mdl', 'kr', 'hold')}"])
+    f.edge(last, 'src').edge('mat', 'kry').edge('src', 'kry').edge('kry', 'gal')
+    _post(f, cfg, 'gal', 'kr')
+    return f, PRE_STEPS + [('Thermal matrices', "heat capacities and conductances of the board, written by the board designer."),
+                           ('Heat sources', "places and strengths of the independent heat sources."),
+                           ('Krylov patterns', "steady temperature map of every source and its delays (one factorisation of G)."),
+                           ('Projection', "the heat equation is written with these patterns. A test file of another board repeats "
+                                          "the reduction.")] + POST_STEPS
+
+
 def _ml(cfg, sub):
     f = Flow()
     last = _pre(f, cfg)
@@ -264,8 +280,8 @@ def _dl(cfg, sub, pinn=False):
     return f, PRE_STEPS + steps + POST_STEPS
 
 
-WORKFLOWS = {'RC': _rc, 'SS': _ss, 'SF': _sf, 'PO': _po, 'PS': lambda c, s: _po(c, s, True), 'ML': _ml,
-             'DL': _dl, 'PI': lambda c, s: _dl(c, s, True)}
+WORKFLOWS = {'RC': _rc, 'SS': _ss, 'SF': _sf, 'PO': _po, 'PS': lambda c, s: _po(c, s, True), 'KR': _kr,
+             'ML': _ml, 'DL': _dl, 'PI': lambda c, s: _dl(c, s, True)}
 
 
 #######################################################################################################################

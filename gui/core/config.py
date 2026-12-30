@@ -38,7 +38,7 @@ ROOT = A.ROOT
 SCHEMA_FILE = os.path.join(ROOT, 'gui', 'schema.json')
 CONFIG_DIR = os.path.join(ROOT, A.CONFIG_DIR)
 DEFAULT_FILE = os.path.join(CONFIG_DIR, 'default.json')
-RUN_FILE = '_gui_run'                                                 # config workbook written for a run
+RUN_FILE = f'_gui_run_{os.getpid()}'                                  # config workbook written for a run; one for each process
 
 MODES = {m: d['section'] for m, d in A.MODES.items()}
 MODE_TITLES = {m: d['title'] for m, d in A.MODES.items()}

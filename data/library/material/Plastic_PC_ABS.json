@@ -1,0 +1,14 @@
+{
+  "kind": "material",
+  "name": "Plastic (PC-ABS)",
+  "group": "Package",
+  "order": 45,
+  "quality": "typical",
+  "text": "housing of small devices",
+  "source": {"From": "Literature", "Literature": "Typical maker data"},
+  "values": {
+    "k": {"value": 0.2, "unit": "W/(m K)", "meaning": "Thermal conductivity. Larger: the heat passes more easily.", "source": "literature"},
+    "rho": {"value": 1150, "unit": "kg/m³", "meaning": "Density.", "source": "literature"},
+    "cp": {"value": 1500, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "literature"}
+  }
+}

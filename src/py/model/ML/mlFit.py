@@ -99,7 +99,7 @@ def _model(sel, p):
         nn = p['nn']
         layers = tuple([int(nn['nodes'])] * {1: 1, 2: 2, 3: 3}.get(int(nn['layer']), 2))
         act = {1: 'relu', 2: 'tanh', 3: 'logistic'}.get(int(nn['act']), 'relu')
-        return (make_pipeline(StandardScaler(), MLPRegressor(layers, activation=act, max_iter=int(nn['iterMax']),
+        return (make_pipeline(StandardScaler(), MLPRegressor(hidden_layer_sizes=layers, activation=act, max_iter=int(nn['iterMax']),
                                                              random_state=42)),
                 {'mlpregressor__alpha': np.logspace(-6, -1, 6)})
     else:

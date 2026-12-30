@@ -11,4 +11,5 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-In this folder all setup files for pre-configured setups are stored.
+In this folder the start scripts (start, startRth, start2D, start3D) and all 
+setup files for pre-configured setups (subfolders) are stored.

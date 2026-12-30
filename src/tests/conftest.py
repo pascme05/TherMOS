@@ -30,3 +30,13 @@ if ROOT not in sys.path:
 
 import matplotlib
 matplotlib.use('Agg')
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _no_pages():
+    """The list of the GUI pages belongs to one session; without it a button of a single page does not change the page."""
+    yield
+    if 'gui.views.registry' in sys.modules:
+        sys.modules['gui.views.registry'].PAGES.clear()

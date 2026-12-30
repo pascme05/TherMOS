@@ -155,7 +155,7 @@ def test_ready_model(kind, name):
 #######################################################################################################################
 def test_data_set(tmp_path):
     root = str(tmp_path)
-    for f in ('config/default/default.xlsx', 'start.py'):
+    for f in ('config/default/default.xlsx', 'setup/start.py'):
         os.makedirs(os.path.dirname(os.path.join(root, f)), exist_ok=True)
         shutil.copyfile(os.path.join(BASE, f), os.path.join(root, f))
     for d in ('mdl', 'results', 'src/py'):
@@ -172,7 +172,7 @@ def test_data_set(tmp_path):
     env = {'__name__': 'x', '__file__': os.path.join(root, files[-1])}
     exec(compile(txt.replace('main(setup, path)', 'pass'), files[-1], 'exec'), env)
     assert all(env['setup'][k] == v for k, v in run.items())
-    assert txt.count('# (0)') == open(os.path.join(BASE, 'start.py'), encoding='utf-8').read().count('# (0)')
+    assert txt.count('# (0)') == open(os.path.join(BASE, 'setup', 'start.py'), encoding='utf-8').read().count('# (0)')
     res = main(dict(env['setup']), initPath(root))
     e = res['pred']['ss']['y'] - res['grt']['ss']['y']
     assert np.sqrt(np.mean(e ** 2)) < 0.15                                     # noise 0.05 K

@@ -1,0 +1,14 @@
+{
+  "kind": "material",
+  "name": "Ferrite (MnZn)",
+  "group": "Magnetics",
+  "order": 40,
+  "quality": "typical",
+  "text": "core of transformers and inductors, for example N87",
+  "source": {"From": "Literature", "Literature": "TDK Electronics, SIFERRIT material data"},
+  "values": {
+    "k": {"value": 4.0, "unit": "W/(m K)", "meaning": "Thermal conductivity. Larger: the heat passes more easily.", "source": "maker data"},
+    "rho": {"value": 4850, "unit": "kg/m³", "meaning": "Density.", "source": "maker data"},
+    "cp": {"value": 750, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "maker data"}
+  }
+}

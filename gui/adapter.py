@@ -47,12 +47,12 @@ TAGLINE = "Set up the data here, then open a model in the sidebar. Every model o
           "designer. Parameters are stored as JSON config (sidebar), the data are read from data/."
 SRC_PATHS = ['']                                                      # added to sys.path (relative to ROOT)
 LOGO = 'gui/assets/logo.png'                                          # sidebar logo, logo_icon.png = browser tab
-DOC = 'docu/GUI.md'                                                   # user guide shown on the Documentation page
+DOC = 'README.md'                                                     # user guide shown on the Documentation page
 
 #######################################################################################################################
 # Config workbook (Name | Category | Description | Variable | Type | Value | Unit)
 #######################################################################################################################
-CONFIG_DIR = 'config/gui'                                             # JSON configs of the GUI and _gui_run.xlsx
+CONFIG_DIR = 'config/gui'                                             # JSON configs of the GUI and _gui_run_<process>.xlsx
 CONFIG_WORKBOOK = 'config/default/default.xlsx'                       # source of schema and defaults (= start.py)
 SHEETS = {
     'Exp': ('Exp', True),
@@ -90,8 +90,8 @@ PERCENT_AS_FRACTION = True                                            # unit '%'
 RUN_SECTION = 'Run'                                                   # section of the GUI config holding setup
 CONFIG_VAR = 'config'                                                 # run setting naming the config workbook
 MODE_VAR = 'mode'                                                     # run setting of the operating mode
-SEL = {'RC': 'selRC', 'SS': 'selSS', 'SF': 'selSF', 'PO': 'selPO', 'PS': 'selPS', 'ML': 'selML', 'DL': 'selDL',
-       'PI': 'selPI'}
+SEL = {'RC': 'selRC', 'SS': 'selSS', 'SF': 'selSF', 'PO': 'selPO', 'PS': 'selPS', 'KR': 'selKR', 'ML': 'selML',
+       'DL': 'selDL', 'PI': 'selPI'}
 RUN = {'user': 'Pascal Schirmer', 'name': 'default', 'config': '/default/default', 'mode': 'SS',
        'plotOut': 1, 'plotMdl': 0, 'featRank': 0, 'save': 0, 'train': 1, 'test': 1,
        'format': 'mat', 'datDim': 1, 'datSep': 1,
@@ -99,8 +99,9 @@ RUN = {'user': 'Pascal Schirmer', 'name': 'default', 'config': '/default/default
        'trSheet': ['train-1', 'train-2', 'train-3'], 'teSheet': 'test', 'vlSheet': ['val'],
        'trID': [], 'teID': [], 'vlID': [], 'rTr': 0.7, 'rVl': 0.2,
        'inp': ['P1', 'P2', 'P3'], 'out': ['T1', 'T2', 'T3'], 'ref': ['R1', 'R2', 'R3'], 'dep': '', 'plotLog': 2,
-       'selRC': 1, 'selSS': 1, 'selSF': 2, 'selPO': 1, 'selPS': 1, 'selML': 1, 'selDL': 1, 'selPI': 3,
-       'featRoll': 0, 'EWMA': [5, 50], 'EWMS': [5, 50], 'legacy': 0, 'small': 0, 'smallErr': 1.0, 'smallEp': 5, 'archDL': None, 'archPI': None, 'physPI': None}
+       'selRC': 1, 'selSS': 1, 'selSF': 2, 'selPO': 1, 'selPS': 1, 'selKR': 1, 'selML': 1, 'selDL': 1, 'selPI': 3,
+       'featRoll': 0, 'EWMA': [5, 50], 'EWMS': [5, 50], 'legacy': 0, 'small': 0, 'smallErr': 1.0, 'smallEp': 5, 'export': 0,
+       'archDL': None, 'archPI': None, 'physPI': None}
 # (var, kind, label, help): kind 'text', 'toggle', 'int', 'select' (words in RUN_OPTIONS), 'expert:<kind>'; the data settings
 # (files, sheets, IDs, ratios, channels) have their own form on the Setup page (gui/views/project.py)
 RUN_FIELDS = [
@@ -109,10 +110,12 @@ RUN_FIELDS = [
     ('user', 'text', "User", "Your name. The toolkit prints it in the log."),
     ('plotOut', 'select', "Figures of the temperatures", "How many figures show the predicted temperatures."),
     ('plotLog', 'select', "Time axis", "Scale of the time axis in the figures."),
-    ('legacy', 'select', "Numerics", "Which numerics the toolkit uses. Keep *Corrected* for new work. docu/pythonPort.md lists "
-                                     "all differences."),
+    ('legacy', 'select', "Numerics", "Which numerics the toolkit uses. Keep *Corrected* for new work. The README lists the "
+                                     "main differences."),
     ('save', 'toggle', "Save the results", "Writes the results to results/<name>/. The page *Results* needs these files."),
     ('plotMdl', 'toggle', "Figures of the model", "Shows the model itself, for example the RC pairs or the patterns."),
+    ('export', 'toggle', "Write the parameters as CSV", "Writes the numbers of the model to results/<name>/. The results also "
+                                                        "have a button for them."),
     ('train', 'toggle', "Train the model", "On: the toolkit fits a new model. Off: it loads the model of an earlier run with "
                                            "this name."),
     ('test', 'toggle', "Test the model", "Predicts the test data and calculates the error."),
@@ -128,6 +131,7 @@ RUN_OPTIONS = {                                                       # variable
     'legacy': {0: ("Corrected", "the Python version without the known errors of the MATLAB version"),
                1: ("As in MATLAB", "gives the same results as the MATLAB version")},
 }
+FIELD_MODES = ('PO', 'PS', 'KR')                                      # models of complete temperature fields
 DATA_FIELDS = ('format', 'datDim', 'datSep', 'trFile', 'teFile', 'vlFile', 'trSheet', 'teSheet', 'vlSheet', 'trID',
                'teID', 'vlID', 'rTr', 'rVl', 'inp', 'out', 'ref', 'dep')
 
@@ -153,7 +157,7 @@ MODES = {
                use="Good for chips that heat each other, with any load. You can read all resistances, also those between "
                    "the chips.",
                pick=('selSF', {2: 'Coupled Cauer network', 1: 'Nodal Foster (single-source experiments)'}),
-               cats=['gen', 'rc', 'sf'], script='startRth.py'),
+               cats=['gen', 'rc', 'sf'], script='setup/startRth.py'),
     'PO': dict(title='POD-Galerkin (2D)', section='Mdl', extra=['Dat', 'Exp'], icon=':material/grid_on:',
                text="A few typical temperature patterns with the heat equation.",
                use="Good for full 2D temperature maps. The data must contain the material values and all heat sinks.",
@@ -161,7 +165,11 @@ MODES = {
     'PS': dict(title='POD state space (2D/3D)', section='Mdl', extra=['Dat', 'Exp'], icon=':material/view_in_ar:',
                text="A few typical temperature patterns with a linear model.",
                use="Good for 2D and 3D temperature maps. It needs no material values.",
-               pick=('selPS', {1: '2D field', 2: '3D field'}), cats=['gen', 'pod', 'ss'], script='start3D.py'),
+               pick=('selPS', {1: '2D field', 2: '3D field'}), cats=['gen', 'pod', 'ss'], script='setup/start3D.py'),
+    'KR': dict(title='Krylov reduction (2D/3D)', section='Mdl', extra=['Dat', 'Exp'], icon=':material/compress:',
+               text="A small model straight from the thermal matrices of a board.",
+               use="Good for boards from the board designer. It needs no temperatures and is ready in less than a second.",
+               cats=['kr'], script='setup/tutorial/tutorial_KR.py'),
     'ML': dict(title='Machine learning', section='Mdl', extra=['Exp', 'Par'], icon=':material/scatter_plot:',
                text="A curve from the losses to the temperature.",
                use="Good for a quick comparison. The model has no memory. Switch on *Moving averages as inputs* for slow "
@@ -196,6 +204,10 @@ TOOLS = {
     'tools-board': ('board', 'Board designer', ':material/developer_board:'),
 }
 TEST_PAGES = {u: f"from gui.views.tools import {m}; {m}.page()" for u, (m, _, _) in TOOLS.items()}
+TEST_PAGES['compare'] = "from gui.views import compare; compare.page()"
+TEST_PAGES['designer'] = "from gui.views import designer; designer.page()"
+TEST_PAGES['simple-designer'] = "from gui.simple import design; design.page()"
+TEST_PAGES['simple-study'] = "from gui.simple import study; study.page()"
 TEST_PAGES['study'] = "from gui.views import study; study.page()"
 
 #######################################################################################################################
@@ -254,10 +266,10 @@ def script_setup(script):
 
 def _scripts():
     out = {}
-    for d in ['', 'setup/tutorial', 'setup/journal', 'setup/lecture', 'setup/other']:
+    for d in ['setup', 'setup/tutorial', 'setup/journal', 'setup/lecture', 'setup/other']:
         folder = os.path.join(ROOT, d)
         for f in sorted(os.listdir(folder)):
-            if f.endswith('.py') and (d or f.startswith('start')) and f != 'start_gui.py':
+            if f.endswith('.py'):
                 out[os.path.splitext(f)[0]] = os.path.join(d, f).replace(os.sep, '/')
     return out
 
@@ -329,8 +341,8 @@ def flat_setup(setup, mode):
     G = copy.deepcopy(setup[RUN_SECTION])
     for m, s in SEL.items():
         G[s] = (int(G.get(s) or 1) if m == mode else 0)
-    if str(G.get('config', '')).strip('/') == '_gui_run':
-        G['config'] = '/gui/_gui_run'
+    if str(G.get('config', '')).strip('/').startswith('_gui_run'):
+        G['config'] = '/gui/' + G['config'].strip('/')
     for k in ('mode', 'limT', 'errT'):                                # GUI only: rating of the answer (Simple view)
         G.pop(k, None)
     return G
@@ -364,11 +376,17 @@ def _thin(a, n=2000):
     return a[::int(np.ceil(len(a) / n))]
 
 
+def compact_range(rng):
+    """Range of the training and test data without the sample masks."""
+    return {k: v for k, v in rng.items() if k not in ('out', 'new', 'high')}
+
+
 def compact(data, mode):
     """Part of the results stored with a run (gui_run.pkl): metrics, thinned predictions, small model data."""
     if not isinstance(data, dict):
         return data
-    out = {'results': copy.deepcopy(data.get('results')), 'pred': {}, 'grt': {}, 'mdls': {}, 'small': data.get('small') or {}}
+    out = {'results': copy.deepcopy(data.get('results')), 'pred': {}, 'grt': {}, 'mdls': {}, 'small': data.get('small') or {},
+           'export': data.get('export') or {}, 'range': None, 'kB': data.get('kB') or {}}
     for tag, p in (data.get('pred') or {}).items():
         g = data['grt'][tag]
         y = np.asarray(g['y'])
@@ -376,13 +394,17 @@ def compact(data, mode):
         n = 2000 if nodes <= 50 else max(10, min(200, int(2e7 // (8 * 2 * max(nodes, 1)))))   # fields: ≤ 160 MB
         step = max(1, int(np.ceil(len(y) / n)))
         out['pred'][tag] = {'y': np.asarray(p['y'])[::step], 'Ts': g.get('Ts', 1) * step,
-                            'chOut': list(p.get('chOut', []))}
+                            'chOut': list(p.get('chOut', [])), 'new': bool(p.get('new', False))}
+        if p.get('far') is not None:                                  # samples outside the trained range
+            out['pred'][tag]['far'] = np.asarray(p['far'])[::step]
         D = g.get('Data')
         D = {k: v for k, v in D.items() if k in ('geo', 'k', 'rho', 'Cp', 'hc', 'dx', 'dy', 'dz', 'Lx', 'Ly', 'Lz')} \
             if isinstance(D, dict) else None
         tt = np.asarray(g.get('t', []), dtype=float).ravel()
         out['grt'][tag] = {'y': y[::step], 'Ts': g.get('Ts', 1) * step, 'Data': D, 'uni': g.get('uni', True),
                            'src': g.get('src', 'test'), 't': tt[::step] if len(tt) == len(y) else None}
+    if data.get('range'):
+        out['range'] = compact_range(data['range'])
     for tag, m in (data.get('mdls') or {}).items():
         out['mdls'][tag] = {k: v for k, v in m.items() if isinstance(v, (int, float, str, list, np.ndarray, dict,
                                                                          np.integer, np.floating))}

@@ -1434,6 +1434,35 @@
    "nested": true,
    "optional": false,
    "default": 0
+  },
+  {
+   "cat": "kr",
+   "var": "q",
+   "name": "Moment Blocks KR",
+   "desc": "Number q of moment blocks of the Krylov basis V = orth[X, M*X, ..., M^(q-1)*X] with X = G^-1*B (steady temperature of every heat source) and M = G^-1*C. The reduced model has q states per heat source. Usual: 2 to 8.",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": null,
+   "nested": true,
+   "optional": false,
+   "default": 4
+  },
+  {
+   "cat": "kr",
+   "var": "hold",
+   "name": "Load between Samples KR",
+   "desc": "Load between two samples of the Krylov model. Options",
+   "unit": null,
+   "type": "int",
+   "percent": false,
+   "options": {
+    "0": "constant",
+    "1": "linear"
+   },
+   "nested": true,
+   "optional": false,
+   "default": 0
   }
  ],
  "Par": [

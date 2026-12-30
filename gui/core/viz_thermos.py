@@ -19,6 +19,7 @@ Interactive results of the TherMOS modes (registered in viz_results.RENDER). Eve
     RC  Foster pairs (Rth, τ) and the thermal impedance Zth(t)
     SS  poles, time constants and the steady-state thermal resistance matrix of the identified model
     SF  thermal resistance matrix and the Foster pairs per node
+    KR     size, time constants and patterns of the Krylov model
     PO/PS  POD energy, mode shapes, temperature field measured / predicted / error with a time slider
     ML  prediction vs. measurement
     DL/PINN  training and validation loss
@@ -528,6 +529,41 @@ def pod_view(data, setup, key):
              "field is T(x, t) ≈ T̄(x) + Σ aₖ(t)·φₖ(x).")
 
 
+def kr_view(data, setup, key):
+    """Krylov model: size, time constants and patterns."""
+    F = {'tag': _tag(data), 'model': data['mdls'].get(_tag(data), {}) or {}}
+    x = facts.kr_numbers(F)
+    if x is None:
+        st.info("The model is not stored in this run; run again to see it.")
+        return
+    c = st.columns(4)
+    c[0].metric("States r", x['r'], help="Number of equations of the reduced model: moment blocks × heat sources.")
+    c[1].metric("Nodes", f"{x['M']:,}", help="Number of equations of the full model of the board.")
+    c[2].metric("Heat sources", x['S'], help="Independent heat sources that the toolkit found in the training data.")
+    c[3].metric("Time for the reduction", f"{fmt(x['ms'], digits=2)} ms", help="Time to calculate the patterns and the small model.")
+    c1, c2 = st.columns([2, 3])
+    with c1:
+        fig = go.Figure(go.Bar(x=np.arange(1, x['r'] + 1), y=x['tau'], marker_color=color(0), name='τ'))
+        fig.update_layout(xaxis_title='state', yaxis=dict(type='log', title='time constant (s)'), showlegend=False)
+        show(fig, height=360, key=f"{key}|krtau", info="**Time constants of the reduced model.** The slowest one sets the time "
+             "until the map is steady. More moment blocks add faster ones.")
+    D = data['grt'][_tag(data)].get('Data') or {}
+    V = F['model'].get('V')
+    if V is None or 'geo' not in D or len(V) != len(D['geo']):
+        return
+    from gui.core.field_explore import zslice
+    with c2:
+        V = np.asarray(V, dtype=float)
+        k = st.slider("Pattern", 1, V.shape[1], 1, key=f"{key}|krk", help=tip("Pattern"))
+        z0 = zslice(D['geo'], f"{key}|kr", 0.0)
+        [Z, xx, yy] = _grid(V[:, k - 1], D, 0.0 if z0 is None else z0)
+        Z = Z * (np.sign(V[int(np.argmax(np.abs(V[:, k - 1]))), k - 1]) or 1.0)                  # the strongest place is red
+        a = float(np.nanmax(np.abs(Z))) or 1.0
+        show(heat(Z[0] if Z.ndim == 3 else Z, xx, yy, f"Pattern {k}", '', DIV, [-a, a], 0), height=330, key=f"{key}|krv",
+             info="**Pattern of the temperature map.** The first patterns are the steady maps of the heat sources; the next ones "
+                  "describe how the heat spreads after a change of the load.")
+
+
 def field_view(data, setup, key):
     """Measured and predicted temperature field with line profiles, probes and the error over time."""
     from gui.core.field_explore import zslice, profiles, probes
@@ -718,6 +754,8 @@ RENDER = {
     'PS': {'Temperature field': _FLD, 'Modes': _POD,
            'Dynamics': ("How fast do the modes react?", "Poles and time constants of the modal model.", 'linear_scale', ss_view,
                         facts.ss)},
+    'KR': {'Temperature field': _FLD, 'Model': ("How small is the model, and how fast does the board react?", "Size, time "
+                                                "constants and patterns of the reduced model.", 'compress', kr_view, facts.krylov)},
     'ML': {'Prediction': _PRED, 'Errors': _ERR},
     'DL': {'Prediction': _PRED, 'Training': _DL, 'Errors': _ERR},
     'PI': {'Prediction': _PRED, 'Training': _DL, 'Errors': _ERR},

@@ -2,7 +2,7 @@
 #######################################################################################################################
 # Title:        Thermal Model Order Reduction and Simulation (TherMOS)
 # Topic:        Power Electronics, Model Order Reduction
-# File:         start
+# File:         startRth
 # Date:         07.11.2026
 # Author:       Dr. Pascal A. Schirmer
 # Version:      V.1.0
@@ -14,7 +14,7 @@
 # Function Description
 #######################################################################################################################
 """
-This script starts a TherMOS simulation with the configuration defined below (Python version of start.m).
+This script starts a TherMOS simulation with the configuration defined below (Python version of startRth.m).
 The corrected numerics are used by default; setup['legacy'] = 1 reproduces the behaviour of the MATLAB version.
 """
 
@@ -75,7 +75,7 @@ setup['name'] = 'default'                                                       
 # ------------------------------------------
 # Configuration
 # ------------------------------------------
-setup['config'] = '/default/default'                                                                                     # name of the config file (string)
+setup['config'] = '/default/defaultRth'                                                                                  # name of the config file (string)
 
 # ------------------------------------------
 # Plotting and Saving
@@ -94,6 +94,7 @@ setup['test'] = 1                                                               
 setup['small'] = 0                                                                                                       # (0): model stays as trained, (1): a smaller model is searched after the training and stored as <name>_small
 setup['smallErr'] = 1.0                                                                                                  # permitted error of the smaller model: RMSE of the validation data in K
 setup['smallEp'] = 5                                                                                                     # epochs of the short training of each smaller network (only DL and PI)
+setup['export'] = 0                                                                                                      # (0): no parameter files, (1): parameters of the model as CSV files in results/<name>/
 
 # ==============================================================================
 # Data
@@ -102,22 +103,22 @@ setup['smallEp'] = 5                                                            
 # ------------------------------------------
 # Format and Dimension
 # ------------------------------------------
-setup['format'] = 'mat'                                                                                                  # input data format: "xlsx" or "mat"
+setup['format'] = 'xlsx'                                                                                                 # input data format: "xlsx" or "mat"
 setup['datDim'] = 1                                                                                                      # input data dimension: (1): 1D data, (2): 2D data, (3): 3D data
-setup['datSep'] = 1                                                                                                      # input data separation: (1): File based, (2): Sheet based, (3): ID based, (4): Ratio based
+setup['datSep'] = 2                                                                                                      # input data separation: (1): File based, (2): Sheet based, (3): ID based, (4): Ratio based
 
 # ------------------------------------------
 # Training and Testing Selection
 # ------------------------------------------
 # File based
-setup['trFile'] = ['default']                                                                                            # list of training files (strings) at least one
-setup['teFile'] = 'default'                                                                                              # testing file (string), '': no testing data (training fit)
-setup['vlFile'] = ['default']                                                                                            # list of validation files (strings), []: training data used
+setup['trFile'] = ['dataRth_Matrix']                                                                                     # list of training files (strings) at least one
+setup['teFile'] = 'dataRth_Matrix'                                                                                       # testing file (string), '': no testing data (training fit)
+setup['vlFile'] = ['dataRth_Matrix']                                                                                     # list of validation files (strings), []: training data used
 
 # Sheet based
-setup['trSheet'] = ['train-1', 'train-2', 'train-3']                                                                     # list of training sheets (strings) at least one
-setup['teSheet'] = 'test'                                                                                                # testing sheet (string), '': no testing data (training fit)
-setup['vlSheet'] = ['val']                                                                                               # list of validation sheets (strings), []: training data used
+setup['trSheet'] = ['Load-3', 'Load-4', 'Load-5', 'Load-6']                                                              # list of training sheets (strings) at least one
+setup['teSheet'] = 'Load-2'                                                                                              # testing sheet (string), '': no testing data (training fit)
+setup['vlSheet'] = ['Load-2']                                                                                            # list of validation sheets (strings), []: training data used
 
 # ID based
 setup['trID'] = []                                                                                                       # list of training IDs (if empty all remaining ones are used)
@@ -131,9 +132,9 @@ setup['rVl'] = 0.2                                                              
 # ------------------------------------------
 # Inputs and Output Mapping
 # ------------------------------------------
-setup['inp'] = ['P1', 'P2', 'P3']                                                                                        # list of input feature (strings)
-setup['out'] = ['T1', 'T2', 'T3']                                                                                        # list of temperature outputs (strings)
-setup['ref'] = ['R1', 'R2', 'R3']                                                                                        # list of reference temperatures (strings)
+setup['inp'] = ['Pv1', 'Pv2', 'Pv3', 'Pv4']                                                                              # list of input feature (strings)
+setup['out'] = ['T1', 'T2', 'T3', 'T4']                                                                                  # list of temperature outputs (strings)
+setup['ref'] = ['Tc1', 'Tc2', 'Tc3', 'Tc4']                                                                              # list of reference temperatures (strings)
 setup['dep'] = ''                                                                                                        # data column(s) of the operating parameter(s) x of dependent Rth, at most two (e.g. 'Vdot' or 'Vdot;Tc1'), '': none
 
 # ==============================================================================
@@ -147,14 +148,15 @@ setup['dep'] = ''                                                               
 setup['selRC'] = 0                                                                                                       # RC-Model (Foster) (0): de-activated, (1): activated
 
 # Multiple-Input Multiple-Output (MIMO)
-setup['selSS'] = 1                                                                                                       # SS-Model (State-Space) (0): de-activated, (1): activated
-setup['selSF'] = 0                                                                                                       # SF-Model (Thermal Network) (0): de-activated, (1): nodal Foster (single-source experiments), (2): coupled Cauer network
+setup['selSS'] = 0                                                                                                       # SS-Model (State-Space) (0): de-activated, (1): activated
+setup['selSF'] = 2                                                                                                       # SF-Model (Thermal Network) (0): de-activated, (1): nodal Foster (single-source experiments), (2): coupled Cauer network
 
 # ------------------------------------------
 # Analytical 2D Models
 # ------------------------------------------
 setup['selPO'] = 0                                                                                                       # PO-Model (Proper-Orthogonal) (0): de-activated, (1): activated
 setup['selPS'] = 0                                                                                                       # PO-SS-Model (Proper-Orthogonal State Space) (0): de-activated, (1): activated
+setup['selKR'] = 0                                                                                                       # KR-Model (Krylov reduction of the thermal matrices of a board) (0): de-activated, (1): activated
 
 # ------------------------------------------
 # Machine/Deep Learning (tbi)

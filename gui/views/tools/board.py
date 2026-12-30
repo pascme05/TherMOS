@@ -52,6 +52,7 @@ from src.py.board.saveBoard import saveBoard
 #######################################################################################################################
 K = f"{cm.KEY}|board"
 PROFILES = ['step', 'pulse', 'sine', 'random']
+NEXP = 3e7                                                              # largest number of temperatures in the exported files
 CHIP_COLS = ['name', 'tech', 'x [mm]', 'y [mm]', 'w [mm]', 'l [mm]', 'P [W]', 'profile', 'period [s]', 'α [%/K]']
 DEFAULT_CHIPS = [['T1', 'Si IGBT', 15.0, 15.0, 10.0, 10.0, 60.0, 'pulse', 40.0, None],
                  ['D1', 'Si diode', 30.0, 15.0, 6.0, 8.0, 20.0, 'pulse', 40.0, None],
@@ -1339,39 +1340,61 @@ def pod(res, stp=None):
 
 def export(res):
     cm.section(7, "Export to TherMOS", "Training data (random loss levels of all chips, independent excitation) and "
-                                       "test data (the designed profiles) in the 2D format of TherMOS, plus a ready-"
-                                       "made config for the PO mode (pure Galerkin projection, protocol 2).")
+                                       "test data (the designed profiles), plus a ready-made config of the model. The "
+                                       "files also hold the thermal matrices of the board for the KR mode.")
+    c = st.columns(2)
+    full = c[0].segmented_control("Temperature map", ['One layer', 'All layers'], default='One layer', required=True, key=f"{K}|xdim",
+                                  help=tip("Temperature map")) == 'All layers'
+    models = {'PS': 'POD state space (PS)', 'KR': 'Krylov reduction (KR)'} if full else \
+        {'PO': 'POD-Galerkin (PO)', 'KR': 'Krylov reduction (KR)'}
+    model = c[1].segmented_control("Model of the config", list(models), default=list(models)[0], required=True, format_func=models.get,
+                                   key=f"{K}|xmod{int(full)}", help=tip("Model of the config"))
     c = st.columns([2, 1, 1, 1], vertical_alignment='bottom')
     name = c[0].text_input("Board name", 'myBoard', key=f"{K}|name", help=tip("Board name")).strip().replace(' ', '_')
     cm.num(c[1], "Training duration (s)", 2 * float(res['t'][-1]), 'board|tTrain', min_value=1.0,
            help=tip("Training duration (s)"))
-    cm.num(c[2], "Modes K of the config", 8, 'board|Kexp', format='%d', min_value=1, max_value=50,
-           help=tip("Modes K of the config"))
+    if model == 'KR':
+        cm.num(c[2], "Moment blocks q", 4, 'board|qexp', format='%d', min_value=1, max_value=20, help=tip("Moment blocks q"))
+    else:
+        cm.num(c[2], "Modes K of the config", 8, 'board|Kexp', format='%d', min_value=1, max_value=50, help=tip("Modes K of the config"))
     go_ = c[3].button("Export", icon=':material/save:', key=f"{K}|exp", width='stretch')
     if go_ and name:
         from gui.core import config as conf
         from gui.core import forms
         from gui import adapter as A
-        D, lay = res['D2'], res['lay']
+        D, lay = res['D'] if full else res['D2'], res['lay']
         C2, G2, B2 = calcBoardMat(D)
+        q = res.get('q') if full else _q(D, len(C2))
         Ts = float(res['t'][1] - res['t'][0]) if len(res['t']) > 1 else 1.0
         tTr = np.arange(0.0, st.session_state[f"{cm.KEY}|board|tTrain"] + Ts * 1e-9, Ts)
+        size = len(C2) * (len(tTr) + len(res['t']))
+        if size > NEXP:
+            st.error(f"The files would hold {size / 1e6:,.0f} million temperatures (limit {NEXP / 1e6:.0f}). Use a coarser mesh, a longer time "
+                     f"step, a shorter training or *One layer*.")
+            return
         Ptr = _profiles(lay, D, tTr, kind='random', seed=7)
-        Ttr, _ = simBoard(C2, G2, B2, Ptr, Ts, lay['Ta'], res['nSub'])
-        Tte, _ = simBoard(C2, G2, B2, res['P'], Ts, lay['Ta'], res['nSub'])
+        Ttr, _ = simBoard(C2, G2, B2, Ptr, Ts, lay['Ta'], res['nSub'], q=q)
+        Tte, _ = simBoard(C2, G2, B2, res['P'], Ts, lay['Ta'], res['nSub'], q=q)
         folder = os.path.join(A.ROOT, 'data', 'board')
-        saveBoard(D, tTr, Ptr, Ttr, os.path.join(folder, f"{name}_train.mat"))
-        saveBoard(D, res['t'], res['P'], Tte, os.path.join(folder, f"{name}_test.mat"))
+        saveBoard(D, tTr, Ptr, Ttr, os.path.join(folder, f"{name}_train.mat"), q=q)
+        saveBoard(D, res['t'], res['P'], Tte, os.path.join(folder, f"{name}_test.mat"), q=q)
         with open(os.path.join(folder, f"{name}.json"), 'w', encoding='utf-8') as f:
             json.dump(lay, f, indent=2)
-        cfg = conf.read_config('tutorial_PO')
-        cfg['Run'].update({'name': f"board_{name}", 'config': '/gui/_gui_run', 'mode': 'PO', 'format': 'mat',
-                           'datDim': 2, 'datSep': 1, 'trFile': [f"{name}_train"], 'vlFile': [f"{name}_train"],
+        dim = 3 if full else 2
+        cfg = conf.read_config({'PO': 'tutorial_PO', 'KR': 'tutorial_KR', 'PS': 'start3D'}[model])
+        cfg['Run'].update({'name': f"board_{name}", 'config': '/gui/_gui_run', 'mode': model, 'format': 'mat',
+                           'datDim': dim, 'datSep': 1, 'trFile': [f"{name}_train"], 'vlFile': [f"{name}_train"],
                            'teFile': f"{name}_test", 'train': 1, 'test': 1})
-        cfg['Dat']['gen']['dOut'] = 2
-        cfg['Mdl']['pod'].update({'K': int(st.session_state[f"{cm.KEY}|board|Kexp"]), 'protocol': 2})
+        cfg['Dat']['gen']['dOut'] = dim
+        if dim == 3:
+            cfg['Run']['selPS'] = 2
+        if model == 'KR':
+            cfg['Mdl']['kr']['q'] = int(st.session_state[f"{cm.KEY}|board|qexp"])
+        else:
+            cfg['Mdl']['pod'].update({'K': int(st.session_state[f"{cm.KEY}|board|Kexp"]), 'protocol': 2})
+        cfg['Exp']['gen']['Ts'] = Ts
         conf.save_config(cfg, f"board_{name}")
-        st.session_state[f"{K}|exported"] = f"board_{name}"
+        st.session_state[f"{K}|exported"], st.session_state[f"{K}|exmod"] = f"board_{name}", model
         st.toast(f"Exported board '{name}'", icon=':material/check:')
     done = st.session_state.get(f"{K}|exported")
     if done:
@@ -1381,14 +1404,14 @@ def export(res):
             from gui.core import config as conf
             from gui.core import forms
             forms.set_config(conf.read_config(done), done)
-            st.toast(f"Config '{done}' loaded — open Modes › PO to train the model", icon=':material/check:')
+            st.toast(f"Config '{done}' loaded — open the page {st.session_state.get(f'{K}|exmod', 'PO')} to train the model", icon=':material/check:')
     D2 = res['D2']
     C2, G2, B2 = calcBoardMat(D2)
     _, Ts2 = simBoard(C2, G2, B2, res['P'][-1:], 1.0, res['lay']['Ta'], 1, q=_q(D2, len(C2)))
     Tj2 = _tj(D2, Ts2[None, :D2['geo'].shape[0]], res['P'][-1:])[0]
     Tj3 = _tj(res['D'], res['Tss'][None, :], res['P'][-1:])[0]
     cmp = ', '.join(f"{c['name']}: {fmt(a)} vs. {fmt(b)} °C" for c, a, b in zip(D2['chips'], Tj2, Tj3))
-    st.caption(f"The PO mode needs one temperature per node of a plane, so the export uses the lumped top-view model "
+    st.caption(f"*One layer* uses the lumped top-view model "
                f"(board lumped over its thickness, layers below as an equivalent sink). Its steady junction "
                f"temperatures differ from the layer-resolved model by {fmt(float(np.max(np.abs(Tj2 - Tj3))))} K at "
                f"most (lumped vs. resolved: {cmp}). "
@@ -1548,7 +1571,16 @@ def interpretation(res, Tj, rom, err):
 # Page
 #######################################################################################################################
 def page():
+    """Own address of the tool; in the Expert view it is a part of the Model designer."""
+    from gui.views.registry import PAGES
+    if st.session_state.get('expert') and 'designer' in PAGES:
+        st.session_state['dsgx|kind'] = 'layers'
+        st.switch_page(PAGES['designer'])
     cm.page_head("Board designer", "Place chips on a board, see how hot they get, and make data for the models.")
+    body()
+
+
+def body():
     cm.question("How hot do the chips on my board get, how strongly do they heat each other, and how many POD modes "
                 "describe the temperature field?")
     board_inputs()

@@ -1,7 +1,7 @@
 __pycache__/
 *.pyc
 .pytest_cache/
-config/gui/_gui_run.xlsx
+config/gui/_gui_run*.xlsx
 results/**/gui_*/
 .idea/
 data/board/
@@ -13,3 +13,10 @@ config/parts/
 setup/parts/
 config/gui/part_*.json
 mdl/mdl_*_part_*
+
+# plotly.js for the 3D view (copied from the package)
+gui/static/
+
+# saved designs of the model designer
+data/design/
+docu/video/

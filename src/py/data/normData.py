@@ -82,6 +82,15 @@ def _inv(x, s, method):
 #######################################################################################################################
 # Main Function
 #######################################################################################################################
+def _part(s, x, cols):
+    """Statistics of the channels in x: models with fewer outputs than the data keep the channels 'cols' or the first."""
+    n, m = np.shape(x)[-1] if np.ndim(x) == 2 else 1, np.size(s['min'])
+    if m == 1 or n == m and cols is None:
+        return s
+    cols = list(range(0, n)) if cols is None or len(cols) != n else cols
+    return {k: np.asarray(v)[cols] for k, v in s.items()}
+
+
 def normData(data, para, sel, legacy=0):
     ###################################################################################################################
     # Initialisation
@@ -118,6 +127,8 @@ def normData(data, para, sel, legacy=0):
         sY = para['Dat']['normVal']['y']
 
     fnc = _inv if sel == 3 else _fwd
+    if sel != 1:
+        sX, sY = _part(sX, data['X'], None), _part(sY, data['y'], data.get('chOut'))
 
     ###################################################################################################################
     # Calculation

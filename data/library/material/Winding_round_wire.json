@@ -1,0 +1,14 @@
+{
+  "kind": "material",
+  "name": "Winding (round wire)",
+  "group": "Magnetics",
+  "order": 41,
+  "quality": "estimate",
+  "text": "wires with insulation, across the wires, about half copper",
+  "source": {"From": "Estimate", "Literature": "Mixture of copper, enamel and air"},
+  "values": {
+    "k": {"value": 1.5, "unit": "W/(m K)", "meaning": "Thermal conductivity. Larger: the heat passes more easily.", "source": "estimate"},
+    "rho": {"value": 5000, "unit": "kg/m³", "meaning": "Density.", "source": "estimate"},
+    "cp": {"value": 520, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "estimate"}
+  }
+}

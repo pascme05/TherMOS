@@ -29,9 +29,9 @@ function path = initPath()
     %% Init
     %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
     %===================================================
-    % Get the current directory
+    % Get the root directory (folder of this file)
     %===================================================
-    currentDir = pwd;
+    currentDir = fileparts(mfilename('fullpath'));
     baseDir = fullfile(currentDir);
     
     %===================================================

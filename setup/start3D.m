@@ -92,6 +92,7 @@ clc
 %===================================================
 % Path
 %===================================================
+addpath(fileparts(fileparts(mfilename('fullpath'))));                       % root directory of the toolkit
 path = initPath();
 
 %===================================================
@@ -106,7 +107,7 @@ setup = struct();
 % General
 %===================================================
 setup.user = "Pascal Schirmer";                                             % name of the user (string)
-setup.name = "default";                                                     % name of the simulation (string)
+setup.name = "FR4";                                                         % name of the simulation (string)
 
 %===================================================
 % Experiment
@@ -114,13 +115,13 @@ setup.name = "default";                                                     % na
 %----------------------------------------
 % Configuration
 %----------------------------------------
-setup.config = "\default\defaultRth";                                       % name of the config file (string)
+setup.config = "\other\FR4";                                                % name of the config file (string)
 
 %----------------------------------------
 % Plotting and Saving
 %----------------------------------------
 setup.plotOut = 1;                                                          % 0) model output is not plotted, 1) model output is plotted, 2) plotting one figure per output
-setup.plotMdl = 0;                                                          % 0) model structure is not plotted, 1) model structure is plotted
+setup.plotMdl = 1;                                                          % 0) model structure is not plotted, 1) model structure is plotted
 setup.featRank = 0;                                                         % 0) No feature ranking, 1) feature ranking
 setup.save = 0;                                                             % 0) output data not saved, 1) output data saved
 
@@ -137,22 +138,22 @@ setup.test = 1;                                                             % 0)
 %----------------------------------------
 % Format and Dimension
 %----------------------------------------
-setup.format = 'xlsx';                                                      % input data format: "xlsx" or "mat"
-setup.datDim = 1;                                                           % input data dimension: 1) 1D data, 2) 2D data, 3) 3D data
-setup.datSep = 2;                                                           % input data separation: 1) File based, 2) Sheet based, 3) ID based, 4) Ratio based
+setup.format = 'mat';                                                       % input data format: "xlsx" or "mat"
+setup.datDim = 3;                                                           % input data dimension: 1) 1D data, 2) 2D data, 3) 3D data
+setup.datSep = 1;                                                           % input data separation: 1) File based, 2) Sheet based, 3) ID based, 4) Ratio based
 
 %----------------------------------------
 % Training and Testing Selection
 %----------------------------------------
 % File based
-setup.trFile = ["dataRth_Matrix"];                                          % list of training files (strings) at least one
-setup.teFile = "dataRth_Matrix";                                            % testing file (string) exactly one
-setup.vlFile = ["dataRth_Matrix"];                                          % list of validation files (strings) at least one
+setup.trFile = ["FR4_5W"];                                                  % list of training files (strings) at least one
+setup.teFile = "FR4_10W";                                                   % testing file (string) exactly one
+setup.vlFile = ["FR4_5W"];                                                  % list of validation files (strings) at least one
 
 % Sheet based
-setup.trSheet = ["Load-3", "Load-4", "Load-5", "Load-6"];                                                 % list of training sheets (strings) at least one
-setup.teSheet = "Load-2";                                                   % testing sheet (string) exactly one
-setup.vlSheet = ["Load-2"];                                                 % list of validation sheets (strings) at least one
+setup.trSheet = ["train-1", "train-2", "train-3"];                          % list of training sheets (strings) at least one
+setup.teSheet = "test";                                                     % testing sheet (string) exactly one
+setup.vlSheet = ["val"];                                                    % list of validation sheets (strings) at least one
 
 % ID based
 setup.trID = [];                                                            % list of training IDs (if empty all remaining ones are used)
@@ -166,9 +167,9 @@ setup.rVl = 0.2;                                                            % pe
 %----------------------------------------
 % Inputs and Output Mapping
 %----------------------------------------
-setup.inp = ["Pv1", "Pv2", "Pv3", "Pv4"];                                   % list of input feature (strings)
-setup.out = ["T1", "T2", "T3", "T4"];                                       % list of temperature outputs (strings) 
-setup.ref = ["Tc1", "Tc2", "Tc3", "Tc4"];                                   % list of reference temperatures (strings)
+setup.inp = ["P1", "P2", "P3"];                                             % list of input feature (strings)
+setup.out = ["T1", "T2", "T3"];                                             % list of temperature outputs (strings) 
+setup.ref = ["R1", "R2", "R3"];                                             % list of reference temperatures (strings)
 
 %===================================================
 % Model
@@ -181,13 +182,13 @@ setup.selRC = 0;                                                            % RC
 
 % Multiple-Input Multiple-Output (MIMO)
 setup.selSS = 0;                                                            % SS-Model (State-Space) 0) de-activated, 1) activated
-setup.selSF = 1;                                                            % SF-Model (Thermal Strukture Function) 0) de-activated, 1) activated
+setup.selSF = 0;                                                            % SF-Model (Thermal Strukture Function) 0) de-activated, 1) activated
 
 %----------------------------------------
 % Analytical 2D Models
 %----------------------------------------
 setup.selPO = 0;                                                            % PO-Model (Proper-Orthogonal) 0) de-activated, 1) activated
-setup.selPS = 0;                                                            % PO-SS-Model (Proper-Orthogonal State Space) 0) de-activated, 1) activated
+setup.selPS = 2;                                                            % PO-SS-Model (Proper-Orthogonal State Space) 0) de-activated, 1) 2D-activated, 2) 3D-activated
 
 %----------------------------------------
 % Machine/Deep Learning (tbi)

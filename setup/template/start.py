@@ -94,6 +94,7 @@ setup['test'] = 1                                                               
 setup['small'] = 0                                                                                                       # (0): model stays as trained, (1): a smaller model is searched after the training and stored as <name>_small
 setup['smallErr'] = 1.0                                                                                                  # permitted error of the smaller model: RMSE of the validation data in K
 setup['smallEp'] = 5                                                                                                     # epochs of the short training of each smaller network (only DL and PI)
+setup['export'] = 0                                                                                                      # (0): no parameter files, (1): parameters of the model as CSV files in results/<name>/
 
 # ==============================================================================
 # Data
@@ -155,6 +156,7 @@ setup['selSF'] = 0                                                              
 # ------------------------------------------
 setup['selPO'] = 0                                                                                                       # PO-Model (Proper-Orthogonal) (0): de-activated, (1): activated
 setup['selPS'] = 0                                                                                                       # PO-SS-Model (Proper-Orthogonal State Space) (0): de-activated, (1): activated
+setup['selKR'] = 0                                                                                                       # KR-Model (Krylov reduction of the thermal matrices of a board) (0): de-activated, (1): activated
 
 # ------------------------------------------
 # Machine/Deep Learning (tbi)

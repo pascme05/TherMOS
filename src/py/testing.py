@@ -117,7 +117,7 @@ def testing(mdls, data, setup, para, path):
         pred[m['tag']] = _first(out) if m['siso'] else out
         grt[m['tag']] = _first(data['te']) if m['siso'] else dict(data['te'])
         if not m['siso'] and 'chOut' in out:                               # Foster channels (pairs mode)
-            grt[m['tag']] = _cols(data['te'], out['chOut'])
+            grt[m['tag']] = dict(_cols(data['te'], out['chOut']), chOut=out['chOut'])
 
     ###################################################################################################################
     # Return

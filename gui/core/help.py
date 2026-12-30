@@ -35,7 +35,7 @@ BASIC = {
     'Exp.gen.grid', 'Mdl.rc.mimo', 'Mdl.rc.neg', 'Mdl.rc.dep', 'Mdl.rc.depIdx', 'Mdl.rc.depLaw',
     'Mdl.sf.dep', 'Mdl.sf.depIdx', 'Mdl.sf.depLaw',
     'Mdl.rc.K', 'Mdl.ss.K', 'Mdl.ss.dis', 'Mdl.ss.init', 'Mdl.ss.sta',
-    'Mdl.pod.K', 'Mdl.pod.sel', 'Mdl.pod.protocol',
+    'Mdl.pod.K', 'Mdl.pod.sel', 'Mdl.pod.protocol', 'Mdl.kr.q', 'Mdl.kr.hold',
     'Mdl.dt.leaf', 'Mdl.dt.split', 'Mdl.svm.kernel', 'Mdl.svm.C', 'Mdl.gpr.kernel', 'Mdl.en.method', 'Mdl.en.cycle',
     'Mdl.nn.layer', 'Mdl.nn.nodes', 'Mdl.nn.act',
     'Mdl.dl.epoch', 'Mdl.dl.initLr', 'Mdl.dl.batch', 'Mdl.dl.W', 'Mdl.dl.seq', 'Mdl.dl.loss',
@@ -146,6 +146,7 @@ RELEVANT = {
     'Mdl': {'rc': lambda c: _mode(c) in ('RC', 'SF'),
             'ss': lambda c: _mode(c) in ('SS', 'PS'),
             'pod': lambda c: _mode(c) in ('PO', 'PS'),
+            'kr': lambda c: _mode(c) == 'KR',
             'knn': lambda c: False,
             'dt': lambda c: _mode(c) == 'ML' and _ml(c) == 2,
             'svm': lambda c: _mode(c) == 'ML' and _ml(c) == 3,
@@ -156,7 +157,7 @@ RELEVANT = {
             'pinn': lambda c: _mode(c) == 'PI',
             'sf': lambda c: _mode(c) == 'SF'},
 }
-CATEGORY_TITLES = {'gen': 'General', 'rc': 'RC network', 'ss': 'State space', 'pod': 'POD',
+CATEGORY_TITLES = {'gen': 'General', 'rc': 'RC network', 'ss': 'State space', 'pod': 'POD', 'kr': 'Krylov reduction',
                    'knn': 'K nearest neighbours', 'dt': 'Regression tree', 'svm': 'Support vector regression',
                    'gpr': 'Gaussian process', 'en': 'Ensemble', 'nn': 'Neural network (MLP)', 'dl': 'Deep learning',
                    'pinn': 'Physics (PINN)', 'loss': 'Temperature-dependent losses', 'sf': 'Coupled network (SF)'}

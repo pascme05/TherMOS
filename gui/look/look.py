@@ -32,6 +32,7 @@ The module needs only Streamlit, Plotly, NumPy and the style sheet look.css next
 #######################################################################################################################
 # Import libs
 #######################################################################################################################
+import contextlib
 import html
 import os
 import re
@@ -212,17 +213,21 @@ def question_card(key, picture, body, label, on_click, args=(), cls='', tip=''):
         st.button(label, key=key, on_click=on_click, args=args)
 
 
-def questions(key, Q, cur, on_pick, on_example=None):
-    """What do you want to know? Q = {q: dict(title, get, picture, simple, example, need, result)}; one card each."""
+def questions(key, Q, cur, on_pick, on_example=None, per=None, title="What do you want to know?"):
+    """What do you want to know? Q = {q: dict(title, get, picture, simple, example, need, result)}; one card each, per: cards
+    in one row."""
     def side():
         st.button("Load example", icon=':material/lightbulb:', key=f"ex|{key}", width='stretch', on_click=on_example,
                   help="Fills in a complete example for this question. It replaces the current inputs.")
-    with box(f"q{key}", "What do you want to know?", "Choose a question. Rest the mouse on a card for an explanation.",
+    n, items = per or len(Q), list(Q.items())
+    with box(f"q{key}", title, ("Choose one. " if per else "Choose a question. ") + "Rest the mouse on a card for an explanation.",
              'help', side if on_example else None):
-        for i, (c, (q, d)) in enumerate(zip(st.columns(len(Q), gap='small'), Q.items())):
+        with st.container(key=f"qgrid-{key}") if per else contextlib.nullcontext():
+            cells = [c for r in range(0, len(items), n) for c in st.columns(n, gap='small')]
+        for i, (c, (q, d)) in enumerate(zip(cells, items)):
             info = ''.join(f"<dt>{k}</dt><dd>{html.escape(d[v])}</dd>" for k, v in
                            (("Example", 'example'), ("You enter", 'need'), ("You get", 'result')))
-            right = ' rt' if i >= len(Q) / 2 else ''                          # the explanation stays on the screen
+            right = ' rt' if i % n >= n / 2 else ''                          # the explanation stays on the screen
             tip = f"<div class='qp{right}'><div class='hd'>{html.escape(d['title'])}</div>" \
                   f"<p>{html.escape(d['simple'])}</p><dl>{info}</dl></div>"
             with c:
