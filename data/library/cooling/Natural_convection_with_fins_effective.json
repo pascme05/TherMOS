@@ -1,0 +1,23 @@
+{
+  "kind": "cooling",
+  "name": "Natural convection with fins (effective)",
+  "group": "Heat transfer",
+  "order": 3,
+  "quality": "typical",
+  "text": "Still air at a heat sink. The value includes the area of the fins.",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "h": {
+      "value": 50.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the cooled surface. Larger: colder part.",
+      "source": "literature"
+    },
+    "range": {
+      "value": "20–100",
+      "unit": "W/(m² K)",
+      "meaning": "Usual range of the heat transfer coefficient.",
+      "source": "literature"
+    }
+  }
+}

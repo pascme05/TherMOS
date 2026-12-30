@@ -1,0 +1,21 @@
+{
+  "kind": "pcb",
+  "name": "AMB Si₃N₄ (0.32 mm)",
+  "group": "Ceramic",
+  "order": 11,
+  "quality": "typical",
+  "text": "2 copper layers, 0.92 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Cu top", "mat": "Cu", "t": 0.3, "cov": 100.0},
+        {"layer": "Si₃N₄", "mat": "Si3N4", "t": 0.32, "cov": 100.0},
+        {"layer": "Cu bottom", "mat": "Cu", "t": 0.3, "cov": 100.0}
+      ],
+      "unit": "mm, %",
+      "meaning": "Layers from top to bottom: material mat, thickness t, copper coverage cov.",
+      "source": "typical design"
+    }
+  }
+}

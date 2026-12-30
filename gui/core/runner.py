@@ -37,6 +37,7 @@ import contextlib
 import copy
 import io
 import os
+import threading
 import time
 import traceback
 
@@ -47,6 +48,7 @@ from gui import adapter as A
 from gui.core.config import ROOT, build_setup
 
 MAX_FIGS = 60
+LOCK = threading.RLock()                                              # one run at a time in this server process
 
 
 #######################################################################################################################
@@ -141,6 +143,21 @@ def _figures():
 # Function
 #######################################################################################################################
 def run_mode(cfg, mode, schema, stream=None):
+    """
+    Runs one mode. The workbook of the run, the console output, the working folder and the figures belong to the whole
+    process: a run that is started in a second window waits until the first one has ended.
+    """
+    if not LOCK.acquire(blocking=False):
+        if stream is not None:
+            stream("Another run is active. This run starts when it has ended.")
+        LOCK.acquire()
+    try:
+        return _run(cfg, mode, schema, stream)
+    finally:
+        LOCK.release()
+
+
+def _run(cfg, mode, schema, stream):
     ###################################################################################################################
     # Initialisation
     ###################################################################################################################

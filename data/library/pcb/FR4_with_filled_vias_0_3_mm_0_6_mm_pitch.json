@@ -1,0 +1,54 @@
+{
+  "kind": "pcb",
+  "name": "FR4 with filled vias (0.3 mm, 0.6 mm pitch)",
+  "group": "Under one package",
+  "order": 15,
+  "quality": "typical",
+  "text": "Area under one package, 1.64 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "stack": {
+      "value": [
+        {
+          "layer": "Cu pad (top layer)",
+          "role": "board",
+          "material": "Cu",
+          "t [mm]": 0.07,
+          "w [mm]": 12,
+          "l [mm]": 12,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "FR4 with filled vias",
+          "role": "board",
+          "material": "FR4 (through-plane)",
+          "t [mm]": 1.5,
+          "w [mm]": 12,
+          "l [mm]": 12,
+          "angle [°]": 45.0,
+          "k [W/mK]": 24.05,
+          "rho [kg/m³]": 1850,
+          "cp [J/kgK]": 1100
+        },
+        {
+          "layer": "Cu (bottom layer)",
+          "role": "board",
+          "material": "Cu",
+          "t [mm]": 0.07,
+          "w [mm]": 20,
+          "l [mm]": 20,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Layers of the board under one package. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "kind": "material",
+  "name": "Graphite sheet (z)",
+  "group": "TIM",
+  "order": 24,
+  "quality": "typical",
+  "text": "through-plane, in-plane up to 1500 W/(m K)",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "k": {
+      "value": 5.0,
+      "unit": "W/(m K)",
+      "meaning": "Thermal conductivity. Larger: the heat passes more easily.",
+      "source": "literature"
+    },
+    "rho": {"value": 1900, "unit": "kg/m³", "meaning": "Density.", "source": "literature"},
+    "cp": {"value": 850, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "literature"}
+  }
+}

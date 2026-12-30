@@ -1,0 +1,68 @@
+{
+  "kind": "switch",
+  "name": "GaN HEMT 100 V / 3 mΩ",
+  "group": "GaN HEMT",
+  "order": 8,
+  "quality": "typical",
+  "text": "Typical 100 V enhancement-mode GaN FET (chip-scale package, 48 V DC/DC)",
+  "source": {"From": "Typical part of this class", "Literature": "Wintrich 2015; Bierhoff 2004; Graovac 2009"},
+  "values": {
+    "type": {
+      "value": "MOSFET",
+      "unit": "",
+      "meaning": "Loss model: IGBT = threshold voltage and resistance, MOSFET = resistance, Diode = diode only.",
+      "source": "typical"
+    },
+    "V_rated": {"value": 100, "unit": "V", "meaning": "Largest voltage that the switch can block.", "source": "typical"},
+    "I_rated": {"value": 60, "unit": "A", "meaning": "Largest continuous current.", "source": "typical"},
+    "V0": {"value": 0.0, "unit": "V", "meaning": "Threshold voltage of the IGBT at T_ref.", "source": "typical"},
+    "r": {"value": 0.0, "unit": "Ω", "meaning": "Resistance of the IGBT at T_ref.", "source": "typical"},
+    "dV0": {
+      "value": 0.0,
+      "unit": "V/K",
+      "meaning": "Change of V0 for each kelvin. Negative: V0 falls when the chip gets hotter.",
+      "source": "typical"
+    },
+    "dr": {"value": 0.0, "unit": "Ω/K", "meaning": "Change of r for each kelvin.", "source": "typical"},
+    "VF0": {"value": 0.0, "unit": "V", "meaning": "Threshold voltage of the diode at T_ref.", "source": "typical"},
+    "rF": {"value": 0.0, "unit": "Ω", "meaning": "Resistance of the diode at T_ref.", "source": "typical"},
+    "dVF0": {"value": 0.0, "unit": "V/K", "meaning": "Change of VF0 for each kelvin.", "source": "typical"},
+    "drF": {"value": 0.0, "unit": "Ω/K", "meaning": "Change of rF for each kelvin.", "source": "typical"},
+    "R25": {"value": 0.003, "unit": "Ω", "meaning": "On-resistance of the MOSFET at 25 °C.", "source": "typical"},
+    "kR": {
+      "value": 1.8,
+      "unit": "-",
+      "meaning": "Exponent of the on-resistance over temperature. Larger: more loss in a hot chip.",
+      "source": "typical"
+    },
+    "VSD": {"value": 1.8, "unit": "V", "meaning": "Voltage in reverse direction during the dead time.", "source": "typical"},
+    "t_dead": {"value": 2e-08, "unit": "s", "meaning": "Dead time for each switching event.", "source": "typical"},
+    "Eon": {"value": 1.2e-05, "unit": "J", "meaning": "Turn-on energy at V_ref, I_ref and T_ref.", "source": "typical"},
+    "Eoff": {"value": 8e-06, "unit": "J", "meaning": "Turn-off energy at V_ref, I_ref and T_ref.", "source": "typical"},
+    "Erec": {
+      "value": 0.0,
+      "unit": "J",
+      "meaning": "Recovery energy of the diode at V_ref, I_ref and T_ref.",
+      "source": "typical"
+    },
+    "V_ref": {"value": 48, "unit": "V", "meaning": "Test voltage of the switching energies.", "source": "typical"},
+    "I_ref": {"value": 30, "unit": "A", "meaning": "Test current of the switching energies.", "source": "typical"},
+    "T_ref": {"value": 25, "unit": "°C", "meaning": "Temperature that belongs to the loss values.", "source": "typical"},
+    "Kv": {"value": 1.3, "unit": "-", "meaning": "Exponent of Eon and Eoff over the voltage.", "source": "typical"},
+    "Ki": {"value": 1.0, "unit": "-", "meaning": "Exponent of Eon and Eoff over the current.", "source": "typical"},
+    "Kv_rec": {"value": 1.0, "unit": "-", "meaning": "Exponent of Erec over the voltage.", "source": "typical"},
+    "Ki_rec": {"value": 0.5, "unit": "-", "meaning": "Exponent of Erec over the current.", "source": "typical"},
+    "TcE": {
+      "value": 0.001,
+      "unit": "1/K",
+      "meaning": "Relative change of the switching energies for each kelvin.",
+      "source": "typical"
+    },
+    "Rth_jh": {
+      "value": 1.5,
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the junction to the heat sink, for one switch.",
+      "source": "typical"
+    }
+  }
+}

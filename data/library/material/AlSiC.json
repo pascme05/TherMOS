@@ -1,0 +1,19 @@
+{
+  "kind": "material",
+  "name": "AlSiC",
+  "group": "Metal",
+  "order": 8,
+  "quality": "typical",
+  "text": "baseplates matched to ceramics",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "k": {
+      "value": 180.0,
+      "unit": "W/(m K)",
+      "meaning": "Thermal conductivity. Larger: the heat passes more easily.",
+      "source": "literature"
+    },
+    "rho": {"value": 3000, "unit": "kg/m³", "meaning": "Density.", "source": "literature"},
+    "cp": {"value": 740, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "literature"}
+  }
+}

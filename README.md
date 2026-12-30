@@ -92,6 +92,10 @@ python start_gui.py                      # opens http://localhost:8501
 - **Operating modes:** one page per model family (RC, SS, SF, PO, PS, ML, DL, PI). Each page has the views
   workflow, parameters, inputs, theory, run and interactive results. The theory views of DL and PI draw the network
   architecture and the physics loss.
+- **Library:** ready parts (switches, power modules, PCBs, transformers, chips, cooling, materials) from `data/library`.
+  A part gives a quick thermal model or training data with one click. Own parts are saved next to them.
+- **Smaller model:** a tab of the results that builds smaller versions of a trained model and takes the smallest one
+  within the permitted error (start scripts: `setup['small'] = 1`).
 - **Study:** grid search, optimisation (built-in or Optuna) and forward feature selection on the validation data.
 - **Theory & Tools:**
   - power losses and thermal stack;
@@ -132,8 +136,9 @@ Since the toolkit is still under development there are several things that need 
 improved, are not yet implemented or lack verification with numerical models or measurements.
 In the following a list of know issues and limitations is provided:
 - Numerical discrepancies for default implementation for calculating Gth and Cth matrices for 2D POD method
-- Thermal structure function has convergence issues (should currently not be used)
-- Deep learning does not support sequence-to-sequence learning
+- Thermal structure function of the MATLAB version has convergence issues (should currently not be used)
+- Deep learning of the MATLAB version does not support sequence-to-sequence learning (the Python version does)
+- Part library: several values are typical values or estimates; every part file names its source and its quality
 
 
 # Usage
@@ -254,8 +259,7 @@ Dr. Pascal Schirmer, Dr.-Ing. Peter Schreivogel, Marcel Koenigseder
 
 ## Future Work
 The following aspects will be improved in future version:
-- 3D input files for the Proper Orthogonal Decomposition (POD)
-- Physics Informed Neural Networks (PINNs) for 1D and 2D problems
+- Export of the models as C code, FMU, PLECS or SPICE
 - Interface to Ansys
 
 

@@ -36,6 +36,8 @@ import streamlit as st
 
 from gui.core.style import table, SERIES, SEQ, TEMP, INK2, MUTED, show, line, fmt
 from gui.views.tools import _common as cm
+from gui.core.terms import tip
+from src.py.tools import partLib as pl
 from src.py.board.boardLib import BOARDS, BELOW, CHIPS, COOL, H_TOP, LAYER_MATS, VIA_FILL, layerProps, viaK
 from src.py.board.genBoard import genBoard
 from src.py.board.calcBoardMat import calcBoardMat
@@ -61,43 +63,26 @@ CHIPLIB_COLS = ['technology', 'die', 't die [mm]', 'w [mm]', 'l [mm]', 'die atta
 SEMI = ['Si', 'SiC (4H)', 'GaN']
 ATTACH = ['SAC305 solder', 'SnPb solder', 'High-Pb solder', 'Sintered Ag']
 VIA_MODES = {'none': 'No vias', 'chips': 'Under the chips', 'all': 'Whole board'}
-STAR = '★ '
 PCB_COLS = ['name', 'layer', 'x [mm]', 'y [mm]', 'w [mm]', 'l [mm]', 'P [W]']
 
 
 #######################################################################################################################
-# Library (config/gui/board_lib.json: custom chips and stack-ups)
+# Library (own chips and stack-ups are own parts in data/library/own)
 #######################################################################################################################
-def _lib_file():
-    from gui import adapter as A
-    return os.path.join(A.ROOT, 'config', 'gui', 'board_lib.json')
-
-
 def lib_load():
-    try:
-        with open(_lib_file(), 'r', encoding='utf-8') as f:
-            d = json.load(f)
-        return {'chips': d.get('chips', {}), 'stacks': d.get('stacks', {})}
-    except (OSError, ValueError):
-        return {'chips': {}, 'stacks': {}}
+    """Own chip technologies of the library: {name: values}."""
+    return {n: {**pl.flat(p), 'note': p['text']} for n, p in pl.load('chip').items() if p['own']}
 
 
-def lib_save(chips=None, stacks=None):
-    d = lib_load()
-    d['chips'].update(chips or {})
-    d['stacks'].update(stacks or {})
-    os.makedirs(os.path.dirname(_lib_file()), exist_ok=True)
-    with open(_lib_file(), 'w', encoding='utf-8') as f:
-        json.dump(d, f, indent=2, ensure_ascii=False)
+def lib_save(kind, name, group, values, text):
+    """Stores a chip or a stack-up as own part."""
+    pl.save({'kind': kind, 'name': name, 'group': group, 'order': 1000, 'quality': 'estimate', 'text': text or "Own part.",
+             'source': {'From': 'Board designer'}, 'values': {k: pl.value(kind, k, v, 'own value') for k, v in values.items()}})
 
 
 def _chip_lib():
-    """All chip technologies: built-in + custom (session, initialised from the library file)."""
-    return {**CHIPS, **st.session_state.get(f"{K}|chipLib", lib_load()['chips'])}
-
-
-def _presets():
-    return {**BOARDS, **{STAR + n: v for n, v in lib_load()['stacks'].items()}}
+    """All chip technologies: library + entries of this session."""
+    return {**CHIPS, **st.session_state.get(f"{K}|chipLib", {})}
 
 
 #######################################################################################################################
@@ -126,13 +111,13 @@ def _layout(view):
                       'period': float(40.0 if pd.isna(r['period [s]']) else r['period [s]']),
                       'alpha': float(t.get('alpha', 0.0)) if _nan(r.get('α [%/K]')) else float(r['α [%/K]']) / 100})
     board = s.get(f"{K}|tech", 'DBC Al₂O₃ (0.38 mm)')
-    custom = {n: v for n, v in s.get(f"{K}|chipLib", lib_load()['chips']).items()
+    custom = {n: v for n, v in s.get(f"{K}|chipLib", lib_load()).items()
               if n in {c['tech'] for c in chips}}
     vias = {'mode': s.get(f"{K}|vmode") or 'none', 'd': s.get(f"{K}|vd", 0.3), 'tpl': s.get(f"{K}|vtpl", 25.0),
             'pitch': s.get(f"{K}|vpitch", 1.0), 'fill': s.get(f"{K}|vfill", 'open (air)'),
             'margin': s.get(f"{K}|vmargin", 1.0)}
     return {'view': view, 'W': s.get(f"{K}|W", 60.0), 'L': s.get(f"{K}|L", 40.0), 'board': board,
-            'layers': s.get(f"{K}|layers") or _presets().get(board, BOARDS['DBC Al₂O₃ (0.38 mm)']),
+            'layers': s.get(f"{K}|layers") or BOARDS.get(board, BOARDS['DBC Al₂O₃ (0.38 mm)']),
             'h': s.get(f"{K}|h", 5000.0), 'hTop': s.get(f"{K}|hTop", H_TOP), 'Ta': s.get(f"{K}|Ta", 25.0),
             'dx': s.get(f"{K}|dx", 1.0), 'yCut': s.get(f"{K}|yCut", 15.0), 'chips': chips, 'chipLib': custom,
             'vias': vias, 'below': s.get(f"{K}|below") or [],
@@ -343,25 +328,25 @@ def board_inputs():
     cm.section(1, "Board and cooling", "Board technology (stack-up from the material library), size, cooling of the "
                                         "bottom side and ambient temperature.", divider=False)
     c = st.columns(4)
-    pre = _presets()
+    pre = BOARDS
     tech = c[0].selectbox("Board technology", list(pre), index=list(pre).index('DBC Al₂O₃ (0.38 mm)'),
-                          key=f"{K}|tech", help="Preset of the layer stack-up (top → bottom). It fills the stack-up "
-                                                "table below, which can be edited. ★: stack-ups from your library.")
-    cm.num(c[1], "Width W (mm)", 60.0, 'board|W', min_value=5.0, max_value=500.0, step=5.0)
-    cm.num(c[2], "Length L (mm)", 40.0, 'board|L', min_value=5.0, max_value=500.0, step=5.0)
-    cm.num(c[3], "Ambient / coolant T_a (°C)", 25.0, 'board|Ta', min_value=-40.0, max_value=150.0)
+                          key=f"{K}|tech", help=tip("Board technology"))
+    cm.num(c[1], "Width W (mm)", 60.0, 'board|W', min_value=5.0, max_value=500.0, step=5.0, help=tip("Width W (mm)"))
+    cm.num(c[2], "Length L (mm)", 40.0, 'board|L', min_value=5.0, max_value=500.0, step=5.0, help=tip("Length L (mm)"))
+    cm.num(c[3], "Ambient / coolant T_a (°C)", 25.0, 'board|Ta', min_value=-40.0, max_value=150.0,
+           help=tip("Ambient / coolant T_a (°C)"))
     c = st.columns(4)
     cool = c[0].selectbox("Cooling of the bottom side", list(COOL), index=list(COOL).index(
-        'Liquid cold plate (via grease)'), key=f"{K}|cool", help="Typical heat transfer coefficients (toolData).")
+        'Liquid cold plate (via grease)'), key=f"{K}|cool", help=tip("Cooling of the bottom side"))
     if st.session_state.get(f"{K}|cool_last") != cool:                       # the preset sets h, the user may edit
         st.session_state[f"{K}|h"] = float(COOL[cool])
         st.session_state[f"{K}|cool_last"] = cool
-    c[1].number_input("h bottom (W/m²K)", min_value=0.1, key=f"{K}|h", format='%g', help="Heat transfer "
-                      "coefficient of the cooling on the bottom of the board, or on the bottom of the last layer "
-                      "below the board (heat sink) if layers below are defined.")
-    cm.num(c[2], "h top (W/m²K)", H_TOP, 'board|hTop', min_value=0.0, help="Natural convection on the top side.")
+    c[1].number_input("h bottom (W/m²K)", min_value=0.1, key=f"{K}|h", format='%g', help="Heat transfer to the "
+                      "coolant at the bottom of the board. If you define layers below the board, it is the bottom of the last "
+                      "layer. A larger value cools better.")
+    cm.num(c[2], "h top (W/m²K)", H_TOP, 'board|hTop', min_value=0.0, help=tip("h top (W/m²K)"))
     cm.num(c[3], "Grid spacing dx (mm)", 1.0, 'board|dx', min_value=0.1, max_value=10.0, step=0.25,
-           help="Node spacing of the finite-volume grid (dx = dy). Chips should span at least 3 nodes.")
+           help=tip("Grid spacing dx (mm)"))
     stack_inputs(tech, pre[tech])
     below_inputs()
     via_inputs()
@@ -408,7 +393,7 @@ def stack_inputs(tech, preset):
         tb = t.sum()
         Rz = float(np.sum(t / np.array([p[1] for p in props])))
         c = st.columns([1, 1, 1, 2], vertical_alignment='bottom')
-        c[0].metric("Thickness t_b", f"{fmt(tb * 1e3)} mm")
+        c[0].metric("Thickness t_b", f"{fmt(tb * 1e3)} mm", help=tip("Thickness t_b"))
         c[1].metric("k_eff in-plane", f"{fmt(np.sum([p[0] * ti for p, ti in zip(props, t)]) / tb)} W/mK",
                     help="Thickness-weighted in-plane conductivity Σ k_xy,l t_l / t_b (spreading).")
         c[2].metric("R_z through (K·mm²/W)", f"{fmt(Rz * 1e6)}", help="Σ t_l / k_z,l: resistance of 1 mm² of board "
@@ -419,10 +404,11 @@ def stack_inputs(tech, preset):
                 s[f"{K}|stackver"] = ver + 1
                 st.rerun()
             with b[1].popover("Save to library", icon=':material/bookmark_add:', width='stretch'):
-                nm = st.text_input("Name of the stack-up", tech.replace(STAR, '') + ' (custom)', key=f"{K}|stackname")
+                nm = st.text_input("Name of the stack-up", tech + ' (own)', key=f"{K}|stackname",
+                                   help=tip("Name of the stack-up"))
                 if st.button("Save", key=f"{K}|stacksave", icon=':material/save:') and nm.strip():
-                    lib_save(stacks={nm.strip(): layers})
-                    st.toast(f"Stack-up '{nm.strip()}' saved to config/gui/board_lib.json", icon=':material/check:')
+                    lib_save('pcb', nm.strip(), 'Own', {'layers': layers}, f"Own stack-up, made from {tech}.")
+                    st.toast(f"Stack-up '{nm.strip()}' saved to the library", icon=':material/check:')
         with st.expander("Layer properties (computed)", icon=':material/calculate:'):
             table(pd.DataFrame([{'layer': l['layer'], 'material': l['mat'], 't (µm)': l['t'] * 1e3,
                                  'k_xy (W/mK)': p[0], 'k_z (W/mK)': p[1], 'ρ (kg/m³)': p[2], 'c (J/kgK)': p[3],
@@ -441,8 +427,7 @@ def below_inputs():
                     "sink / housing; the cooling h acts on the bottom of the last layer)")
         c = st.columns([2, 1], vertical_alignment='bottom')
         pre = c[0].selectbox("Preset", list(BELOW), index=0, key=f"{K}|belowpre",
-                             help="Fills the table, which can be edited. 'none': the cooling acts directly on the "
-                                  "bottom of the board.")
+                             help=tip("Preset"))
         ver = s.get(f"{K}|belowver", 0)
         if c[1].button("Reset to preset", icon=':material/restart_alt:', key=f"{K}|belowreset", width='stretch'):
             s[f"{K}|belowver"] = ver + 1
@@ -489,19 +474,19 @@ def via_inputs():
     with cm.group():
         st.markdown("**:material/blur_on: Thermal vias** (averaged over the via array, through the FR4 layers)")
         mode = st.segmented_control("Vias", list(VIA_MODES), format_func=VIA_MODES.get, default='none',
-                                      key=f"{K}|vmode", help="Under the chips: footprint of every chip plus the "
-                                      "margin. Whole board: the via array covers the board.") or 'none'
+                                      key=f"{K}|vmode", help=tip("Vias")) or 'none'
         on = mode != 'none'
         c = st.columns([1, 1, 1, 1.4, 1])
         c = [None] + c                                                # keep the indices of the inputs below
-        cm.num(c[1], "Drill d (mm)", 0.3, 'board|vd', min_value=0.05, max_value=2.0, step=0.05, disabled=not on)
-        cm.num(c[2], "Plating (µm)", 25.0, 'board|vtpl', min_value=5.0, max_value=100.0, step=5.0, disabled=not on)
+        cm.num(c[1], "Drill d (mm)", 0.3, 'board|vd', min_value=0.05, max_value=2.0, step=0.05, disabled=not on,
+               help=tip("Drill d (mm)"))
+        cm.num(c[2], "Plating (µm)", 25.0, 'board|vtpl', min_value=5.0, max_value=100.0, step=5.0, disabled=not on,
+               help=tip("Plating (µm)"))
         cm.num(c[3], "Pitch (mm)", 1.0, 'board|vpitch', min_value=0.2, max_value=10.0, step=0.1, disabled=not on,
-               help="Distance of the vias in a square array.")
-        c[4].selectbox("Fill", list(VIA_FILL), key=f"{K}|vfill", disabled=not on, help="Open vias conduct only "
-                       "through the copper barrel; filled vias also through the filling.")
+               help=tip("Pitch (mm)"))
+        c[4].selectbox("Fill", list(VIA_FILL), key=f"{K}|vfill", disabled=not on, help=tip("Fill"))
         cm.num(c[5], "Margin (mm)", 1.0, 'board|vmargin', min_value=0.0, max_value=20.0, disabled=not on or mode != 'chips',
-               help="Extension of the via region beyond the chip footprint.")
+               help=tip("Margin (mm)"))
         if on:
             v = {'d': s[f"{K}|vd"], 'tpl': s[f"{K}|vtpl"], 'pitch': s[f"{K}|vpitch"], 'fill': s[f"{K}|vfill"]}
             if v['d'] >= v['pitch']:
@@ -526,8 +511,8 @@ def pcb_inputs():
     with cm.group():
         c = st.columns([2, 3], vertical_alignment='center')
         on = c[0].toggle("**:material/bolt: Additional losses in the board**", key=f"{K}|pcbOn",
-                         help="Losses that are not in the chips: conduction losses of the copper traces and planes "
-                              "(I²R), shunts, gate drivers, passives. They heat the board directly.")
+                         help="Losses outside the chips, for example in copper "
+                     "traces, shunts and gate drivers. They heat the board directly.")
         c[1].caption("One row per region: layer of the stack-up, centre x, y, size w × l (empty or 0 = whole board) "
                      "and loss P. The loss is constant over the run and spread uniformly over the volume of the "
                      "region in that layer." if on else "Off: only the chips are heat sources.")
@@ -581,7 +566,8 @@ def layout_view():
         c = st.columns([3, 2], vertical_alignment='bottom')
         c[0].markdown("**:material/developer_board: Layout** — top view and cross-section; the dashed line in the top "
                       "view marks the cut.")
-        cm.num(c[1], "Cut of the cross-section y (mm)", 15.0, 'board|yCut', min_value=0.0, max_value=float(lay['L']))
+        cm.num(c[1], "Cut of the cross-section y (mm)", 15.0, 'board|yCut', min_value=0.0, max_value=float(lay['L']),
+               help=tip("Cut of the cross-section y (mm)"))
         c = st.columns(2)
         with c[0]:
             show(_top_fig(lay), height=480, key=f"{K}|topfig")
@@ -601,10 +587,10 @@ def chip_inputs():
         df0 = pd.DataFrame(DEFAULT_CHIPS, columns=CHIP_COLS)
     with cm.group():
         c = st.columns([2, 1, 1, 1, 1], vertical_alignment='bottom')
-        nt = c[0].selectbox("Add a chip", list(lib), key=f"{K}|addtech", help="Technology of the new chip.")
-        ax = cm.num(c[1], "x (mm)", 10.0, 'board|addx', min_value=0.0)
-        ay = cm.num(c[2], "y (mm)", 10.0, 'board|addy', min_value=0.0)
-        ap = cm.num(c[3], "P (W)", float(lib[nt]['P']), f'board|addp|{nt}', min_value=0.0)
+        nt = c[0].selectbox("Add a chip", list(lib), key=f"{K}|addtech", help=tip("Add a chip"))
+        ax = cm.num(c[1], "x (mm)", 10.0, 'board|addx', min_value=0.0, help=tip("x (mm)"))
+        ay = cm.num(c[2], "y (mm)", 10.0, 'board|addy', min_value=0.0, help=tip("y (mm)"))
+        ap = cm.num(c[3], "P (W)", float(lib[nt]['P']), f'board|addp|{nt}', min_value=0.0, help=tip("P (W)"))
         if c[4].button("Add chip", icon=':material/add_circle:', key=f"{K}|add", width='stretch'):
             cur = s.get(f"{K}|chips_df", df0)
             pre = ''.join(w[0] for w in nt.split()[-1:]).upper() or 'C'
@@ -649,9 +635,7 @@ def mission_inputs(chips):
     with cm.group():
         c = st.columns([2, 3])
         mode = c[0].segmented_control("Load", ['Chip profiles', 'Mission profile'], default='Chip profiles',
-                                      key=f"{K}|loadMode", help="Chip profiles: profile and period of the chip table. "
-                                      "Mission profile: a sequence of operating segments (e.g. a drive cycle) "
-                                      "for all chips.") or 'Chip profiles'
+                                      key=f"{K}|loadMode", help=tip("Load")) or 'Chip profiles'
         if mode != 'Mission profile':
             c[1].caption("The losses follow the profile column of the chip table.")
             return
@@ -662,9 +646,9 @@ def mission_inputs(chips):
         files = sorted(f[:-4] for f in os.listdir(MIS_DIR) if f.endswith('.csv'))
         c = st.columns([2, 2, 1], vertical_alignment='bottom')
         name = c[0].selectbox("Sequence file", files, index=files.index('example_driveCycle') if
-                              'example_driveCycle' in files else 0, key=f"{K}|misfile")
-        up = c[1].file_uploader("or upload a CSV", type=['csv'], key=f"{K}|misup")
-        rept = cm.num(c[2], "Repeat", 1, 'board|misrep', format='%d', min_value=1, max_value=100)
+                              'example_driveCycle' in files else 0, key=f"{K}|misfile", help=tip("Sequence file"))
+        up = c[1].file_uploader("or upload a CSV", type=['csv'], key=f"{K}|misup", help=tip("or upload a CSV"))
+        rept = cm.num(c[2], "Repeat", 1, 'board|misrep', format='%d', min_value=1, max_value=100, help=tip("Repeat"))
         try:
             df0 = pd.read_csv(up) if up is not None else pd.read_csv(os.path.join(MIS_DIR, f"{name}.csv"))
         except Exception as e:
@@ -701,7 +685,8 @@ def mission_inputs(chips):
         show(fig, height=260, key=f"{K}|misfig", info="**Mission profile** of the chips: the simulation runs over "
              "the whole (repeated) sequence.")
         c = st.columns([2, 1], vertical_alignment='bottom')
-        nm = c[0].text_input("Save the sequence as", name if up is None else up.name[:-4], key=f"{K}|misname")
+        nm = c[0].text_input("Save the sequence as", name if up is None else up.name[:-4], key=f"{K}|misname",
+                             help=tip("Save the sequence as"))
         if c[1].button("Save", icon=':material/save:', key=f"{K}|missave", width='stretch') and nm.strip():
             df.to_csv(os.path.join(MIS_DIR, f"{nm.strip().replace(' ', '_')}.csv"), index=False)
             st.toast(f"Saved {MIS_DIR}/{nm.strip()}.csv", icon=':material/check:')
@@ -713,8 +698,8 @@ def chip_lib_editor():
     """Own chip technologies (session + library file)."""
     s = st.session_state
     st.markdown("**Own technologies** — add rows; they can be used in the chip table right away and saved to the "
-                "library (config/gui/board_lib.json).")
-    own = s.get(f"{K}|chipLib", lib_load()['chips'])
+                "library.")
+    own = s.get(f"{K}|chipLib", lib_load())
     df0 = pd.DataFrame([[n, c['mat'], c['t'], c['w'], c['l'], c['attach'], c['t_att'], c['P'], c['Tjmax'],
                          c.get('note', '')] for n, c in own.items()], columns=CHIPLIB_COLS)
     if df0.empty:
@@ -723,9 +708,9 @@ def chip_lib_editor():
     df = st.data_editor(df0, key=f"{K}|chiplib", num_rows='dynamic', hide_index=True, width='stretch', column_config={
         'die': st.column_config.SelectboxColumn('die', options=SEMI, required=True),
         'die attach': st.column_config.SelectboxColumn('die attach', options=ATTACH, required=True)})
-    lib = {}
+    lib, builtin = {}, [n for n, p in pl.load('chip').items() if not p['own']]
     for _, r in df.iterrows():
-        if _nan(r['technology']) or str(r['technology']).strip() in CHIPS or any(
+        if _nan(r['technology']) or str(r['technology']).strip() in builtin or any(
                 _nan(r[k]) for k in CHIPLIB_COLS[1:9]):
             continue
         lib[str(r['technology']).strip()] = dict(mat=r['die'], t=float(r['t die [mm]']), w=float(r['w [mm]']),
@@ -737,8 +722,9 @@ def chip_lib_editor():
         s[f"{K}|chipLib"] = lib
         st.rerun()
     if st.button("Save own technologies to the library", icon=':material/bookmark_add:', key=f"{K}|chipsave"):
-        lib_save(chips=lib)
-        st.toast(f"{len(lib)} chip technologies saved to config/gui/board_lib.json", icon=':material/check:')
+        for n, c in lib.items():
+            lib_save('chip', n, c['mat'], {k: v for k, v in c.items() if k != 'note'}, c['note'])
+        st.toast(f"{len(lib)} chip technologies saved to the library", icon=':material/check:')
 
 
 def simulation():
@@ -750,14 +736,13 @@ def simulation():
     s = st.session_state
     mis = s.get(f"{K}|mission") if s.get(f"{K}|loadMode") == 'Mission profile' else None
     cm.num(c[0], "Duration t_end (s)", 200.0, 'board|tEnd', min_value=1.0, max_value=1e5,
-           disabled=mis is not None, help="With a mission profile the duration is the length of the sequence.")
-    cm.num(c[1], "Sampling time T_s (s)", 1.0, 'board|Ts', min_value=1e-3, max_value=100.0)
+           disabled=mis is not None, help=tip("Duration t_end (s)"))
+    cm.num(c[1], "Sampling time T_s (s)", 1.0, 'board|Ts', min_value=1e-3, max_value=100.0,
+           help=tip("Sampling time T_s (s)"))
     cm.num(c[2], "Sub-steps per T_s", 2, 'board|nSub', format='%d', min_value=1, max_value=50,
-           help="Implicit Euler steps per sampling period (accuracy of fast transients).")
-    c[3].toggle("Re-run on changes", key=f"{K}|auto", help="Simulate again whenever an input changes.")
-    cpl_on = st.toggle("Electro-thermal coupling", key=f"{K}|cpl", help="The losses of every chip rise linearly "
-                       "with its junction temperature, P = P₀·(1 + α·(T_j − 25 °C)) with α of the chip table (column "
-                       "α). Off: the losses are independent of the temperature (linear thermal model).")
+           help=tip("Sub-steps per T_s"))
+    c[3].toggle("Re-run on changes", key=f"{K}|auto", help=tip("Re-run on changes"))
+    cpl_on = st.toggle("Electro-thermal coupling", key=f"{K}|cpl", help=tip("Electro-thermal coupling"))
     lay = _layout('xz')
     tEnd, Ts, nSub = s[f"{cm.KEY}|board|tEnd"], s[f"{cm.KEY}|board|Ts"], s[f"{cm.KEY}|board|nSub"]
     if mis is not None:
@@ -813,7 +798,7 @@ def _view_inputs(D, key):
     """View (top / cross-section) and the row of the top view; returns [view, row]."""
     c = st.columns([2, 2, 3])
     v = c[0].segmented_control("View", ['Top view (x-y)', 'Cross-section (x-z)'], default='Top view (x-y)',
-                               key=f"{K}|view", help="Two views of the same 3D result.") or 'Top view (x-y)'
+                               key=f"{K}|view", help=tip("View", "3d")) or 'Top view (x-y)'
     view = 'xy' if v.startswith('Top') else 'xz'
     names = D['rowName']
     opts = list(range(len(names)))[::-1]
@@ -821,8 +806,7 @@ def _view_inputs(D, key):
                f"{names[r]} ({'below the board' if r < D['nBelow'] else 'board'})") for r in opts}
     row = c[1].selectbox("Layer of the top view", opts, index=opts.index(D['nBoard'] - 1), key=f"{K}|row",
                          format_func=lambda r: lab[r], disabled=view != 'xy',
-                         help="Row of the stack shown in the top view: the dies (only under the chips), the top "
-                              "copper, any inner layer, or the layers below the board (e.g. the heat sink).")
+                         help=tip("Layer of the top view"))
     c[2].caption(f"Cross-section at y = {fmt(D['yCut'] * 1e3)} mm (Layout › cut). z not to scale: every layer "
                  f"gets its own rows.")
     return [view, row]
@@ -863,7 +847,7 @@ def results(res):
         show(_heat(Fs[0], x, y, '°C', 'Steady-state temperature', equal=xy, scale=TEMP),
              height=430 if xy else 330, key=f"{K}|ss")
     with tabs[1]:
-        i = st.slider("Time step", 0, len(t) - 1, len(t) - 1, key=f"{K}|tsl")
+        i = st.slider("Time step", 0, len(t) - 1, len(t) - 1, key=f"{K}|tsl", help=tip("Time step"))
         st.caption(f"t = {fmt(t[i])} s")
         show(_heat(F[i], x, y, '°C', f"Temperature at t = {fmt(t[i])} s", equal=xy, zlim=lim),
              height=430 if xy else 330, key=f"{K}|tr")
@@ -970,11 +954,7 @@ def characterisation(res):
     Rhot = np.array([[TH[B[:, i], j].max() for j in range(M)] for i in range(M)])
     Ravg = Bp.T @ TH                                                     # die average (Bp: weights, Σ = 1)
     tjdef = st.segmented_control("Junction temperature", ['Die average', 'Hottest cell'], default='Die average',
-                                 key=f"{K}|tjdef", help="Die average (virtual junction temperature T_vj, as in "
-                                 "datasheets): linear in the losses, so R_th matrix and Cauer network superpose "
-                                 "exactly. Hottest cell: the hot spot of the die; it moves with the load distribution "
-                                 "(max of a sum ≠ sum of the maxima), so superposition over-estimates it when "
-                                 "several chips are loaded.") or 'Die average'
+                                 key=f"{K}|tjdef", help=tip("Junction temperature")) or 'Die average'
     Rth = Ravg if tjdef == 'Die average' else Rhot
     bot = np.array([float(D['gBot'] @ TH[:, j]) for j in range(M)])        # share of 1 W leaving through the bottom
     c = st.columns([3, 2])
@@ -1015,8 +995,7 @@ def characterisation(res):
     run = cc[0].button("Run step responses", icon=':material/stairs:', key=f"{K}|steprun",
                        help="One simulation per chip with a 1 W step (the others off) from 10⁻⁵·t_end to 5× the "
                             "slowest time constant on log-spaced times. The snapshots also train the POD model below.")
-    Nr = int(cc[1].selectbox("Stages per chip", [1, 2, 3, 4], index=2, key=f"{K}|Nr", help="RC stages of the "
-                             "network per chip (1: one node per chip = R_th/C_th matrix form)."))
+    Nr = int(cc[1].selectbox("Stages per chip", [1, 2, 3, 4], index=2, key=f"{K}|Nr", help=tip("Stages per chip")))
     cc[2].caption(f"Slowest time constant τ_max = {fmt(tauMax)} s → {M} runs up to {fmt(tStep)} s"
                   + (f", expected ≈ {fmt(rate * D['N3'] * nT * M * 1.3)} s." if rate else "."))
     if run:
@@ -1189,16 +1168,15 @@ def predict(res, rom, net):
     os.makedirs(MIS_DIR, exist_ok=True)
     files = sorted(f[:-4] for f in os.listdir(MIS_DIR) if f.endswith('.csv'))
     c = st.columns([2, 2, 1, 1], vertical_alignment='bottom')
-    name = c[0].selectbox("Mission profile", files, key=f"{K}|prfile", help="Sequence file of data/board/mission "
-                          "(create or edit sequences under *Load › Mission profile* in section 2).")
-    up = c[1].file_uploader("or upload a CSV", type=['csv'], key=f"{K}|prup")
-    rept = cm.num(c[2], "Repeat", 1, 'board|prrep', format='%d', min_value=1, max_value=1000)
+    name = c[0].selectbox("Mission profile", files, key=f"{K}|prfile", help=tip("Mission profile"))
+    up = c[1].file_uploader("or upload a CSV", type=['csv'], key=f"{K}|prup", help=tip("or upload a CSV"))
+    rept = cm.num(c[2], "Repeat", 1, 'board|prrep', format='%d', min_value=1, max_value=1000, help=tip("Repeat"))
     Ts0 = float(res['t'][1] - res['t'][0]) if len(res['t']) > 1 else 1.0
-    Ts = cm.num(c[3], "T_s (s)", Ts0, 'board|prTs', min_value=1e-3, max_value=100.0)
+    Ts = cm.num(c[3], "T_s (s)", Ts0, 'board|prTs', min_value=1e-3, max_value=100.0, help=tip("T_s (s)"))
     opts = ['POD model'] + (['Cauer network'] if net is not None else [])
     c = st.columns([2, 3], vertical_alignment='center')
     mdl = c[0].segmented_control("Models", opts, default=opts, selection_mode='multi',
-                                 key=f"{K}|prmdl|{len(opts)}") or []
+                                 key=f"{K}|prmdl|{len(opts)}", help=tip("Models")) or []
     c[1].caption(f"POD: K = {rom['K']} modes (section 5) · Cauer: "
                  + (f"{net['Nr']} stage(s) per chip (section 4)" if net is not None else "run the step responses in "
                  "section 4 first") + " · electro-thermal coupling: " + ("on" if res.get('cpl') is not None else "off")
@@ -1297,9 +1275,7 @@ def pod(res, stp=None):
     src = st.segmented_control("Training snapshots", ['Step responses', 'This run'],
                                default=None if f"{K}|podsrc" in st.session_state else
                                ('Step responses' if stp is not None else 'This run'), key=f"{K}|podsrc",
-                               help="Step responses: train on the 1 W steps of every chip (section 4) and test on "
-                                    "the loads of this run — a real test of the reduced model. This run: train and "
-                                    "test on the same data.") or 'This run'
+                               help=tip("Training snapshots")) or 'This run'
     if src == 'Step responses' and stp is None:
         st.info("Run the step responses in section 4 first; the run itself is used meanwhile.", icon=':material/info:')
         src = 'This run'
@@ -1309,7 +1285,7 @@ def pod(res, stp=None):
         snap = np.vstack([snap, spl.spsolve(res['G'].tocsc(), res['q']) + lay['Ta']])
     Kmax = int(min(30, len(snap)))
     c = st.columns([1, 3])
-    Kr = c[0].slider("Modes K", 1, Kmax, min(5, Kmax), key=f"{K}|K")
+    Kr = c[0].slider("Modes K", 1, Kmax, min(5, Kmax), key=f"{K}|K", help=tip("Modes K"))
     rom = romBoard(res['C'], res['G'], res['Bp'], snap, lay['Ta'], Kr)
     t0 = time.perf_counter()
     Tr = simRom(rom, res['P'], t[1] - t[0] if len(t) > 1 else 1.0, lay['Ta'], res['nSub'], cpl=res.get('cpl'),
@@ -1319,10 +1295,11 @@ def pod(res, stp=None):
     rise = max(T.max() - lay['Ta'], 1e-9)
     c[0].caption(f"Trained on: **{src.lower()}** · tested on: the loads of this run"
                  + (" (mission profile)" if st.session_state.get(f"{K}|loadMode") == 'Mission profile' else ""))
-    c[0].metric("Captured energy E_K", f"{100 * rom['E'][Kr - 1]:.4f} %")
-    c[0].metric("Max. error", f"{fmt(err.max())} K", f"{100 * err.max() / rise:.2f} % of the rise", delta_color='off')
+    c[0].metric("Captured energy E_K", f"{100 * rom['E'][Kr - 1]:.4f} %", help=tip("Captured energy E_K"))
+    c[0].metric("Max. error", f"{fmt(err.max())} K", f"{100 * err.max() / rise:.2f} % of the rise", delta_color='off',
+                help=tip("Max. error"))
     c[0].metric("Unknowns", f"{Kr} instead of {D['N3']:,}", f"{fmt(res['time'] / max(tr, 1e-9))}× faster",
-                delta_color='off')
+                delta_color='off', help=tip("Unknowns"))
     with c[1]:
         tabs = cm.tabs(["Energy", "Mode shapes", "Error over time"])
         with tabs[0]:
@@ -1335,7 +1312,7 @@ def pod(res, stp=None):
                               yaxis2=dict(title='E_K', overlaying='y', side='right', range=[0, 1.02]))
             show(fig, key=f"{K}|en")
         with tabs[1]:
-            k = st.slider("Mode", 1, Kr, 1, key=f"{K}|mode")
+            k = st.slider("Mode", 1, Kr, 1, key=f"{K}|mode", help=tip("Mode", "pattern"))
             view, row = ('xy' if (st.session_state.get(f"{K}|view") or 'Top').startswith('Top') else 'xz'), \
                 st.session_state.get(f"{K}|row")
             [Fm, x, y, _] = _disp(D, rom['Phi'][:, k - 1], view, row)
@@ -1365,10 +1342,11 @@ def export(res):
                                        "test data (the designed profiles) in the 2D format of TherMOS, plus a ready-"
                                        "made config for the PO mode (pure Galerkin projection, protocol 2).")
     c = st.columns([2, 1, 1, 1], vertical_alignment='bottom')
-    name = c[0].text_input("Board name", 'myBoard', key=f"{K}|name", help="data/board/<name>_train.mat, "
-                           "<name>_test.mat and config/gui/board_<name>.json").strip().replace(' ', '_')
-    cm.num(c[1], "Training duration (s)", 2 * float(res['t'][-1]), 'board|tTrain', min_value=1.0)
-    cm.num(c[2], "Modes K of the config", 8, 'board|Kexp', format='%d', min_value=1, max_value=50)
+    name = c[0].text_input("Board name", 'myBoard', key=f"{K}|name", help=tip("Board name")).strip().replace(' ', '_')
+    cm.num(c[1], "Training duration (s)", 2 * float(res['t'][-1]), 'board|tTrain', min_value=1.0,
+           help=tip("Training duration (s)"))
+    cm.num(c[2], "Modes K of the config", 8, 'board|Kexp', format='%d', min_value=1, max_value=50,
+           help=tip("Modes K of the config"))
     go_ = c[3].button("Export", icon=':material/save:', key=f"{K}|exp", width='stretch')
     if go_ and name:
         from gui.core import config as conf
@@ -1447,15 +1425,15 @@ def export_pinn(res, net):
     names = [c['name'] for c in D['chips']]
     M = len(names)
     c = st.columns([2, 1, 1, 1], vertical_alignment='bottom')
-    name = c[0].text_input("Data name", 'myBoard', key=f"{K}|pname", help="data/board/<name>_pinn.xlsx, "
-                           "<name>_pinn.json (network) and config/gui/board_<name>_PI.json").strip().replace(' ', '_')
+    name = c[0].text_input("Data name", 'myBoard', key=f"{K}|pname", help=tip("Data name")).strip().replace(' ', '_')
     cm.num(c[1], "Training profiles", 4, 'board|pN', format='%d', min_value=1, max_value=20,
-           help="Number of random training profiles (sheets train1, train2, …).")
-    cm.num(c[2], "Duration per profile (s)", float(res['t'][-1]), 'board|pT', min_value=1.0)
+           help=tip("Training profiles", "board"))
+    cm.num(c[2], "Duration per profile (s)", float(res['t'][-1]), 'board|pT', min_value=1.0,
+           help=tip("Duration per profile (s)"))
     go_ = c[3].button("Export PINN data", icon=':material/save:', key=f"{K}|pexp", width='stretch')
     if net is None:
         st.caption(":material/info: No R/C network fitted in section 4: the config uses the PINN without physics "
-                   "(phys = 0). Fit the network first to train with the Cauer physics.")
+                   "(*Physics of the network: None*). Fit the network first to train with the Cauer physics.")
     if go_ and name:
         from gui.core import config as conf
         from gui import adapter as A
@@ -1570,9 +1548,7 @@ def interpretation(res, Tj, rom, err):
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Board designer", "Place chips on a board, select the board and chip technologies and the cooling, "
-                                   "simulate the temperature field (top view or cross-section), build a POD reduced "
-                                   "model and export the data for the PO/PS modes.")
+    cm.page_head("Board designer", "Place chips on a board, see how hot they get, and make data for the models.")
     cm.question("How hot do the chips on my board get, how strongly do they heat each other, and how many POD modes "
                 "describe the temperature field?")
     board_inputs()

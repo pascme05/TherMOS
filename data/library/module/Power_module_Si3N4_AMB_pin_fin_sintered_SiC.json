@@ -1,0 +1,117 @@
+{
+  "kind": "module",
+  "name": "Power module, Si3N4 AMB pin-fin, sintered (SiC)",
+  "group": "Power module",
+  "order": 6,
+  "quality": "typical",
+  "text": "Automotive SiC traction module: sintered die on an active metal brazed Si3N4 substrate, sintered on a Cu pin-fin baseplate that is cooled directly by the coolant (no grease); h includes the pin-fin area enhancement. Case = bottom of the substrate; datasheets often give R_th,jf (junction → fluid), which includes the baseplate.",
+  "source": {"From": "Typical design", "Literature": "Wintrich 2015; JESD51-14; Lee 1995"},
+  "values": {
+    "picture": {"value": "pinfin", "unit": "", "meaning": "Picture that the page Thermal stack shows.", "source": "GUI"},
+    "chip": {
+      "value": {"material": "SiC (4H)", "t": 0.18, "A": 25.0},
+      "unit": "mm, mm²",
+      "meaning": "Chip: material, thickness t and area A. The heat enters at its top.",
+      "source": "typical design"
+    },
+    "inner": {
+      "value": [
+        {
+          "layer": "Die attach (sinter)",
+          "role": "attach",
+          "material": "Sintered Ag",
+          "t [mm]": 0.03,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 200.0,
+          "rho [kg/m³]": 8500,
+          "cp [J/kgK]": 235
+        },
+        {
+          "layer": "AMB Cu (top)",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 0.3,
+          "w [mm]": 20,
+          "l [mm]": 25,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "AMB ceramic",
+          "role": "iso",
+          "material": "Si3N4",
+          "t [mm]": 0.32,
+          "w [mm]": 22,
+          "l [mm]": 27,
+          "angle [°]": 45.0,
+          "k [W/mK]": 90.0,
+          "rho [kg/m³]": 3200,
+          "cp [J/kgK]": 680
+        },
+        {
+          "layer": "AMB Cu (bottom)",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 0.3,
+          "w [mm]": 20,
+          "l [mm]": 25,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "Substrate attach (sinter)",
+          "role": "attach",
+          "material": "Sintered Ag",
+          "t [mm]": 0.05,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 200.0,
+          "rho [kg/m³]": 8500,
+          "cp [J/kgK]": 235
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Inside the housing, from the chip to the case. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "outer": {
+      "value": [
+        {
+          "layer": "Cu pin-fin baseplate",
+          "role": "cooler",
+          "material": "Cu",
+          "t [mm]": 3.0,
+          "w [mm]": 50,
+          "l [mm]": 50,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Outside the housing, from the case to the coolant. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "h": {
+      "value": 15000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the last layer. Larger: colder chip.",
+      "source": "typical design"
+    },
+    "extra": {
+      "value": {},
+      "unit": "K/W, mm²",
+      "meaning": "Extra heat paths: R_jtop to the top of the housing, R_jpins to the pins.",
+      "source": "typical design"
+    },
+    "T_max": {"value": 175.0, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "typical"}
+  }
+}

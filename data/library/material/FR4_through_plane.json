@@ -1,0 +1,19 @@
+{
+  "kind": "material",
+  "name": "FR4 (through-plane)",
+  "group": "Board",
+  "order": 16,
+  "quality": "typical",
+  "text": "glass-epoxy laminate perpendicular to the layers",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "k": {
+      "value": 0.3,
+      "unit": "W/(m K)",
+      "meaning": "Thermal conductivity. Larger: the heat passes more easily.",
+      "source": "literature"
+    },
+    "rho": {"value": 1850, "unit": "kg/m³", "meaning": "Density.", "source": "literature"},
+    "cp": {"value": 1100, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "literature"}
+  }
+}

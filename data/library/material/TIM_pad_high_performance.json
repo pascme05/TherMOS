@@ -1,0 +1,19 @@
+{
+  "kind": "material",
+  "name": "TIM pad (high performance)",
+  "group": "TIM",
+  "order": 26,
+  "quality": "typical",
+  "text": "filled silicone pad 5–12 W/(m K) (estimate)",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "k": {
+      "value": 6.0,
+      "unit": "W/(m K)",
+      "meaning": "Thermal conductivity. Larger: the heat passes more easily.",
+      "source": "literature"
+    },
+    "rho": {"value": 3200, "unit": "kg/m³", "meaning": "Density.", "source": "literature"},
+    "cp": {"value": 1000, "unit": "J/(kg K)", "meaning": "Specific heat capacity.", "source": "literature"}
+  }
+}

@@ -298,7 +298,8 @@ def pinnFit(data, val, para, setup, legacy=0):
     if x0:
         mu, sd = np.concatenate([mu, np.zeros(M)]), np.concatenate([sd, np.ones(M)])
         print("INFO: Initial state as input: measured temperature rise at the start of every window (M = %d)" % M)
-    body = dlNet(sel, F + (M if x0 else 0), ph['n'], 0, mu, sd, arch=arch)
+    body = setup.get('_net')                                            # network of the step compress
+    body = dlNet(sel, F + (M if x0 else 0), ph['n'], 0, mu, sd, arch=arch) if body is None else body
     net = pinnNet(body, ph['O'], dT, aff, ref, x0).to(dev)
     opt = torch.optim.Adam(net.parameters(), lr=lr)
     lrStep, lrMode, lrPer, lrFac = lrSchedule(dl, lr)

@@ -1,0 +1,96 @@
+{
+  "kind": "switch",
+  "name": "STPS3L60",
+  "group": "Schottky diode",
+  "order": 34,
+  "quality": "datasheet",
+  "text": "60 V / 3 A Schottky diode in the housing SMB.",
+  "source": {
+    "Maker": "STMicroelectronics",
+    "Datasheet": "https://www.st.com/resource/en/datasheet/stps3l60.pdf",
+    "From": "PyPowerSim, para/Swi/STPS3L60.json",
+    "Author": "Pascal Schirmer",
+    "Date": "2026-12-29",
+    "Licence": "MIT, copied into TherMOS by the author of PyPowerSim",
+    "Notes": "Vfd and RonD form the loss equation of the datasheet, P = Vfd · I_mean + RonD · I_rms². It holds for maximum values at Tj = 125 °C (Tref). aVfd follows from the maximum forward voltage at 25 °C and 125 °C. The leakage current is not part of the converter model. Rth_JA and Cth_JA hold the branches of a Foster network. The fast branches follow the chart of the datasheet (junction to ambient) and, below its first point, the square root of time. Rth_JA with 5 cm² of 35 µm copper under each lead."
+  },
+  "values": {
+    "type": {
+      "value": "Diode",
+      "unit": "",
+      "meaning": "Loss model: IGBT = threshold voltage and resistance, MOSFET = resistance, Diode = diode only.",
+      "source": "datasheet"
+    },
+    "package": {"value": "SMB", "unit": "", "meaning": "Housing of the part.", "source": "datasheet"},
+    "V_rated": {"value": 60, "unit": "V", "meaning": "Largest voltage that the switch can block.", "source": "datasheet"},
+    "I_rated": {"value": 3, "unit": "A", "meaning": "Largest continuous current.", "source": "datasheet"},
+    "T_max": {"value": 150, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "datasheet"},
+    "VF0": {"value": 0.44, "unit": "V", "meaning": "Threshold voltage of the diode at T_ref.", "source": "datasheet"},
+    "rF": {"value": 0.05, "unit": "Ω", "meaning": "Resistance of the diode at T_ref.", "source": "datasheet"},
+    "dVF0": {
+      "value": -0.0003,
+      "unit": "V/K",
+      "meaning": "Change of VF0 for each kelvin.",
+      "source": "calculated from two temperatures"
+    },
+    "drF": {"value": 0.0, "unit": "Ω/K", "meaning": "Change of rF for each kelvin.", "source": "not given"},
+    "T_ref": {"value": 125.0, "unit": "°C", "meaning": "Temperature that belongs to the loss values.", "source": "datasheet"},
+    "Z_T": {
+      "value": {
+        "R": [
+          0.003124,
+          0.001711,
+          0.004232,
+          0.006575,
+          0.01284,
+          0.02096,
+          0.04118,
+          0.06366,
+          0.1387,
+          0.1766,
+          0.5058,
+          0.4119,
+          1.608,
+          2.802,
+          3.561,
+          4.967,
+          9.317,
+          12.7,
+          34.36,
+          4.288
+        ],
+        "tau": [
+          3.161e-08,
+          1e-07,
+          3.162e-07,
+          1e-06,
+          3.162e-06,
+          1e-05,
+          3.162e-05,
+          0.0001,
+          0.0003162,
+          0.001,
+          0.003162,
+          0.01,
+          0.03163,
+          0.1,
+          0.3162,
+          0.9999,
+          3.162,
+          10.0,
+          31.62,
+          100.0
+        ]
+      },
+      "unit": "K/W, s",
+      "meaning": "Foster network of the transistor (or diode): resistances R and time constants tau.",
+      "source": "datasheet, slowest branch estimated"
+    },
+    "Z_to": {
+      "value": "ambient",
+      "unit": "",
+      "meaning": "Where the Foster networks end: case or ambient.",
+      "source": "datasheet"
+    }
+  }
+}

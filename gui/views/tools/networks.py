@@ -30,6 +30,7 @@ import streamlit as st
 from gui.core.style import table, SERIES, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import sketch
+from gui.core.terms import tip
 from src.py.tools.thermStack import zth, foster_to_cauer
 from src.py.model.RC.rcSim import rcSim
 
@@ -44,8 +45,7 @@ DEFAULT = pd.DataFrame({'R [K/W]': [0.02, 0.05, 0.08, 0.10], 'tau [s]': [0.001, 
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Thermal networks", "Foster and Cauer networks, thermal impedance and structure function — the "
-                                     "building blocks of the RC and SF modes.")
+    cm.page_head("Thermal networks", "What the RC networks of the RC and SF models mean.")
     cm.question("What does a Foster network mean physically, how is it converted into a Cauer ladder and what does "
                 "the structure function tell about the heat path?")
 
@@ -57,7 +57,8 @@ def page():
     th = cm.chain().get('thermal')
     src = 'table'
     if th and th.get('R'):
-        src = st.segmented_control("Source", ['table', 'thermal stack tool'], default='table', key=f"{K}|src") \
+        src = st.segmented_control("Source", ['table', 'thermal stack tool'], default='table', key=f"{K}|src",
+                                   help=tip("Source")) \
             or 'table'
     if src == 'table':
         df = st.data_editor(DEFAULT, num_rows='dynamic', key=f"{K}|tab", hide_index=True)
@@ -116,9 +117,9 @@ def page():
                    "with much heat capacity (copper, heat sink). The vertical asymptote is R_th.")
     with tabs[2]:
         c = st.columns(3)
-        P = cm.num(c[0], "Pulse power P (W)", 100.0, 'net|P', min_value=0.0)
-        per = cm.num(c[1], "Period (s)", round(float(tau.max()), 3), 'net|per', min_value=1e-6)
-        duty = cm.num(c[2], "Duty cycle", 0.5, 'net|duty', min_value=0.01, max_value=1.0)
+        P = cm.num(c[0], "Pulse power P (W)", 100.0, 'net|P', min_value=0.0, help=tip("Pulse power P (W)"))
+        per = cm.num(c[1], "Period (s)", round(float(tau.max()), 3), 'net|per', min_value=1e-6, help=tip("Period (s)"))
+        duty = cm.num(c[2], "Duty cycle", 0.5, 'net|duty', min_value=0.01, max_value=1.0, help=tip("Duty cycle"))
         Ts = min(tau.min() / 5, per / 50)
         tt = np.arange(0, 5 * per + Ts / 2, Ts)
         Pv = np.where((tt % per) < duty * per, P, 0.0)
@@ -141,7 +142,10 @@ def page():
          "Cumulative capacitance over the cumulative resistance from the junction (JESD51-14)."),
     ], sym=[('R_i, τ_i, C_i', 'Foster resistance, time constant, capacitance of pair i', 'K/W, s, Ws/K'),
             ('R_k, C_k', 'Cauer resistance and capacitance of element k', 'K/W, Ws/K'),
-            ('Z_th', 'thermal impedance (step response per W)', 'K/W'), ('A', 'cross-section of the heat flow', 'm²')])
+            ('Z_th', 'thermal impedance (step response per W)', 'K/W'), ('A', 'cross-section of the heat flow', 'm²'),
+            ('ρc, k', 'heat capacity per volume and conductivity of the layer', 'J/(m³ K), W/(m K)'),
+            ('s', 'Laplace variable', '1/s'),
+            ('C_Σ, R_Σ', 'sums of the capacitances and resistances from the junction on', 'Ws/K, K/W')])
     cm.refs(['JESD51-14', 'Wintrich2015'])
     i = int(np.argmax(R))
     cm.interpret([

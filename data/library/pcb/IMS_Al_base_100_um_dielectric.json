@@ -1,0 +1,21 @@
+{
+  "kind": "pcb",
+  "name": "IMS, Al base, 100 µm dielectric",
+  "group": "IMS",
+  "order": 8,
+  "quality": "typical",
+  "text": "1 copper layers, 1.67 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Cu foil", "mat": "Cu", "t": 0.07, "cov": 100.0},
+        {"layer": "Dielectric", "mat": "IMS dielectric", "t": 0.1, "cov": 100.0},
+        {"layer": "Al base", "mat": "Al alloy (6063)", "t": 1.5, "cov": 100.0}
+      ],
+      "unit": "mm, %",
+      "meaning": "Layers from top to bottom: material mat, thickness t, copper coverage cov.",
+      "source": "typical design"
+    }
+  }
+}

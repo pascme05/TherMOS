@@ -1,0 +1,25 @@
+{
+  "kind": "pcb",
+  "name": "FR4 4-layer, 35 µm Cu planes",
+  "group": "FR4",
+  "order": 3,
+  "quality": "typical",
+  "text": "4 copper layers, 1.57 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Cu top", "mat": "Cu", "t": 0.035, "cov": 100.0},
+        {"layer": "FR4 prepreg", "mat": "FR4", "t": 0.36, "cov": 100.0},
+        {"layer": "Cu inner 1", "mat": "Cu", "t": 0.035, "cov": 100.0},
+        {"layer": "FR4 core", "mat": "FR4", "t": 0.71, "cov": 100.0},
+        {"layer": "Cu inner 2", "mat": "Cu", "t": 0.035, "cov": 100.0},
+        {"layer": "FR4 prepreg", "mat": "FR4", "t": 0.36, "cov": 100.0},
+        {"layer": "Cu bottom", "mat": "Cu", "t": 0.035, "cov": 100.0}
+      ],
+      "unit": "mm, %",
+      "meaning": "Layers from top to bottom: material mat, thickness t, copper coverage cov.",
+      "source": "typical design"
+    }
+  }
+}

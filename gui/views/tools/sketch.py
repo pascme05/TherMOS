@@ -447,7 +447,7 @@ def coupled(M=4, Nr=2, names=None):
 
 def coupling_types(sel=None):
     """
-    The three coupling elements between stage k of two chips i and j (Mdl › sf › cplTyp): (0) resistance, (1) shared
+    The three coupling elements between stage k of two chips i and j (Connection of the parts): (0) resistance, (1) shared
     node with a capacitance to the reference (all chips connected to it), (2) RC section per pair. sel: highlighted.
     """
     b = []
@@ -539,8 +539,8 @@ def zth_matrix(n=2, mimo=2):
     b = []
     bw, bh, gx, gy = 92, 30, 34, 16
     x0, y0 = 20, 46
-    b.append(_t(10, 18, "Zth matrix (mimo = 2): every loss heats every temperature" if mimo == 2 else
-                "pairs (mimo = 1): each temperature is fitted to its own loss only", size=10, it=True))
+    b.append(_t(10, 18, "All to all: every loss heats every temperature" if mimo == 2 else
+                "One to one: each temperature depends on its own loss only", size=10, it=True))
     for i in range(n):
         b.append(_t(x0 + i * (bw + gx) + bw / 2, y0 - 8, f"loss P{_sub(i + 1)}", 'middle', 10, col=HOT))
     xr = x0 + n * (bw + gx) - gx

@@ -1,0 +1,42 @@
+{
+  "kind": "pcb",
+  "name": "Ceramic thick-film board (AlN)",
+  "group": "Under one package",
+  "order": 19,
+  "quality": "typical",
+  "text": "Area under one package, 0.655 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "stack": {
+      "value": [
+        {
+          "layer": "Thick-film Ag/Cu",
+          "role": "board",
+          "material": "Cu",
+          "t [mm]": 0.02,
+          "w [mm]": 14,
+          "l [mm]": 14,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "AlN board",
+          "role": "board",
+          "material": "AlN",
+          "t [mm]": 0.635,
+          "w [mm]": 30,
+          "l [mm]": 30,
+          "angle [°]": 45.0,
+          "k [W/mK]": 170.0,
+          "rho [kg/m³]": 3260,
+          "cp [J/kgK]": 740
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Layers of the board under one package. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    }
+  }
+}

@@ -26,6 +26,7 @@ from gui.core import forms, present
 from gui.core import tutorials as tut
 from gui.core.style import table
 from gui.views.registry import PAGES
+from gui.core.terms import tip
 
 import pandas as pd
 import streamlit as st
@@ -69,10 +70,7 @@ def _changes(t, changes=None, head=True):
             try:
                 p = forms.find(sec, *rest)
                 label = f"{sec} › {p['cat']} › {p['name']}"
-                if p.get('options') and v in p['options']:
-                    v = f"{v}: {p['options'][v]}"
-                elif p.get('unit'):
-                    v = f"{v} {p['unit']}"
+                v = forms.words(p, v)
             except KeyError:
                 pass
         rows.append({'setting': label, 'value': '(empty)' if v is None else str(v)})
@@ -91,7 +89,7 @@ def runs(t):
     table(pd.DataFrame(rows), hide_index=True, width='stretch')
     c = st.columns([3, 1], vertical_alignment='bottom')
     k = c[0].selectbox("Run", range(len(t['runs'])), format_func=lambda i: t['runs'][i]['label'],
-                       key=f"tut|run|{t['id']}")
+                       key=f"tut|run|{t['id']}", help=tip("Run"))
     if c[1].button("Load this run", icon=':material/download:', key=f"tut|runl|{t['id']}", width='stretch'):
         forms.set_config(tut.run_config(t['id'], k), f"tutorials/{t['id']}")
         if t['mode'] in A.MODES:
@@ -148,7 +146,7 @@ def page():
     modes = list(dict.fromkeys([m for m in A.MODES if any(t['mode'] == m for t in tut.TUTORIALS)] +
                                [t['mode'] for t in tut.TUTORIALS]))
     m = st.segmented_control("Mode", ['all'] + modes, default='all', key='tut|mode',
-                             format_func=lambda x: 'All modes' if x == 'all' else _mode(x))
+                             format_func=lambda x: 'All modes' if x == 'all' else _mode(x), help=tip("Mode"))
     lst = [t for t in tut.TUTORIALS if m in (None, 'all') or t['mode'] == m]
     c1, c2 = st.columns([2, 5], gap='medium')
     with c1, present.box("Choose a tutorial", f"{len(lst)} cases", 'school'):

@@ -32,6 +32,7 @@ from gui.core.style import table, show, line, fmt, SERIES
 from gui.core.theory_lumped import intro, _get, _simd
 from gui.views.tools import _common as cm
 from gui.views.tools import sketch
+from gui.core.terms import tip
 from src.py.board.genBoard import genBoard
 from src.py.board.calcBoardMat import calcBoardMat
 from src.py.board.simBoard import simBoard
@@ -136,14 +137,23 @@ def theory_po(cfg):
     ], sym=[('θ, T_0', 'temperature rise at the nodes, reference field', 'K, °C'),
             ('Φ, φ_i', 'POD modes', '–'), ('a', 'modal coordinates', 'K'), ('σ_i', 'singular values', 'K'),
             ('C_r, G_r', 'reduced capacitance and conductance', 'Ws/K, W/K'),
-            ('h_v', 'distributed heat sink', 'W/(m³ K)'), ('Q, q', 'heat source, projected heat source', 'W/m³, W')],
+            ('h_v', 'distributed heat sink', 'W/(m³ K)'), ('Q, q', 'heat source, projected heat source', 'W/m³, W'),
+            ('ρ, c', 'density and specific heat capacity', 'kg/m³, J/(kg K)'),
+            ('k, k_y', 'conductivity in x and in y direction', 'W/(m K)'),
+            ('T, T_a', 'temperature, temperature of the coolant', '°C'),
+            ('Θ', 'all snapshots θ(t) as the columns of one matrix', 'K'),
+            ('U, Σ, V', 'modes, singular values and time courses of the snapshot matrix', '–, K, –'),
+            ('E_K', 'share of the snapshot energy in the first K modes', '–'),
+            ('K', 'number of modes in the model', '–'),
+            ('Ω', 'area of the field', 'm²')],
                  expanded=True)
-    st.markdown("**Protocols** (Mdl › pod › protocol)")
+    st.markdown("**Protocols** (Calculation of the reduced model)")
     pr = int(_get(cfg, 'Mdl', 'pod', 'protocol', default=5))
     table(PROTOCOLS.assign(current=np.where(PROTOCOLS['protocol'] == pr, '◀ current', '')), hide_index=True)
 
     cm.section(None, "Explorer: POD-Galerkin on a DBC board with two chips")
-    K = st.slider("Modes K", 1, 20, int(min(max(_get(cfg, 'Mdl', 'pod', 'K', default=5), 1), 20)), key='thPO|K')
+    K = st.slider("Modes K", 1, 20, int(min(max(_get(cfg, 'Mdl', 'pod', 'K', default=5), 1), 20)), key='thPO|K',
+                  help=tip("Modes K"))
     with st.spinner("Simulating the board and projecting …"):
         b = _board()
         r = _po(K)
@@ -209,11 +219,17 @@ def theory_ps(cfg):
                                                     r"T(k) = T_0 + \Phi\,C\,x(k)",
          "K modes, K_s states; no material data or boundary conditions are needed, only snapshots and loads."),
     ], sym=[('a', 'modal coordinates (K)', 'K'), ('q', 'projected heat sources', 'W'), ('x', 'K_s states', '–'),
-            ('A, B, C', 'identified matrices', '–')], expanded=True)
+            ('A, B, C', 'identified matrices', '–'),
+            ('T, T_0', 'temperature field, reference field', '°C'),
+            ('Φ, φ_i', 'POD modes, mode i', '–'),
+            ('Q', 'heat source density', 'W/m³'),
+            ('Ω', 'area or volume of the field', 'm², m³')], expanded=True)
     cm.section(None, "Explorer: identify the modal dynamics of the DBC board")
     c = st.columns(2)
-    K = c[0].slider("Modes K", 1, 12, int(min(max(_get(cfg, 'Mdl', 'pod', 'K', default=5), 1), 12)), key='thPS|K')
-    Ks = c[1].slider("States K_s", 1, 10, int(min(max(_get(cfg, 'Mdl', 'ss', 'K', default=4), 1), 10)), key='thPS|Ks')
+    K = c[0].slider("Modes K", 1, 12, int(min(max(_get(cfg, 'Mdl', 'pod', 'K', default=5), 1), 12)), key='thPS|K',
+                    help=tip("Modes K"))
+    Ks = c[1].slider("States K_s", 1, 10, int(min(max(_get(cfg, 'Mdl', 'ss', 'K', default=4), 1), 10)), key='thPS|Ks',
+                     help=tip("States K_s"))
     with st.spinner("Identifying …"):
         b = _board()
         r = _ps(K, Ks)

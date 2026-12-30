@@ -55,9 +55,11 @@ from src.py.general.calcGrad3D import calcGrad3D
 from src.py.general.performance import performance
 from src.py.general.saving import saving
 from src.py.training import training
+from src.py.model.compress import compress
 from src.py.testing import testing
 from src.py.plotting.printConsole import printConsole
 from src.py.plotting.plotMdl import plotMdl
+from src.py.plotting.plotSmall import plotSmall
 from src.py.plotting.plotResults1D import plotResults1D
 from src.py.plotting.plotResults2D import plotResults2D
 from src.py.plotting.plotResults3D import plotResults3D
@@ -96,6 +98,7 @@ def main(setup, path):
     setup.setdefault('EWMA', [5, 50])
     setup.setdefault('EWMS', [5, 50])
     setup.setdefault('featRank', 0)
+    setup.setdefault('small', 0)
     for k in ('selRC', 'selSS', 'selSF', 'selPO', 'selPS', 'selML', 'selDL', 'selPI'):
         setup.setdefault(k, 0)
     lg = setup['legacy']
@@ -157,6 +160,8 @@ def main(setup, path):
     if para['Par']['loss']['fw'] != 0 or para['Par']['loss']['bw'] != 0:
         [data, para] = updLoss(data, para, lg)
     else:
+        if lg == 0:
+            para['Par']['loss']['Rslope'] = 0                               # bw = 0: constant losses in the test
         print("INFO: Loss update deactivated")
 
     # ==============================================================================
@@ -211,6 +216,7 @@ def main(setup, path):
     [pred, grt, mdls] = testing(mdls, data, setup, para, path)
     if len(pred) == 0:
         sys.exit('ERROR: No model was selected or could be loaded')
+    small = compress(mdls, data, setup, para, path) if setup['small'] == 1 else {}
     _banner("END: Calculation")
     print("\n")
 
@@ -280,6 +286,8 @@ def main(setup, path):
     # ==============================================================================
     if setup.get('plotMdl', 0) == 1:
         plotMdl(data, mdls, setup)
+    if small:
+        plotSmall(small, setup)
     if setup.get('plotOut', 0) != 0:
         if setup['datDim'] == 1:
             plotResults1D(data, pred, grt, results, setup)
@@ -299,7 +307,7 @@ def main(setup, path):
     ###################################################################################################################
     # Return
     ###################################################################################################################
-    return {'data': data, 'pred': pred, 'grt': grt, 'results': results, 'mdls': mdls, 'para': para}
+    return {'data': data, 'pred': pred, 'grt': grt, 'results': results, 'mdls': mdls, 'para': para, 'small': small}
 
 
 #######################################################################################################################

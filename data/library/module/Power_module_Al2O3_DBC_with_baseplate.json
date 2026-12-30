@@ -1,0 +1,141 @@
+{
+  "kind": "module",
+  "name": "Power module, Al2O3 DBC with baseplate",
+  "group": "Power module",
+  "order": 5,
+  "quality": "typical",
+  "text": "Standard IGBT module: die soldered on a direct bonded copper substrate, soldered on a Cu baseplate with grease on a liquid cold plate. Case = bottom of the baseplate (R_th,jc of the datasheet).",
+  "source": {"From": "Typical design", "Literature": "Wintrich 2015; JESD51-14; Lee 1995"},
+  "values": {
+    "picture": {"value": "module", "unit": "", "meaning": "Picture that the page Thermal stack shows.", "source": "GUI"},
+    "chip": {
+      "value": {"material": "Si", "t": 0.12, "A": 100.0},
+      "unit": "mm, mm²",
+      "meaning": "Chip: material, thickness t and area A. The heat enters at its top.",
+      "source": "typical design"
+    },
+    "inner": {
+      "value": [
+        {
+          "layer": "Die attach",
+          "role": "attach",
+          "material": "SAC305 solder",
+          "t [mm]": 0.07,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 58.0,
+          "rho [kg/m³]": 7380,
+          "cp [J/kgK]": 232
+        },
+        {
+          "layer": "DBC Cu (top)",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 0.3,
+          "w [mm]": 25,
+          "l [mm]": 30,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "DBC ceramic",
+          "role": "iso",
+          "material": "Al2O3 (96 %)",
+          "t [mm]": 0.38,
+          "w [mm]": 27,
+          "l [mm]": 32,
+          "angle [°]": 45.0,
+          "k [W/mK]": 24.0,
+          "rho [kg/m³]": 3750,
+          "cp [J/kgK]": 880
+        },
+        {
+          "layer": "DBC Cu (bottom)",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 0.3,
+          "w [mm]": 25,
+          "l [mm]": 30,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "System solder",
+          "role": "attach",
+          "material": "SAC305 solder",
+          "t [mm]": 0.1,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 58.0,
+          "rho [kg/m³]": 7380,
+          "cp [J/kgK]": 232
+        },
+        {
+          "layer": "Cu baseplate",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 3.0,
+          "w [mm]": 60,
+          "l [mm]": 60,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Inside the housing, from the chip to the case. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "outer": {
+      "value": [
+        {
+          "layer": "Grease",
+          "role": "tim",
+          "material": "Thermal grease",
+          "t [mm]": 0.05,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 3.0,
+          "rho [kg/m³]": 2600,
+          "cp [J/kgK]": 800
+        },
+        {
+          "layer": "Cold plate",
+          "role": "cooler",
+          "material": "Al die-cast (A380)",
+          "t [mm]": 3.0,
+          "w [mm]": 80,
+          "l [mm]": 80,
+          "angle [°]": 45.0,
+          "k [W/mK]": 96.0,
+          "rho [kg/m³]": 2710,
+          "cp [J/kgK]": 963
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Outside the housing, from the case to the coolant. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "h": {
+      "value": 5000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the last layer. Larger: colder chip.",
+      "source": "typical design"
+    },
+    "extra": {
+      "value": {},
+      "unit": "K/W, mm²",
+      "meaning": "Extra heat paths: R_jtop to the top of the housing, R_jpins to the pins.",
+      "source": "typical design"
+    },
+    "T_max": {"value": 175.0, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "typical"}
+  }
+}

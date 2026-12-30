@@ -1,0 +1,237 @@
+{
+  "kind": "module",
+  "name": "Double-side cooled module (SiC)",
+  "group": "Power module",
+  "order": 7,
+  "quality": "typical",
+  "text": "Double-side cooled module: the die is sintered between two AMB substrates (Cu spacer on top), both sides are pressed with grease on cold plates. Case = outer Cu of each substrate.",
+  "source": {"From": "Typical design", "Literature": "Wintrich 2015; JESD51-14; Lee 1995"},
+  "values": {
+    "picture": {"value": "dsc", "unit": "", "meaning": "Picture that the page Thermal stack shows.", "source": "GUI"},
+    "chip": {
+      "value": {"material": "SiC (4H)", "t": 0.18, "A": 25.0},
+      "unit": "mm, mm²",
+      "meaning": "Chip: material, thickness t and area A. The heat enters at its top.",
+      "source": "typical design"
+    },
+    "inner": {
+      "value": [
+        {
+          "layer": "Die attach (sinter)",
+          "role": "attach",
+          "material": "Sintered Ag",
+          "t [mm]": 0.03,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 200.0,
+          "rho [kg/m³]": 8500,
+          "cp [J/kgK]": 235
+        },
+        {
+          "layer": "AMB Cu",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 0.3,
+          "w [mm]": 15,
+          "l [mm]": 20,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        },
+        {
+          "layer": "AMB ceramic",
+          "role": "iso",
+          "material": "Si3N4",
+          "t [mm]": 0.32,
+          "w [mm]": 17,
+          "l [mm]": 22,
+          "angle [°]": 45.0,
+          "k [W/mK]": 90.0,
+          "rho [kg/m³]": 3200,
+          "cp [J/kgK]": 680
+        },
+        {
+          "layer": "AMB Cu",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 0.3,
+          "w [mm]": 15,
+          "l [mm]": 20,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Inside the housing, from the chip to the case. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "outer": {
+      "value": [
+        {
+          "layer": "Grease",
+          "role": "tim",
+          "material": "Thermal grease",
+          "t [mm]": 0.05,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 3.0,
+          "rho [kg/m³]": 2600,
+          "cp [J/kgK]": 800
+        },
+        {
+          "layer": "Cold plate",
+          "role": "cooler",
+          "material": "Al die-cast (A380)",
+          "t [mm]": 2.0,
+          "w [mm]": 40,
+          "l [mm]": 40,
+          "angle [°]": 45.0,
+          "k [W/mK]": 96.0,
+          "rho [kg/m³]": 2710,
+          "cp [J/kgK]": 963
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Outside the housing, from the case to the coolant. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "h": {
+      "value": 12000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the last layer. Larger: colder chip.",
+      "source": "typical design"
+    },
+    "extra": {
+      "value": {},
+      "unit": "K/W, mm²",
+      "meaning": "Extra heat paths: R_jtop to the top of the housing, R_jpins to the pins.",
+      "source": "typical design"
+    },
+    "second": {
+      "value": {
+        "inner": [
+          {
+            "layer": "Top metal",
+            "role": "package",
+            "material": "Al",
+            "t [mm]": 0.005,
+            "w [mm]": 5,
+            "l [mm]": 5,
+            "angle [°]": 45.0,
+            "k [W/mK]": 237.0,
+            "rho [kg/m³]": 2700,
+            "cp [J/kgK]": 900
+          },
+          {
+            "layer": "Spacer attach (sinter)",
+            "role": "attach",
+            "material": "Sintered Ag",
+            "t [mm]": 0.03,
+            "w [mm]": 0.0,
+            "l [mm]": 0.0,
+            "angle [°]": 45.0,
+            "k [W/mK]": 200.0,
+            "rho [kg/m³]": 8500,
+            "cp [J/kgK]": 235
+          },
+          {
+            "layer": "Cu spacer",
+            "role": "package",
+            "material": "Cu",
+            "t [mm]": 1.0,
+            "w [mm]": 5,
+            "l [mm]": 5,
+            "angle [°]": 45.0,
+            "k [W/mK]": 390.0,
+            "rho [kg/m³]": 8960,
+            "cp [J/kgK]": 385
+          },
+          {
+            "layer": "Spacer solder",
+            "role": "attach",
+            "material": "SAC305 solder",
+            "t [mm]": 0.1,
+            "w [mm]": 0.0,
+            "l [mm]": 0.0,
+            "angle [°]": 45.0,
+            "k [W/mK]": 58.0,
+            "rho [kg/m³]": 7380,
+            "cp [J/kgK]": 232
+          },
+          {
+            "layer": "AMB Cu",
+            "role": "package",
+            "material": "Cu",
+            "t [mm]": 0.3,
+            "w [mm]": 15,
+            "l [mm]": 20,
+            "angle [°]": 45.0,
+            "k [W/mK]": 390.0,
+            "rho [kg/m³]": 8960,
+            "cp [J/kgK]": 385
+          },
+          {
+            "layer": "AMB ceramic",
+            "role": "iso",
+            "material": "Si3N4",
+            "t [mm]": 0.32,
+            "w [mm]": 17,
+            "l [mm]": 22,
+            "angle [°]": 45.0,
+            "k [W/mK]": 90.0,
+            "rho [kg/m³]": 3200,
+            "cp [J/kgK]": 680
+          },
+          {
+            "layer": "AMB Cu",
+            "role": "package",
+            "material": "Cu",
+            "t [mm]": 0.3,
+            "w [mm]": 15,
+            "l [mm]": 20,
+            "angle [°]": 45.0,
+            "k [W/mK]": 390.0,
+            "rho [kg/m³]": 8960,
+            "cp [J/kgK]": 385
+          }
+        ],
+        "outer": [
+          {
+            "layer": "Grease",
+            "role": "tim",
+            "material": "Thermal grease",
+            "t [mm]": 0.05,
+            "w [mm]": 0.0,
+            "l [mm]": 0.0,
+            "angle [°]": 45.0,
+            "k [W/mK]": 3.0,
+            "rho [kg/m³]": 2600,
+            "cp [J/kgK]": 800
+          },
+          {
+            "layer": "Cold plate",
+            "role": "cooler",
+            "material": "Al die-cast (A380)",
+            "t [mm]": 2.0,
+            "w [mm]": 40,
+            "l [mm]": 40,
+            "angle [°]": 45.0,
+            "k [W/mK]": 96.0,
+            "rho [kg/m³]": 2710,
+            "cp [J/kgK]": 963
+          }
+        ],
+        "h": 12000.0
+      },
+      "unit": "mm, W/(m K)",
+      "meaning": "Second cooled side: its layers and its heat transfer coefficient.",
+      "source": "typical design"
+    },
+    "T_max": {"value": 175.0, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "typical"}
+  }
+}

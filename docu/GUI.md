@@ -53,6 +53,7 @@ All parameters, charts and theory explorers, one page per model:
 | **Sidebar** | Pages, configuration manager (load / save / download / import / reset), switch *Simple / Expert*, the runs of this session |
 | **Project › Setup** | Ready-made setups (tutorials, journal, lecture), project settings (name, output, numerics, train/test switches), data (format, dimension, split, files, channels) |
 | **Project › Input data** | 1D time series and 2D/3D fields of the data sets, read with the toolkit loader (`DataLoader`) |
+| **Project › Library** | Ready parts with thermal data: compare, copy and edit, quick model, training data (section 5) |
 | **Operating modes** | One page per model family (RC, SS, SF, PO, PS, ML, DL, PI) plus the **Study** page |
 | **Theory & Tools** | Power losses, Thermal stack, Hand calculator, Thermal networks, MOR & POD, Numerics, Neural networks, Board designer |
 | **Results** | Browser of all results folders, including runs started from the start scripts |
@@ -87,6 +88,8 @@ Every page has the views below:
 | PI | CNN + LSTM with a physics loss | – | 1D | **Network and loss graph** (data loss + residual of the lumped stator model), residual explorer |
 
 **Foster (RC) and Cauer (SF) options**
+
+The numbers below are the values in the start scripts and workbooks. The GUI shows the same choices in words.
 
 | Setting | Where | Values | Use |
 |---|---|---|---|
@@ -226,6 +229,40 @@ Self-contained calculators. They do not change the configuration.
 | Neural networks | DNN, CNN, LSTM, transformer (TRA) and PINN on thermal examples: sketch, live demo (Z_th fit, receptive field as truncated impulse response, forget gate = exp(−h/τ), attention as exponential memory, physics loss fixing the extrapolation), equations with symbols; data & initial state (why a constant load is ambiguous in a transient — best possible error from the chosen inputs: window length, start temperature θ₀, last temperature, time since start; coverage of the test operating points by the training profile; checklist for a training data set); training (learning rate, setup parameters) |
 | Board designer | 2D board model, POD reduced model, export to the PO/PS modes (section 6) |
 
+### Library of parts
+
+*Project › Library* holds switches, power modules, PCBs, transformers, chips, cooling and materials. Every part is one
+readable JSON file in `data/library/<kind>/`; own parts are saved in `data/library/own/<kind>/`.
+
+1. **Choose:** kind, filter and part.
+2. **Part:** its values with unit and meaning, its source and the quality of the data (datasheet, typical, estimate or
+   example). Check values marked *typical* or *estimate* before you use them for a design.
+3. **Use:** *Quick model* builds an RC or SF model from the thermal data and opens its results, without training.
+   *Make data* calculates load profiles (steps, pulses, random load or drive cycle; noise if wanted) and writes the
+   training, validation and testing files, the workbook and a start script. These files are in `data/parts/`,
+   `config/parts/` and `setup/parts/`.
+4. **Compare:** several parts side by side.
+5. **Copy and edit:** changes a copy and saves it as an own part. The delivered parts stay as they are.
+
+### Smaller model
+
+The results of RC, SS, SF, PO, PS, DL and PI have the tab *Smaller model*. Enter the permitted error (RMSE of the
+validation data in K) and press *Make it smaller*. The chart shows the error over the size of every candidate; the
+smallest one within the permitted error is marked. *Use the smaller model* opens it as `<name>_small`; the original
+model stays.
+
+| Model | Method |
+|---|---|
+| RC, SF | RC pairs with similar time constants, or stages of the ladder, are joined |
+| SS | Balanced truncation: states with a small effect are removed, the steady state stays exact |
+| PO, PS | Temperature patterns (modes) with little energy are removed |
+| DL, PI | Weak channels are removed step by step with a short training; a small network learns from the large one; weights with 8 bits |
+
+- The validation data decide. Without own validation data the tab says so, because the training data are then used.
+- 8 bits make the **file** smaller. For the calculation in Python the weights are converted back, so it is not faster.
+- In the start scripts: `setup['small'] = 1`, `setup['smallErr']` and `setup['smallEp']`.
+- ML models have no smaller form here. SF works for the coupled Cauer network with constant resistances.
+
 ## 6. Board designer
 
 The board designer builds a finite-volume model of a board with chips. The model is in `src/py/board`.
@@ -241,8 +278,8 @@ The board designer builds a finite-volume model of a board with chips. The model
   - in-plane: `k_xy = c·k_Cu + (1 − c)·k_FR4,xy`;
   - through-plane: `k_z = 1/(c/k_Cu + (1 − c)/k_FR4,z)`.
 - The 6-layer presets use signal layers with 40 % and planes with 90 % coverage.
-- *Save to library* stores the stack-up in `config/gui/board_lib.json`. Saved stack-ups appear in the preset list
-  marked ★.
+- *Save to library* stores the stack-up as an own part in `data/library/own/pcb/`. It then appears in the preset list and
+  on the *Library* page.
 
 **Below the board**
 - A preset (none, gap filler 2 mm + Al heat sink 5 mm, gap pad + Al housing, grease + Al heat sink, insulating foil
@@ -367,6 +404,7 @@ configurations. The configs are in `config/gui/tutorials/`; regenerate them with
 - If parameters are added to the config workbook, regenerate the schema with `python gui/build_schema.py`.
 
 **Results**
+- Large models: see *Smaller model* in section 5.
 - Every run is stored as `gui_run.pkl` / `gui_run.json` in its results folder.
 - The results browser also lists runs that were started from the start scripts.
 
@@ -382,8 +420,7 @@ configurations. The configs are in `config/gui/tutorials/`; regenerate them with
 | A config from an older version misses parameters | Missing parameters are filled with the defaults when it is loaded |
 
 **Known limits**
-- **One run at a time:** the settings of a run are written to one workbook (`_gui_run.xlsx`). Two runs started at the
-  same moment in two browser windows can mix their settings.
+- **One run at a time:** a run that you start in a second browser window waits until the first one has ended.
 - **Many windows at once:** opening about ten pages at the same moment can crash the server process (access violation in a
   native library, cause open). Restart `start_gui.py`; stored results are not affected.
 - **Large 3D fields:** the first view of a 3D data set triangulates its nodes, about 40 s for 78,000 nodes; later views

@@ -24,6 +24,7 @@ steps that are skipped with the current settings are drawn dashed. Add one funct
 #######################################################################################################################
 from gui import adapter as A
 from gui.core import forms
+from gui.core.terms import tip
 
 import streamlit as st
 
@@ -35,8 +36,8 @@ COL = {'inp': ('#e8f1fc', '#2a78d6'), 'step': ('#ffffff', '#52514e'), 'out': ('#
 
 
 def opt(sec, cat, var):
-    """'value) label' of a parameter with options."""
-    return f"{forms.value(sec, cat, var)}) {forms.option_label(sec, cat, var).split(' (')[0]}"
+    """Word of the selected option of a parameter."""
+    return forms.option_label(sec, cat, var).split(' (')[0]
 
 
 def val(sec, cat, var, unit=''):
@@ -137,7 +138,7 @@ PRE_STEPS = [('Data / Config', "the data sets of the Setup page and the paramete
              ('Loss correction', "optional: the losses are scaled with θ(T) of the measured temperature (updLoss)."),
              ('Normalise', "optional scaling of inputs and outputs (normData)."),
              ('Dimension', "a 2D/3D field is kept (PO/PS) or reduced to one probe node (1D models, dimData).")]
-POST_STEPS = [('Predict', "the model simulates the testing data from its initial state; with Par › loss bw = 1 the "
+POST_STEPS = [('Predict', "the model simulates the testing data from its initial state; with *Correct the test losses: Yes* the "
                           "losses are iterated with the predicted temperature."),
               ('Metrics', "errors per output on all / transient / steady-state samples (performance)."),
               ('Results', "figures (results/<name>/fig_*.png), model file mdl/mdl_<tag>_<name> and this GUI run.")]
@@ -280,10 +281,11 @@ def view(m):
         if p['options']:
             names = p['options']
             sub = st.segmented_control("Sub-mode", list(names), default=cur, key=f"wf|{m}",
-                                       format_func=lambda k: f"{names[k]}" + (' (selected)' if k == cur else ''))
+                                       format_func=lambda k: f"{names[k]}" + (' (selected)' if k == cur else ''),
+                                       help=tip("Sub-mode"))
             sub = cur if sub is None else sub
             if sub != cur:
-                st.caption(f"Showing sub-mode {sub}; the configuration runs sub-mode {cur} — change it in "
+                st.caption(f"The diagram shows *{names[sub]}*. The present settings use *{names[cur]}*. Change it under "
                            f"*Parameters*.")
     f, steps = WORKFLOWS[m](cfg, sub)
     from gui.core import present

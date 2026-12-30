@@ -34,6 +34,7 @@ import streamlit as st
 from gui.core.style import table, SERIES, STATUS, MUTED, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import hand_art as art
+from gui.core.terms import tip
 from src.py.tools import handCalc as hc
 from src.py.tools import toolData as td
 
@@ -90,10 +91,7 @@ def _pic(slot, svg):
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Hand calculator", "Closed-form estimates for the thermal design of power electronics: effective "
-                                    "heat transfer coefficients of layer stacks, contact and spreading resistances, "
-                                    "convection and radiation, fins, vias, coolant flow, pulses and pulse trains, "
-                                    "skin and eddy current losses.")
+    cm.page_head("Hand calculator", "Quick estimates for the thermal design, one tab for each question.")
     cm.question("How large is the temperature drop over a layer, a joint, a spreader, a heat sink or the coolant — "
                 "before a 3D model is built?", "Every tab answers one question with textbook correlations. Use the "
                 "results as inputs of the Thermal stack, the Board designer (cooling h) or the modes, and as a "
@@ -137,21 +135,18 @@ def _stack():
     if ch:
         opts.insert(0, f"From Convection / Radiation ({fmt(ch['h'])} W/m²K)")
     pre = c[0].selectbox("Far side", opts, index=opts.index('Liquid cold plate (via grease)') if not ch else 0,
-                         key=f"{K}|st|pre", help="Boundary on the far side of the last layer: a heat transfer "
-                         "coefficient h to the fluid at T_ref, or a surface held at T_ref (h → ∞, e.g. the "
-                         "datasheet case temperature).")
+                         key=f"{K}|st|pre", help=tip("Far side"))
     if pre.startswith('Fixed'):
         h = None
         c[1].markdown("h → ∞")
     else:
         h0 = ch['h'] if pre.startswith('From') else COOL.get(pre, 1000.0)
         h = cm.num(c[1], "h (W/m²K)", h0, f"{K}|st|h|{pre}", min_value=1e-3,
-                   help=f"Heat transfer coefficient to the fluid. Typical range of the preset: "
-                        f"{td.COOLING_RANGE.get(pre, '–')} W/m²K.")
+                   help=tip("h (W/m²K)", "stack"))
     a = cm.num(c[2], "Heat flux area w × l (mm²)", 900.0, f"{K}|st|A", min_value=1e-3,
-               help="Area through which the heat flows (e.g. the baseplate footprint 30 × 30 mm = 900 mm²).")
-    P = cm.num(c[3], "Power P (W)", 200.0, f"{K}|st|P", min_value=0.0, help="Heat flowing through the stack.")
-    T0 = cm.num(c[0], "T_ref (°C)", 40.0, f"{K}|st|T0", help="Fluid temperature (or the fixed far-side temperature).")
+               help=tip("Heat flux area w × l (mm²)"))
+    P = cm.num(c[3], "Power P (W)", 200.0, f"{K}|st|P", min_value=0.0, help=tip("Power P (W)", "stack"))
+    T0 = cm.num(c[0], "T_ref (°C)", 40.0, f"{K}|st|T0", help=tip("T_ref (°C)"))
     res = hc.stack(layers, h, a * MM2, P)
     cm.chain()['h_eff'] = res['h_eff']
     _pic(pic, art.stack(layers, h))
@@ -237,9 +232,9 @@ def _stack():
 
 def _converter():
     c = st.columns(2)
-    v = cm.num(c[0], "Value", 1.0, f"{K}|cv|v")
+    v = cm.num(c[0], "Value", 1.0, f"{K}|cv|v", help=tip("Value"))
     u = c[1].selectbox("Unit", ["K·mm²/W", "K·cm²/W", "K·in²/W", "m²K/W", "W/m²K (h, as conductance)"],
-                       key=f"{K}|cv|u")
+                       key=f"{K}|cv|u", help=tip("Unit"))
     f = {"K·mm²/W": 1e-6, "K·cm²/W": 1e-4, "K·in²/W": 6.4516e-4, "m²K/W": 1.0}
     R = 1 / v if u.startswith('W/') and v > 0 else v * f.get(u, 1.0)
     table(pd.DataFrame({'unit': ["m²K/W", "K·mm²/W", "K·cm²/W", "K·in²/W", "h = 1/R'' (W/m²K)"],
@@ -258,20 +253,20 @@ def _contact():
     c = st.columns(4)
     mats, fins, gaps = list(hc.CONTACT_MATERIALS), list(hc.FINISHES), list(hc.GAPS)
     m1 = c[0].selectbox("Surface 1", mats, index=mats.index('Cu'), key=f"{K}|ct|m1",
-                        help="Material of surface 1 (e.g. the baseplate).")
+                        help=tip("Surface 1"))
     f1 = c[1].selectbox("Finish 1", fins, index=fins.index('Ground'), key=f"{K}|ct|f1",
-                        help="Surface finish; sets the arithmetic roughness Ra (rms σ = 1.25 Ra).")
+                        help=tip("Finish 1"))
     m2 = c[2].selectbox("Surface 2", mats, index=mats.index('Al alloy'), key=f"{K}|ct|m2",
-                        help="Material of surface 2 (e.g. the heat sink).")
-    f2 = c[3].selectbox("Finish 2", fins, index=fins.index('Milled / extruded'), key=f"{K}|ct|f2")
+                        help=tip("Surface 2"))
+    f2 = c[3].selectbox("Finish 2", fins, index=fins.index('Milled / extruded'), key=f"{K}|ct|f2", help=tip("Finish 2"))
     c = st.columns(4)
     P = cm.num(c[0], "Contact pressure p (MPa)", 0.5, f"{K}|ct|P", min_value=1e-4,
-               help="Apparent pressure = clamping force / contact area. Screwed modules 0.1–1 MPa, spring clips "
-                    "0.05–0.3 MPa, press-pack 10–20 MPa.")
+               help=tip("Contact pressure p (MPa)"))
     gap = c[1].selectbox("Gap medium", gaps, index=gaps.index('Air (1 atm)'), key=f"{K}|ct|gap",
-                         help="What fills the voids between the asperities.")
-    A = cm.num(c[2], "Contact area (mm²)", 900.0, f"{K}|ct|A", min_value=1e-3)
-    Q = cm.num(c[3], "Power through the joint (W)", 200.0, f"{K}|ct|Q", min_value=0.0)
+                         help=tip("Gap medium"))
+    A = cm.num(c[2], "Contact area (mm²)", 900.0, f"{K}|ct|A", min_value=1e-3, help=tip("Contact area (mm²)"))
+    Q = cm.num(c[3], "Power through the joint (W)", 200.0, f"{K}|ct|Q", min_value=0.0,
+               help=tip("Power through the joint (W)"))
     k1, H1 = hc.CONTACT_MATERIALS[m1]
     k2, H2 = hc.CONTACT_MATERIALS[m2]
     s1, s2 = 1.25 * hc.FINISHES[f1] * UM, 1.25 * hc.FINISHES[f2] * UM
@@ -280,13 +275,13 @@ def _contact():
     mm = None
     if cm.expert():
         c = st.columns(5)
-        s1 = cm.num(c[0], "σ₁ rms (µm)", s1 / UM, f"{K}|ct|s1|{f1}", min_value=1e-3) * UM
-        s2 = cm.num(c[1], "σ₂ rms (µm)", s2 / UM, f"{K}|ct|s2|{f2}", min_value=1e-3) * UM
+        s1 = cm.num(c[0], "σ₁ rms (µm)", s1 / UM, f"{K}|ct|s1|{f1}", min_value=1e-3, help=tip("σ₁ rms (µm)")) * UM
+        s2 = cm.num(c[1], "σ₂ rms (µm)", s2 / UM, f"{K}|ct|s2|{f2}", min_value=1e-3, help=tip("σ₂ rms (µm)")) * UM
         Hc = cm.num(c[2], "H_c (GPa)", Hc / 1e9, f"{K}|ct|H|{m1}{m2}", min_value=1e-3,
-                    help="Micro-hardness of the softer surface.") * 1e9
-        kg = cm.num(c[3], "k_gap (W/mK)", kg, f"{K}|ct|kg|{gap}", min_value=0.0)
+                    help=tip("H_c (GPa)")) * 1e9
+        kg = cm.num(c[3], "k_gap (W/mK)", kg, f"{K}|ct|kg|{gap}", min_value=0.0, help=tip("k_gap (W/mK)"))
         M = cm.num(c[4], "M (µm)", M / UM, f"{K}|ct|M|{gap}", min_value=0.0,
-                   help="Gas rarefaction parameter (≈ 0.26 µm air, 1.6 µm He at 1 atm; 0 for liquids).") * UM
+                   help=tip("M (µm)")) * UM
     cm.hidden(5, "surface parameters (σ, H_c, k_gap, M)")
     r = hc.contact(P * 1e6, k1, k2, Hc, s1, s2, kg, M, mm)
     hj, Rj = float(r['h_j']), float(r['R_j'])
@@ -323,10 +318,10 @@ def _contact():
     with tabs[1]:
         c = st.columns(3)
         blt = cm.num(c[0], "Bond line BLT (µm)", 50.0, f"{K}|ct|blt", min_value=0.0,
-                     help="Thickness of the TIM after assembly (grease 25–100 µm, PCM 25–50 µm, pads 100–3000 µm).")
-        kt = cm.num(c[1], "k_TIM (W/mK)", 3.0, f"{K}|ct|kt", min_value=1e-3)
+                     help=tip("Bond line BLT (µm)"))
+        kt = cm.num(c[1], "k_TIM (W/mK)", 3.0, f"{K}|ct|kt", min_value=1e-3, help=tip("k_TIM (W/mK)"))
         rb = cm.num(c[2], "R''_boundary per side (K·mm²/W)", 2.0, f"{K}|ct|rb", min_value=0.0,
-                    help="Boundary resistance between TIM and each surface (1–10 K·mm²/W).")
+                    help=tip("R''_boundary per side (K·mm²/W)"))
         Rt = hc.tim(blt * UM, kt, rb / RPP)
         fig = go.Figure(go.Bar(x=["dry joint (" + gap + ")", "with TIM"], y=[Rj * RPP, Rt * RPP],
                                marker_color=[SERIES[1], SERIES[0]], text=[fmt(Rj * RPP), fmt(Rt * RPP)]))
@@ -357,7 +352,8 @@ def _contact():
             ("Y", "mean plane separation (gap)", "m"), ("M", "gas rarefaction parameter (gap medium)", "m"),
             ("k_gap", "conductivity of the gap medium", "W/(m K)"),
             ("h_c, h_g, h_j", "conductance of the spots, the gap, the joint", "W/(m² K)"),
-            ("BLT", "bond line thickness of the TIM", "m"), ("R''_b", "boundary resistance TIM/surface", "m² K/W")])
+            ("BLT", "bond line thickness of the TIM", "m"), ("R''_b", "boundary resistance TIM/surface", "m² K/W"),
+            ('μm', 'micrometre: insert σ in this unit', '–')])
     st.caption("Literature: Mikic 1974; Yovanovich 1981; Antonetti et al. 1991; Incropera et al. 2007.")
     cm.interpret([
         f"The joint {m1} ({f1.lower()}) / {m2} ({f2.lower()}) at {fmt(P)} MPa has **R''_j = {fmt(Rj * RPP)} "
@@ -377,16 +373,16 @@ def _spreading():
     pic = _head(1, "Small source on a larger plate", "A chip (source) heats the centre of a plate that is cooled by h "
                "on its back. The heat must spread sideways first, which adds the spreading resistance R_sp.")
     c = st.columns(4)
-    a = cm.num(c[0], "Source w (mm)", 10.0, f"{K}|sp|a", min_value=1e-3, help="Chip or heat source edge length.")
-    b = cm.num(c[1], "Source l (mm)", 10.0, f"{K}|sp|b", min_value=1e-3)
-    W = cm.num(c[2], "Plate W (mm)", 50.0, f"{K}|sp|W", min_value=1e-3, help="Plate (spreader/baseplate) size.")
-    L = cm.num(c[3], "Plate L (mm)", 50.0, f"{K}|sp|L", min_value=1e-3)
+    a = cm.num(c[0], "Source w (mm)", 10.0, f"{K}|sp|a", min_value=1e-3, help=tip("Source w (mm)"))
+    b = cm.num(c[1], "Source l (mm)", 10.0, f"{K}|sp|b", min_value=1e-3, help=tip("Source l (mm)"))
+    W = cm.num(c[2], "Plate W (mm)", 50.0, f"{K}|sp|W", min_value=1e-3, help=tip("Plate W (mm)"))
+    L = cm.num(c[3], "Plate L (mm)", 50.0, f"{K}|sp|L", min_value=1e-3, help=tip("Plate L (mm)"))
     c = st.columns(4)
-    t = cm.num(c[0], "Thickness t (mm)", 3.0, f"{K}|sp|t", min_value=1e-3)
+    t = cm.num(c[0], "Thickness t (mm)", 3.0, f"{K}|sp|t", min_value=1e-3, help=tip("Thickness t (mm)"))
     name, k, _, _ = _mat(c[1], "Plate material", 'Cu', 'sp|m')
     h = cm.num(c[2], "h on the back (W/m²K)", 5000.0, f"{K}|sp|h", min_value=1e-3,
-               help="Can be the h_eff of the layer stack below the plate.")
-    P = cm.num(c[3], "Power P (W)", 200.0, f"{K}|sp|P", min_value=0.0)
+               help=tip("h on the back (W/m²K)"))
+    P = cm.num(c[3], "Power P (W)", 200.0, f"{K}|sp|P", min_value=0.0, help=tip("Power P (W)"))
     As, Ap = a * b * MM2, W * L * MM2
     if As >= Ap:
         st.info("The source must be smaller than the plate.", icon=':material/info:')
@@ -427,7 +423,9 @@ def _spreading():
     ], sym=[("A_s, A_p", "area of the source and of the plate (inputs)", "m²"), ("t", "plate thickness", "m"),
             ("k", "conductivity of the plate (material)", "W/(m K)"), ("h", "heat transfer on the back", "W/(m² K)"),
             ("a, b", "radii of the equivalent circles", "m"), ("ε, τ", "relative source size and thickness", "–"),
-            ("Bi", "Biot number of the plate", "–"), ("ψ", "dimensionless constriction resistance", "–")])
+            ("Bi", "Biot number of the plate", "–"), ("ψ", "dimensionless constriction resistance", "–"),
+            ('λ_c, Φ_c', 'helper values of the approximation', '–'),
+            ('R_sp, R_1D, R_tot', 'resistance of the spreading, of the plate without spreading, of all parts', 'K/W')])
     cm.refs(['Lee1995', 'Incropera2007'])
     cm.interpret([
         f"The source of {fmt(a)} × {fmt(b)} mm on the {fmt(W)} × {fmt(L)} × {fmt(t)} mm {name} plate sees "
@@ -447,7 +445,7 @@ def _spreading():
 def _convection():
     case = st.segmented_control("Case", ["Forced air over a plate", "Natural convection + radiation",
                                          "Liquid in channels (cold plate)"], default="Liquid in channels (cold plate)",
-                                key=f"{K}|cv|case") or "Liquid in channels (cold plate)"
+                                key=f"{K}|cv|case", help=tip("Case")) or "Liquid in channels (cold plate)"
     pic = _head(1, case, {'F': "Air flows along a heated plate; a boundary layer grows from the leading edge and "
                                "carries the heat away.",
                           'N': "Without a fan the warm air rises by buoyancy; the surface also radiates to the "
@@ -457,10 +455,11 @@ def _convection():
     if case.startswith('Forced'):
         c = st.columns(4)
         u = cm.num(c[0], "Air velocity u (m/s)", 3.0, f"{K}|fa|u", min_value=1e-3,
-                   help="Free-stream velocity along the plate (fans 1–6 m/s).")
-        L = cm.num(c[1], "Plate length in flow L (mm)", 100.0, f"{K}|fa|L", min_value=1e-3)
-        T = cm.num(c[2], "Air temperature (°C)", 40.0, f"{K}|fa|T")
-        A = cm.num(c[3], "Surface area (cm²)", 100.0, f"{K}|fa|A", min_value=1e-3)
+                   help=tip("Air velocity u (m/s)"))
+        L = cm.num(c[1], "Plate length in flow L (mm)", 100.0, f"{K}|fa|L", min_value=1e-3,
+                   help=tip("Plate length in flow L (mm)"))
+        T = cm.num(c[2], "Air temperature (°C)", 40.0, f"{K}|fa|T", help=tip("Air temperature (°C)"))
+        A = cm.num(c[3], "Surface area (cm²)", 100.0, f"{K}|fa|A", min_value=1e-3, help=tip("Surface area (cm²)"))
         p = hc.fluid('Air (1 atm)', T)
         r = hc.h_forced_plate(u, L * MM, p)
         h = r['h']
@@ -479,14 +478,14 @@ def _convection():
                "cool better. Fins multiply the area (tab Heat sink fins).")
     elif case.startswith('Natural'):
         c = st.columns(5)
-        dT = cm.num(c[0], "Surface − air ΔT (K)", 40.0, f"{K}|nc|dT", min_value=1e-3)
+        dT = cm.num(c[0], "Surface − air ΔT (K)", 40.0, f"{K}|nc|dT", min_value=1e-3, help=tip("Surface − air ΔT (K)"))
         L = cm.num(c[1], "Height / A·perimeter⁻¹ (mm)", 100.0, f"{K}|nc|L", min_value=1e-3,
-                   help="Vertical plate: height. Horizontal plate: area / perimeter.")
-        Ti = cm.num(c[2], "Air temperature (°C)", 25.0, f"{K}|nc|T")
+                   help=tip("Height / A·perimeter⁻¹ (mm)"))
+        Ti = cm.num(c[2], "Air temperature (°C)", 25.0, f"{K}|nc|T", help=tip("Air temperature (°C)"))
         o = c[3].selectbox("Orientation", ['vertical', 'horizontal, hot side up', 'horizontal, hot side down'],
-                           key=f"{K}|nc|o")
+                           key=f"{K}|nc|o", help=tip("Orientation"))
         eps = cm.num(c[4], "Emissivity ε", 0.85, f"{K}|nc|e", min_value=0.0, max_value=1.0,
-                     help="Anodised/painted 0.8–0.95, bare Al 0.05–0.1, FR4/solder mask ≈ 0.9.")
+                     help=tip("Emissivity ε"))
         p = hc.fluid('Air (1 atm)', Ti + dT / 2)
         r = hc.h_natural(dT, L * MM, p, Ti, o)
         hr = hc.h_radiation(eps, Ti + dT, Ti)
@@ -514,18 +513,17 @@ def _convection():
                "100 cm².")
     else:
         c = st.columns(4)
-        fl = c[0].selectbox("Coolant", list(hc.FLUIDS)[1:], index=1, key=f"{K}|lc|f")
-        T = cm.num(c[1], "Coolant temperature (°C)", 65.0, f"{K}|lc|T", help="Automotive 65 °C (WEG), industry "
-                                                                              "25–40 °C (water).")
-        Vl = cm.num(c[2], "Flow rate (L/min)", 8.0, f"{K}|lc|V", min_value=1e-3)
-        n = cm.num(c[3], "Parallel channels n", 10, f"{K}|lc|n", min_value=1, format='%d')
+        fl = c[0].selectbox("Coolant", list(hc.FLUIDS)[1:], index=1, key=f"{K}|lc|f", help=tip("Coolant"))
+        T = cm.num(c[1], "Coolant temperature (°C)", 65.0, f"{K}|lc|T", help=tip("Coolant temperature (°C)"))
+        Vl = cm.num(c[2], "Flow rate (L/min)", 8.0, f"{K}|lc|V", min_value=1e-3, help=tip("Flow rate (L/min)"))
+        n = cm.num(c[3], "Parallel channels n", 10, f"{K}|lc|n", min_value=1, format='%d', help=tip("Parallel channels n"))
         nch = n
         c = st.columns(4)
-        w = cm.num(c[0], "Channel width (mm)", 3.0, f"{K}|lc|w", min_value=1e-3)
-        hg = cm.num(c[1], "Channel height (mm)", 8.0, f"{K}|lc|hh", min_value=1e-3)
-        L = cm.num(c[2], "Channel length (mm)", 150.0, f"{K}|lc|L", min_value=1e-3)
+        w = cm.num(c[0], "Channel width (mm)", 3.0, f"{K}|lc|w", min_value=1e-3, help=tip("Channel width (mm)"))
+        hg = cm.num(c[1], "Channel height (mm)", 8.0, f"{K}|lc|hh", min_value=1e-3, help=tip("Channel height (mm)"))
+        L = cm.num(c[2], "Channel length (mm)", 150.0, f"{K}|lc|L", min_value=1e-3, help=tip("Channel length (mm)"))
         Ab = cm.num(c[3], "Cooled base area (cm²)", 150.0, f"{K}|lc|Ab", min_value=1e-3,
-                    help="Footprint of the cold plate; the effective h refers the wetted area to it.")
+                    help=tip("Cooled base area (cm²)"))
         p = hc.fluid(fl, T)
         r = hc.h_duct(Vl / 60000, w * MM, hg * MM, n, L * MM, p)
         h = r['h']
@@ -566,7 +564,10 @@ def _convection():
                            ("Re, Nu, Ra, Gz", "Reynolds, Nusselt, Rayleigh, Graetz numbers", "–"),
                            ("β", "volumetric expansion coefficient", "1/K"), ("ε", "emissivity", "–"),
                            ("D_h, A, P_w", "hydraulic diameter, cross-section, wetted perimeter of a channel",
-                            "m, m², m"), ("f", "Darcy friction factor", "–"), ("Δp", "pressure drop", "Pa")])
+                            "m, m², m"), ("f", "Darcy friction factor", "–"), ("Δp", "pressure drop", "Pa"),
+                           ('h', 'heat transfer coefficient (result)', 'W/(m² K)'),
+                           ('ρ', 'density of the fluid', 'kg/m³'),
+                           ('V̇, n', 'volume flow, number of parallel channels', 'm³/s, –')])
     cm.refs(['Incropera2007'])
     st.caption("Correlations: Churchill & Chu 1975 (natural, vertical), Hausen 1943 (laminar developing), "
                "Gnielinski 1976 (turbulent).")
@@ -587,39 +588,36 @@ def _use_h(h, case):
 def _radiation():
     case = st.segmented_control("Geometry", ["Small body in large surroundings", "Two parallel plates",
                                              "Custom (view factor, areas)"], default="Small body in large surroundings",
-                                key=f"{K}|ra|case") or "Small body in large surroundings"
+                                key=f"{K}|ra|case", help=tip("Geometry")) or "Small body in large surroundings"
     pic = _head(1, "Radiation → equivalent h", "Radiation grows with T⁴, convection with ΔT. Writing the radiation "
                "as q'' = h_rad (T₁ − T₂) gives one coefficient that simply adds to the convection h: h_tot = h_conv + "
                "h_rad. Every tool that takes an h (Layer stack, Board designer, heat sink) can then include radiation.")
     em = list(hc.EMISSIVITY)
     c = st.columns(4)
     s1 = c[0].selectbox("Surface 1 (hot)", em, index=em.index('Black anodised Al'), key=f"{K}|ra|s1",
-                        help="Sets ε₁; choose 'Manual' to type it.")
+                        help=tip("Surface 1 (hot)"))
     e1 = cm.num(c[1], "ε₁", hc.EMISSIVITY[s1] or 0.9, f"{K}|ra|e1|{s1}", min_value=0.01, max_value=1.0,
-                help="Emissivity of the hot surface (0 = mirror, 1 = black body). Metals: bare 0.03–0.1, oxidised "
-                     "0.3–0.6; anodised, painted, solder mask, ceramics 0.8–0.95.")
-    T1 = cm.num(c[2], "T₁ hot surface (°C)", 80.0, f"{K}|ra|T1")
-    T2 = cm.num(c[3], "T₂ surroundings (°C)", 40.0, f"{K}|ra|T2", help="Temperature of the walls the surface sees "
-                                                                      "(housing, sky ≈ air − 10 K, other boards).")
+                help=tip("ε₁"))
+    T1 = cm.num(c[2], "T₁ hot surface (°C)", 80.0, f"{K}|ra|T1", help=tip("T₁ hot surface (°C)"))
+    T2 = cm.num(c[3], "T₂ surroundings (°C)", 40.0, f"{K}|ra|T2", help=tip("T₂ surroundings (°C)"))
     e2, F, Ar = 1.0, 1.0, 0.0
     if not case.startswith('Small'):
         c = st.columns(4)
-        s2 = c[0].selectbox("Surface 2 (cold)", em, index=em.index('FR4 / solder mask'), key=f"{K}|ra|s2")
+        s2 = c[0].selectbox("Surface 2 (cold)", em, index=em.index('FR4 / solder mask'), key=f"{K}|ra|s2",
+                            help=tip("Surface 2 (cold)"))
         e2 = cm.num(c[1], "ε₂", hc.EMISSIVITY[s2] or 0.9, f"{K}|ra|e2|{s2}", min_value=0.01, max_value=1.0,
-                    help="Emissivity of the cold surface.")
+                    help=tip("ε₂"))
         if case.startswith('Custom'):
             F = cm.num(c[2], "View factor F₁₂", 0.5, f"{K}|ra|F", min_value=1e-3, max_value=1.0,
-                       help="Share of the radiation leaving 1 that hits 2 (1 = surface 1 sees only 2; fins facing "
-                            "each other ≈ 0.2–0.5 to the outside).")
+                       help=tip("View factor F₁₂"))
             Ar = cm.num(c[3], "Area ratio A₁/A₂", 1.0, f"{K}|ra|Ar", min_value=0.0,
-                        help="0 = surface 2 is very large (enclosure), 1 = equal areas (parallel plates).")
+                        help=tip("Area ratio A₁/A₂"))
         else:
             Ar = 1.0
     hconv0 = (cm.chain().get('h_conv') or {}).get('h', 5.0)
     c = st.columns(4)
     hcv = cm.num(c[0], "h_conv to add (W/m²K)", hconv0, f"{K}|ra|hc", min_value=0.0,
-                 help="Convection on the same surface (default: the h of the Convection tab if it was used, else "
-                      "natural convection ≈ 5 W/m²K).")
+                 help=tip("h_conv to add (W/m²K)"))
     r = hc.radiation(e1, T1, T2, e2, F, Ar)
     h_r, h_t = float(r['h_rad']), float(r['h_rad']) + hcv
     err = 100 * (float(r['h_lin']) / h_r - 1)
@@ -660,7 +658,8 @@ def _radiation():
             ("A₁, A₂", "areas of the surfaces", "m²"), ("σ_SB", "Stefan-Boltzmann constant 5.67e-8", "W/(m² K⁴)"),
             ("T₁, T₂, T_m", "surface temperatures and their mean (absolute)", "K"),
             ("h_rad, h_conv, h_tot", "equivalent radiation, convection and total heat transfer coefficient",
-             "W/(m² K)")])
+             "W/(m² K)"),
+            ("q''", 'heat flux by radiation', 'W/m²')])
     cm.refs(['Incropera2007'])
     cm.interpret([
         f"The surface at {fmt(T1)} °C radiates like a convection with **h_rad = {fmt(h_r)} W/m²K** "
@@ -681,21 +680,19 @@ def _radiation():
 def _fins():
     pic = _head(1, "Plate-fin heat sink", "N straight fins on a base plate, cooled by h on all wetted surfaces.")
     c = st.columns(4)
-    W = cm.num(c[0], "Base width W (mm)", 100.0, f"{K}|hs|W", min_value=1e-3, help="Across the fins.")
-    L = cm.num(c[1], "Base length L (mm)", 100.0, f"{K}|hs|L", min_value=1e-3, help="Along the fins.")
-    tb = cm.num(c[2], "Base thickness (mm)", 6.0, f"{K}|hs|tb", min_value=1e-3)
+    W = cm.num(c[0], "Base width W (mm)", 100.0, f"{K}|hs|W", min_value=1e-3, help=tip("Base width W (mm)"))
+    L = cm.num(c[1], "Base length L (mm)", 100.0, f"{K}|hs|L", min_value=1e-3, help=tip("Base length L (mm)"))
+    tb = cm.num(c[2], "Base thickness (mm)", 6.0, f"{K}|hs|tb", min_value=1e-3, help=tip("Base thickness (mm)"))
     name, k, _, _ = _mat(c[3], "Material", 'Al alloy (6063)', 'hs|m')
     c = st.columns(4)
-    N = cm.num(c[0], "Number of fins N", 15, f"{K}|hs|N", min_value=1, format='%d')
-    tf = cm.num(c[1], "Fin thickness (mm)", 1.5, f"{K}|hs|tf", min_value=1e-3)
-    H = cm.num(c[2], "Fin height (mm)", 30.0, f"{K}|hs|H", min_value=1e-3)
-    h = cm.num(c[3], "h (W/m²K)", 40.0, f"{K}|hs|h", min_value=1e-3, help="Forced air 20–100, natural 5–10 "
-                                                                           "(tab Convection h).")
+    N = cm.num(c[0], "Number of fins N", 15, f"{K}|hs|N", min_value=1, format='%d', help=tip("Number of fins N"))
+    tf = cm.num(c[1], "Fin thickness (mm)", 1.5, f"{K}|hs|tf", min_value=1e-3, help=tip("Fin thickness (mm)"))
+    H = cm.num(c[2], "Fin height (mm)", 30.0, f"{K}|hs|H", min_value=1e-3, help=tip("Fin height (mm)"))
+    h = cm.num(c[3], "h (W/m²K)", 40.0, f"{K}|hs|h", min_value=1e-3, help=tip("h (W/m²K)", "fins"))
     c = st.columns(4)
-    As = cm.num(c[0], "Source area (mm²)", 900.0, f"{K}|hs|As", min_value=1e-3, help="Footprint of the module on "
-                                                                                      "the base (spreading).")
-    P = cm.num(c[1], "Power P (W)", 100.0, f"{K}|hs|P", min_value=0.0)
-    Ta = cm.num(c[2], "Air temperature (°C)", 40.0, f"{K}|hs|Ta")
+    As = cm.num(c[0], "Source area (mm²)", 900.0, f"{K}|hs|As", min_value=1e-3, help=tip("Source area (mm²)"))
+    P = cm.num(c[1], "Power P (W)", 100.0, f"{K}|hs|P", min_value=0.0, help=tip("Power P (W)"))
+    Ta = cm.num(c[2], "Air temperature (°C)", 40.0, f"{K}|hs|Ta", help=tip("Air temperature (°C)"))
     if N * tf >= W:
         st.info("The fins do not fit on the base (N × t_f ≥ W).", icon=':material/info:')
         return
@@ -732,7 +729,8 @@ def _fins():
             ("N, t_f, H", "number, thickness and height of the fins", "–, m, m"),
             ("k", "conductivity of the heat sink (material)", "W/(m K)"), ("h", "heat transfer coefficient", "W/(m² K)"),
             ("m", "fin parameter", "1/m"), ("η_f, η_o", "fin and overall surface efficiency", "–"),
-            ("A_f, A_b, A_tot", "area of one fin, unfinned base, total wetted area", "m²")])
+            ("A_f, A_b, A_tot", "area of one fin, unfinned base, total wetted area", "m²"),
+            ('R_sa, R_base', 'resistance from the heat sink to the air, resistance of the base plate', 'K/W')])
     cm.refs(['Incropera2007', 'Lee1995'])
     cm.interpret([
         f"The {name} heat sink {fmt(W)} × {fmt(L)} mm with {N} fins of {fmt(H)} mm has **R_sa = {fmt(r['R_sa'])} K/W**:"
@@ -753,17 +751,15 @@ def _vias():
     pic = _head(1, "Thermal vias under a pad", "Plated through-holes conduct heat through the FR4 board under an SMD "
                "power device (e.g. D²PAK, TOLL, QFN exposed pad).")
     c = st.columns(4)
-    pt = cm.num(c[0], "Pitch (mm)", 1.0, f"{K}|vi|p", min_value=1e-3, help="Distance of the vias (square array).")
-    d = cm.num(c[1], "Drill diameter (mm)", 0.3, f"{K}|vi|d", min_value=1e-3)
-    pl = cm.num(c[2], "Plating (µm)", 25.0, f"{K}|vi|pl", min_value=0.0, help="Copper on the barrel (IPC class 2: "
-                                                                                "20–25 µm).")
-    t = cm.num(c[3], "Board thickness (mm)", 1.6, f"{K}|vi|t", min_value=1e-3)
+    pt = cm.num(c[0], "Pitch (mm)", 1.0, f"{K}|vi|p", min_value=1e-3, help=tip("Pitch (mm)"))
+    d = cm.num(c[1], "Drill diameter (mm)", 0.3, f"{K}|vi|d", min_value=1e-3, help=tip("Drill diameter (mm)"))
+    pl = cm.num(c[2], "Plating (µm)", 25.0, f"{K}|vi|pl", min_value=0.0, help=tip("Plating (µm)"))
+    t = cm.num(c[3], "Board thickness (mm)", 1.6, f"{K}|vi|t", min_value=1e-3, help=tip("Board thickness (mm)"))
     c = st.columns(4)
-    w = cm.num(c[0], "Pad w (mm)", 5.0, f"{K}|vi|w", min_value=1e-3)
-    l = cm.num(c[1], "Pad l (mm)", 5.0, f"{K}|vi|l", min_value=1e-3)
-    filled = c[2].toggle("Filled vias", key=f"{K}|vi|fill", help="Filled with epoxy (k ≈ 0.3–1) or copper "
-                                                                 "(set k_fill = 390).")
-    kf = cm.num(c[3], "k_fill (W/mK)", 0.3, f"{K}|vi|kf", min_value=0.0) if filled else 0.3
+    w = cm.num(c[0], "Pad w (mm)", 5.0, f"{K}|vi|w", min_value=1e-3, help=tip("Pad w (mm)"))
+    l = cm.num(c[1], "Pad l (mm)", 5.0, f"{K}|vi|l", min_value=1e-3, help=tip("Pad l (mm)"))
+    filled = c[2].toggle("Filled vias", key=f"{K}|vi|fill", help=tip("Filled vias"))
+    kf = cm.num(c[3], "k_fill (W/mK)", 0.3, f"{K}|vi|kf", min_value=0.0, help=tip("k_fill (W/mK)")) if filled else 0.3
     if pl * UM >= d * MM / 2 or d >= pt:
         st.info("Check the geometry: plating < drill/2 and drill < pitch.", icon=':material/info:')
         return
@@ -792,7 +788,9 @@ def _vias():
                                                                     "planes, which helps further)."),
     ], sym=[("p", "via pitch", "m"), ("r_o, r_i", "outer radius (drill/2) and inner radius (− plating)", "m"),
             ("k_Cu, k_fill, k_FR4", "conductivity of copper, fill, laminate", "W/(m K)"),
-            ("t", "board thickness", "m"), ("w, l", "pad size", "m")])
+            ("t", "board thickness", "m"), ("w, l", "pad size", "m"),
+            ('φ_Cu, φ_h', 'share of the area that is copper, share that is the hole', '–'),
+            ('k_eff, R_pad', 'average conductivity through the board, resistance under the pad', 'W/(m K), K/W')])
     cm.refs(['Incropera2007'])
     cm.interpret([
         f"{r['n']} vias at {fmt(pt)} mm pitch raise the through-plane conductivity from 0.3 to **{fmt(r['k_eff'])} "
@@ -811,19 +809,20 @@ def _coolant():
     pic = _head(1, "Energy balance of the coolant", "The coolant heats up while it takes the losses away; the last "
                "component in the flow sees the warmest coolant.")
     c = st.columns(4)
-    fl = c[0].selectbox("Fluid", list(hc.FLUIDS), index=2, key=f"{K}|co|f")
-    T = cm.num(c[1], "Inlet temperature (°C)", 65.0, f"{K}|co|T")
-    P = cm.num(c[2], "Losses P (W)", 2000.0, f"{K}|co|P", min_value=0.0)
-    mode = c[3].radio("Given", ["flow rate", "temperature rise"], key=f"{K}|co|m", horizontal=True)
+    fl = c[0].selectbox("Fluid", list(hc.FLUIDS), index=2, key=f"{K}|co|f", help=tip("Fluid"))
+    T = cm.num(c[1], "Inlet temperature (°C)", 65.0, f"{K}|co|T", help=tip("Inlet temperature (°C)"))
+    P = cm.num(c[2], "Losses P (W)", 2000.0, f"{K}|co|P", min_value=0.0, help=tip("Losses P (W)"))
+    mode = c[3].radio("Given", ["flow rate", "temperature rise"], key=f"{K}|co|m", horizontal=True, help=tip("Given"))
     p = hc.fluid(fl, T)
     gas = p['gas']
     _pic(pic, art.coolant(fl))
     if mode == 'flow rate':
         V = cm.num(st, "Flow rate (m³/h)" if gas else "Flow rate (L/min)", 100.0 if gas else 8.0, f"{K}|co|V|{gas}",
-                   min_value=1e-6)
+                   min_value=1e-6, help=tip("Flow rate (m³/h)" if gas else "Flow rate (L/min)"))
         r = hc.coolant(P, p, V_dot=V / 3600 if gas else V / 60000)
     else:
-        dT = cm.num(st, "Allowed temperature rise ΔT (K)", 10.0 if gas else 5.0, f"{K}|co|dT", min_value=1e-3)
+        dT = cm.num(st, "Allowed temperature rise ΔT (K)", 10.0 if gas else 5.0, f"{K}|co|dT", min_value=1e-3,
+                    help=tip("Allowed temperature rise ΔT (K)"))
         r = hc.coolant(P, p, dT=dT)
     cm.section(None, "Result")
     cm.tiles([("ΔT coolant", f"{fmt(r['dT'])} K", "Outlet − inlet."),
@@ -861,11 +860,11 @@ def _pulse():
                "the temperature (short circuit, surge, avalanche).")
     c = st.columns(5)
     name, k, rho, cp = _mat(c[0], "Chip material", 'Si', 'pu|m')
-    a = cm.num(c[1], "Active area (mm²)", 100.0, f"{K}|pu|A", min_value=1e-3)
-    d = cm.num(c[2], "Chip thickness (µm)", 120.0, f"{K}|pu|d", min_value=1e-3)
+    a = cm.num(c[1], "Active area (mm²)", 100.0, f"{K}|pu|A", min_value=1e-3, help=tip("Active area (mm²)"))
+    d = cm.num(c[2], "Chip thickness (µm)", 120.0, f"{K}|pu|d", min_value=1e-3, help=tip("Chip thickness (µm)"))
     P = cm.num(c[3], "Pulse power (kW)", 240.0, f"{K}|pu|P", min_value=0.0,
-               help="E.g. short circuit: V_DC × I_sc = 600 V × 400 A = 240 kW.")
-    tp = cm.num(c[4], "Pulse length (µs)", 10.0, f"{K}|pu|tp", min_value=1e-3)
+               help=tip("Pulse power (kW)"))
+    tp = cm.num(c[4], "Pulse length (µs)", 10.0, f"{K}|pu|tp", min_value=1e-3, help=tip("Pulse length (µs)"))
     q = P * 1e3 / (a * MM2)
     dT = float(hc.semi_inf(q, tp * 1e-6, k, rho, cp))
     td_ = hc.diffusion_time(d * UM, k, rho, cp)
@@ -892,8 +891,8 @@ def _pulse():
                "with one time constant τ = R C.")
     c = st.columns(4)
     _, _, _, cp2 = _mat(c[0], "Material", 'Al alloy (6063)', 'pu|m2')
-    m = cm.num(c[1], "Mass (kg)", 0.5, f"{K}|pu|mass", min_value=1e-6)
-    R = cm.num(c[2], "R to ambient (K/W)", 0.4, f"{K}|pu|R", min_value=1e-6, help="E.g. R_sa of the tab Heat sink fins.")
+    m = cm.num(c[1], "Mass (kg)", 0.5, f"{K}|pu|mass", min_value=1e-6, help=tip("Mass (kg)"))
+    R = cm.num(c[2], "R to ambient (K/W)", 0.4, f"{K}|pu|R", min_value=1e-6, help=tip("R to ambient (K/W)"))
     lb = hc.lumped(m, cp2, R)
     c[3].metric("τ = R C", f"{fmt(lb['tau'])} s", help=f"C = m c_p = {fmt(lb['C'])} J/K; 95 % of the steady state "
                                                        f"after 3τ = {fmt(3 * lb['tau'] / 60)} min.")
@@ -906,7 +905,10 @@ def _pulse():
                                                                                                   "J/(kg K)"),
             ("α", "thermal diffusivity", "m²/s"), ("δ", "penetration depth", "m"), ("d", "chip thickness", "m"),
             ("t_d", "diffusion time through the chip", "s"), ("m, R, τ", "mass, resistance to ambient, time constant",
-                                                              "kg, K/W, s")])
+                                                              "kg, K/W, s"),
+            ('P, A', 'loss of the chip, heated area', 'W, m²'),
+            ('ΔT_s, ΔT', 'temperature rise of the surface, of the part', 'K'),
+            ('C', 'heat capacity of the part', 'Ws/K')])
     cm.refs(['Incropera2007', 'Wintrich2015'])
     ok = tp * 1e-6 <= td_ / 4
     cm.interpret([
@@ -938,10 +940,9 @@ def _train():
     R, tau = df['R_i [K/W]'].to_numpy(float), df['τ_i [s]'].to_numpy(float)
     c = st.columns(3)
     P = cm.num(c[0], "Pulse power P (W)", 1000.0, f"{K}|pt|P", min_value=0.0,
-               help="Loss of the device during a pulse (conduction + switching).")
-    tp = cm.num(c[1], "Pulse length t_p (ms)", 10.0, f"{K}|pt|tp", min_value=1e-6)
-    T = cm.num(c[2], "Period T (ms)", 100.0, f"{K}|pt|T", min_value=1e-6, help="Time from the start of one pulse "
-                                                                               "to the next (T > t_p).")
+               help=tip("Pulse power P (W)"))
+    tp = cm.num(c[1], "Pulse length t_p (ms)", 10.0, f"{K}|pt|tp", min_value=1e-6, help=tip("Pulse length t_p (ms)"))
+    T = cm.num(c[2], "Period T (ms)", 100.0, f"{K}|pt|T", min_value=1e-6, help=tip("Period T (ms)"))
     if T <= tp:
         st.warning("The period must be longer than the pulse (T > t_p); for T = t_p the load is constant.",
                    icon=':material/warning:')
@@ -988,7 +989,8 @@ def _train():
              "K/W, s"), ("i", "index of the Foster term", "–"), ("P", "power during a pulse", "W"),
             ("t_p, T, D", "pulse length, period, duty cycle t_p/T", "s, s, –"), ("n", "number of the pulse", "–"),
             ("ΔT(n), ΔT_∞", "temperature rise at the end of pulse n and in the periodic steady state", "K"),
-            ("Z_th", "thermal impedance (step response per watt)", "K/W")])
+            ("Z_th", "thermal impedance (step response per watt)", "K/W"),
+            ('a_i, b_i', 'decay of RC pair i during the pulse and during the period', '–')])
     slow = float(np.max(tau))
     cm.interpret([
         f"A train of {fmt(P)} W pulses of {fmt(tp)} ms every {fmt(T)} ms reaches **{fmt(r['peak'])} K** at the end "
@@ -997,8 +999,7 @@ def _train():
         ("The pulses are short against the fast time constants: the junction hardly cools in the pause and the train "
          "acts almost like the average loss." if r['peak'] - r['valley'] < 0.2 * r['peak'] else
          f"Each pulse swings the junction by {fmt(r['peak'] - r['valley'])} K: rating with the average losses would "
-         f"miss {fmt(r['peak'] - r['mean'])} K — use the peak for T_j,max and the swing for power cycling (tab "
-         "Lifetime)."),
+         f"miss {fmt(r['peak'] - r['mean'])} K — use the peak for T_j,max and the swing for power cycling."),
         f"The slowest term (τ = {fmt(slow)} s) needs ≈ {fmt(3 * slow / 60)} min to settle; a burst shorter than that "
         "stays between the first-pulse and the periodic peak (read it off the second chart).",
         "Caveat: the Foster network must cover the whole path to ambient (junction → case only gives ΔT_jc). Losses "
@@ -1011,7 +1012,7 @@ def _train():
 def _skin():
     case = st.segmented_control("Conductor", ["Round wire", "Square / rectangular bar",
                                               "Trace over a metal substrate"], default="Round wire",
-                                key=f"{K}|sk|case") or "Round wire"
+                                key=f"{K}|sk|case", help=tip("Conductor")) or "Round wire"
     if case.startswith('Trace'):
         return _plate()
     rnd = case.startswith('Round')
@@ -1021,30 +1022,29 @@ def _skin():
                "a hotter conductor.")
     mats = list(hc.CONDUCTORS)
     c = st.columns(4)
-    mat = c[0].selectbox("Material", mats, key=f"{K}|sk|mat")
+    mat = c[0].selectbox("Material", mats, key=f"{K}|sk|mat", help=tip("Material", "conductor"))
     if rnd:
-        w = cm.num(c[1], "Diameter d (mm)", 2.0, f"{K}|sk|d", min_value=1e-3) * MM
+        w = cm.num(c[1], "Diameter d (mm)", 2.0, f"{K}|sk|d", min_value=1e-3, help=tip("Diameter d (mm)")) * MM
         t = w
     else:
-        w = cm.num(c[1], "Width w (mm)", 10.0, f"{K}|sk|w", min_value=1e-3) * MM
-        t = cm.num(c[2], "Thickness t (mm)", 2.0, f"{K}|sk|t", min_value=1e-3) * MM
+        w = cm.num(c[1], "Width w (mm)", 10.0, f"{K}|sk|w", min_value=1e-3, help=tip("Width w (mm)")) * MM
+        t = cm.num(c[2], "Thickness t (mm)", 2.0, f"{K}|sk|t", min_value=1e-3,
+                   help=tip("Thickness t (mm)", "conductor")) * MM
     I = cm.num(c[3], "Current I_rms (A)", 20.0 if rnd else 150.0, f"{K}|sk|I|{rnd}", min_value=0.0,
-               help="RMS value of the AC component at the frequency f (add the DC part as a second run).")
+               help=tip("Current I_rms (A)"))
     c = st.columns(4)
     f = cm.num(c[0], "Frequency f (kHz)", 100.0 if rnd else 20.0, f"{K}|sk|f|{rnd}", min_value=1e-6,
-               help="Switching frequency for a ripple current, output frequency for a load current (50 Hz = 0.05).")
-    Ta = cm.num(c[1], "Ambient T (°C)", 40.0, f"{K}|sk|Ta")
+               help=tip("Frequency f (kHz)"))
+    Ta = cm.num(c[1], "Ambient T (°C)", 40.0, f"{K}|sk|Ta", help=tip("Ambient T (°C)"))
     h = cm.num(c[2], "h on the surface (W/m²K)", 15.0, f"{K}|sk|h", min_value=1e-3,
-               help="Cooling of the conductor surface: still air 8–15, fan 30–80, potted/on a heat sink 100–500 "
-                    "(tabs Convection h and Radiation → h).")
+               help=tip("h on the surface (W/m²K)"))
     m = cm.num(c[3], "Layers m (proximity)", 1, f"{K}|sk|m", min_value=1, format='%d',
-               help="Number of conductor layers in a winding or bundle that carry the same current. 1 = isolated "
-                    "conductor (skin effect only).")
+               help=tip("Layers m (proximity)"))
     pitch = None
     if m > 1:
         pitch = cm.num(st.columns(4)[0], "Pitch of the conductors (mm)", (w if rnd else t) * 1.1 / MM,
                        f"{K}|sk|p|{rnd}", min_value=1e-3,
-                       help="Centre distance of neighbouring conductors in a layer (porosity η = width / pitch).") * MM
+                       help=tip("Pitch of the conductors (mm)")) * MM
     shp = 'round' if rnd else 'rect'
     r = hc.conductor(shp, w, t, I, f * 1e3, mat, Ta, h, m, pitch)
     r0 = hc.conductor(shp, w, t, I, 1e-9, mat, Ta, h)
@@ -1097,7 +1097,11 @@ def _skin():
             ("A, U, d_h", "cross-section, cooled perimeter, hydraulic diameter", "m², m, m"),
             ("m, η, Δ", "number of layers, porosity of a layer, normalised conductor height", "–"),
             ("I", "RMS current", "A"), ("P'", "loss per length", "W/m"), ("h", "heat transfer coefficient on the "
-                                                                              "surface", "W/(m² K)")])
+                                                                              "surface", "W/(m² K)"),
+            ('R_ac, R_dc', 'resistance with and without skin effect', 'Ω/m'),
+            ('F_prox', 'extra loss factor from the neighbouring conductors', '–'),
+            ('T, T_amb', 'temperature of the conductor, of the air', '°C'),
+            ('k, j', 'complex wave number, imaginary unit', '1/m, –')])
     cm.refs(['Kazimierczuk2014', 'Dowell1966', 'Incropera2007'])
     size = w if rnd else min(w, t)
     txt = [f"At {fmt(f)} kHz the skin depth in {mat} is {fmt(r['delta'] / MM)} mm against a conductor of "
@@ -1127,27 +1131,26 @@ def _plate():
                "the trace crowds to its bottom face.")
     c = st.columns(4)
     I = cm.num(c[0], "AC current I_rms (A)", 20.0, f"{K}|pl|I", min_value=0.0,
-               help="RMS of the AC component (e.g. the ripple of a converter) at the frequency f.")
-    f = cm.num(c[1], "Frequency f (kHz)", 100.0, f"{K}|pl|f", min_value=1e-6)
-    w = cm.num(c[2], "Trace width w (mm)", 8.0, f"{K}|pl|w", min_value=1e-3) * MM
+               help=tip("AC current I_rms (A)"))
+    f = cm.num(c[1], "Frequency f (kHz)", 100.0, f"{K}|pl|f", min_value=1e-6, help=tip("Frequency f (kHz)"))
+    w = cm.num(c[2], "Trace width w (mm)", 8.0, f"{K}|pl|w", min_value=1e-3, help=tip("Trace width w (mm)")) * MM
     tc = cm.num(c[3], "Copper thickness (µm)", 70.0, f"{K}|pl|tc", min_value=1e-3,
-                help="35 µm = 1 oz, 70 µm = 2 oz, 105 µm = 3 oz, DBC 300 µm.") * UM
+                help=tip("Copper thickness (µm)")) * UM
     c = st.columns(4)
     h = cm.num(c[0], "Dielectric thickness h (mm)", 0.1, f"{K}|pl|h", min_value=1e-4,
-               help="Distance trace → metal (IMS 0.05–0.15 mm, DBC ceramic 0.32–0.63 mm).") * MM
+               help=tip("Dielectric thickness h (mm)")) * MM
     kd = cm.num(c[1], "Dielectric k (W/mK)", 2.0, f"{K}|pl|kd", min_value=1e-3,
-                help="IMS dielectric 1–3, Al2O3 24, AlN 170, FR4 0.3.")
+                help=tip("Dielectric k (W/mK)"))
     mats = list(hc.CONDUCTORS)
-    pm = c[2].selectbox("Base metal", mats, index=mats.index('Al 5052 (IMS base)'), key=f"{K}|pl|m")
-    tp = cm.num(c[3], "Base thickness t (mm)", 1.5, f"{K}|pl|tp", min_value=1e-3) * MM
+    pm = c[2].selectbox("Base metal", mats, index=mats.index('Al 5052 (IMS base)'), key=f"{K}|pl|m", help=tip("Base metal"))
+    tp = cm.num(c[3], "Base thickness t (mm)", 1.5, f"{K}|pl|tp", min_value=1e-3, help=tip("Base thickness t (mm)")) * MM
     c = st.columns(4)
     ret = c[0].selectbox("Return current", ["Neighbouring trace (distance s)", "Far away (worst case)"],
-                         key=f"{K}|pl|ret", help="A return next to the trace cancels most of the field below; a "
-                                                 "far return (other board, cable) induces the full image current.")
+                         key=f"{K}|pl|ret", help=tip("Return current"))
     s = cm.num(c[1], "Centre distance s (mm)", 12.0, f"{K}|pl|s", min_value=1e-3,
-               disabled=ret.startswith('Far')) * MM
-    Lt = cm.num(c[2], "Trace length (mm)", 50.0, f"{K}|pl|L", min_value=1e-3) * MM
-    Tc = cm.num(c[3], "Copper temperature (°C)", 80.0, f"{K}|pl|T")
+               disabled=ret.startswith('Far'), help=tip("Centre distance s (mm)")) * MM
+    Lt = cm.num(c[2], "Trace length (mm)", 50.0, f"{K}|pl|L", min_value=1e-3, help=tip("Trace length (mm)")) * MM
+    Tc = cm.num(c[3], "Copper temperature (°C)", 80.0, f"{K}|pl|T", help=tip("Copper temperature (°C)"))
     pair = not ret.startswith('Far')
     rho_p = float(hc.rho_T(*hc.CONDUCTORS[pm], Tc))
     rho_c = float(hc.rho_T(*hc.CONDUCTORS['Cu (annealed)'], Tc))

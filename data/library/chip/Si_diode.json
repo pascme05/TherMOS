@@ -1,0 +1,35 @@
+{
+  "kind": "chip",
+  "name": "Si diode",
+  "group": "Si",
+  "order": 2,
+  "quality": "typical",
+  "text": "free-wheeling diode die, soldered",
+  "source": {"From": "Typical design"},
+  "values": {
+    "mat": {"value": "Si", "unit": "", "meaning": "Material of the die.", "source": "typical design"},
+    "t": {"value": 0.15, "unit": "mm", "meaning": "Thickness of the die.", "source": "typical design"},
+    "w": {"value": 6.0, "unit": "mm", "meaning": "Width of the die.", "source": "typical design"},
+    "l": {"value": 8.0, "unit": "mm", "meaning": "Length of the die.", "source": "typical design"},
+    "attach": {
+      "value": "SAC305 solder",
+      "unit": "",
+      "meaning": "Material between the die and the board.",
+      "source": "typical design"
+    },
+    "t_att": {
+      "value": 0.1,
+      "unit": "mm",
+      "meaning": "Thickness of the layer between the die and the board.",
+      "source": "typical design"
+    },
+    "P": {"value": 20.0, "unit": "W", "meaning": "Typical loss.", "source": "typical design"},
+    "Tjmax": {"value": 175.0, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "typical design"},
+    "alpha": {
+      "value": 0.002,
+      "unit": "1/K",
+      "meaning": "Relative change of the loss for each kelvin.",
+      "source": "typical design"
+    }
+  }
+}

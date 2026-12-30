@@ -1,0 +1,23 @@
+{
+  "kind": "cooling",
+  "name": "Liquid cold plate (via grease)",
+  "group": "Heat transfer",
+  "order": 5,
+  "quality": "typical",
+  "text": "Part pressed on a water-cooled plate with thermal grease.",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "h": {
+      "value": 5000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the cooled surface. Larger: colder part.",
+      "source": "literature"
+    },
+    "range": {
+      "value": "2000–10000",
+      "unit": "W/(m² K)",
+      "meaning": "Usual range of the heat transfer coefficient.",
+      "source": "literature"
+    }
+  }
+}

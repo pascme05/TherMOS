@@ -1,0 +1,21 @@
+{
+  "kind": "pcb",
+  "name": "FR4 2-layer, 70 µm Cu",
+  "group": "FR4",
+  "order": 2,
+  "quality": "typical",
+  "text": "2 copper layers, 1.64 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Cu top", "mat": "Cu", "t": 0.07, "cov": 100.0},
+        {"layer": "FR4 core", "mat": "FR4", "t": 1.5, "cov": 100.0},
+        {"layer": "Cu bottom", "mat": "Cu", "t": 0.07, "cov": 100.0}
+      ],
+      "unit": "mm, %",
+      "meaning": "Layers from top to bottom: material mat, thickness t, copper coverage cov.",
+      "source": "typical design"
+    }
+  }
+}

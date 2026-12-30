@@ -1,0 +1,20 @@
+{
+  "kind": "cooling",
+  "name": "Insulating foil 0.2 mm + Cu cold plate 3 mm",
+  "group": "Layers below a board",
+  "order": 12,
+  "quality": "typical",
+  "text": "Insulating foil on Cold plate.",
+  "source": {"From": "Typical design", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Insulating foil", "mat": "Insulating foil", "t": 0.2, "cov": 100.0},
+        {"layer": "Cold plate", "mat": "Cu", "t": 3.0, "cov": 100.0}
+      ],
+      "unit": "mm",
+      "meaning": "Layers below the board from top to bottom: material mat and thickness t.",
+      "source": "typical design"
+    }
+  }
+}

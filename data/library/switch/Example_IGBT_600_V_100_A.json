@@ -1,0 +1,231 @@
+{
+  "kind": "switch",
+  "name": "Example IGBT 600 V / 100 A",
+  "group": "Si IGBT",
+  "order": 32,
+  "quality": "example",
+  "text": "Example values from PyPowerSim, no real part.",
+  "source": {
+    "Maker": "-",
+    "Datasheet": "-",
+    "From": "PyPowerSim, para/Swi/Matlab_IGBT.json",
+    "Author": "Pascal Schirmer",
+    "Date": "2023-04-02",
+    "Licence": "MIT, copied into TherMOS by the author of PyPowerSim"
+  },
+  "values": {
+    "type": {
+      "value": "IGBT",
+      "unit": "",
+      "meaning": "Loss model: IGBT = threshold voltage and resistance, MOSFET = resistance, Diode = diode only.",
+      "source": "example"
+    },
+    "package": {"value": "example", "unit": "", "meaning": "Housing of the part.", "source": "example"},
+    "V_rated": {"value": 600, "unit": "V", "meaning": "Largest voltage that the switch can block.", "source": "example"},
+    "I_rated": {"value": 100, "unit": "A", "meaning": "Largest continuous current.", "source": "example"},
+    "T_max": {"value": 150, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "example"},
+    "V0": {
+      "value": 1.333,
+      "unit": "V",
+      "meaning": "Threshold voltage of the IGBT at T_ref.",
+      "source": "calculated from the curves"
+    },
+    "r": {
+      "value": 0.01467,
+      "unit": "Ω",
+      "meaning": "Resistance of the IGBT at T_ref.",
+      "source": "calculated from the curves"
+    },
+    "dV0": {
+      "value": 0.00267,
+      "unit": "V/K",
+      "meaning": "Change of V0 for each kelvin. Negative: V0 falls when the chip gets hotter.",
+      "source": "calculated from the curves"
+    },
+    "dr": {
+      "value": 1.33e-05,
+      "unit": "Ω/K",
+      "meaning": "Change of r for each kelvin.",
+      "source": "calculated from the curves"
+    },
+    "VF0": {
+      "value": 1.567,
+      "unit": "V",
+      "meaning": "Threshold voltage of the diode at T_ref.",
+      "source": "calculated from the curves"
+    },
+    "rF": {
+      "value": 0.1133,
+      "unit": "Ω",
+      "meaning": "Resistance of the diode at T_ref.",
+      "source": "calculated from the curves"
+    },
+    "dVF0": {
+      "value": -0.00489,
+      "unit": "V/K",
+      "meaning": "Change of VF0 for each kelvin.",
+      "source": "calculated from the curves"
+    },
+    "drF": {
+      "value": 0.000339,
+      "unit": "Ω/K",
+      "meaning": "Change of rF for each kelvin.",
+      "source": "calculated from the curves"
+    },
+    "t_dead": {"value": 1e-06, "unit": "s", "meaning": "Dead time for each switching event.", "source": "typical"},
+    "Eon": {
+      "value": 0.00405,
+      "unit": "J",
+      "meaning": "Turn-on energy at V_ref, I_ref and T_ref.",
+      "source": "calculated from the curves"
+    },
+    "Eoff": {
+      "value": 0.0022,
+      "unit": "J",
+      "meaning": "Turn-off energy at V_ref, I_ref and T_ref.",
+      "source": "calculated from the curves"
+    },
+    "Erec": {
+      "value": 0.00039,
+      "unit": "J",
+      "meaning": "Recovery energy of the diode at V_ref, I_ref and T_ref.",
+      "source": "calculated from the curves"
+    },
+    "V_ref": {"value": 300, "unit": "V", "meaning": "Test voltage of the switching energies.", "source": "example"},
+    "I_ref": {
+      "value": 100.0,
+      "unit": "A",
+      "meaning": "Test current of the switching energies.",
+      "source": "calculated from the curves"
+    },
+    "T_ref": {"value": 125, "unit": "°C", "meaning": "Temperature that belongs to the loss values.", "source": "example"},
+    "Kv": {"value": 1.3, "unit": "-", "meaning": "Exponent of Eon and Eoff over the voltage.", "source": "typical"},
+    "Ki": {"value": 1.0, "unit": "-", "meaning": "Exponent of Eon and Eoff over the current.", "source": "typical"},
+    "Kv_rec": {"value": 0.6, "unit": "-", "meaning": "Exponent of Erec over the voltage.", "source": "typical"},
+    "Ki_rec": {"value": 0.6, "unit": "-", "meaning": "Exponent of Erec over the current.", "source": "typical"},
+    "TcE": {
+      "value": 0.00242,
+      "unit": "1/K",
+      "meaning": "Relative change of the switching energies for each kelvin.",
+      "source": "calculated from the curves"
+    },
+    "Rth_jh": {
+      "value": 0.02,
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the junction to the heat sink, for one switch.",
+      "source": "calculated: junction to case, without the interface"
+    },
+    "Z_T": {
+      "value": {"R": [0.02], "tau": [0.002]},
+      "unit": "K/W, s",
+      "meaning": "Foster network of the transistor (or diode): resistances R and time constants tau.",
+      "source": "example"
+    },
+    "Z_D": {
+      "value": {"R": [0.02], "tau": [0.002]},
+      "unit": "K/W, s",
+      "meaning": "Foster network of the diode in the same housing: resistances R and time constants tau.",
+      "source": "example"
+    },
+    "Z_to": {"value": "case", "unit": "", "meaning": "Where the Foster networks end: case or ambient.", "source": "example"},
+    "R_ca": {"value": 1, "unit": "K/W", "meaning": "Thermal resistance from the case to the coolant.", "source": "estimate"},
+    "C_ca": {"value": 10, "unit": "Ws/K", "meaning": "Heat capacity that belongs to R_ca.", "source": "estimate"},
+    "C_iss": {"value": 6.8e-09, "unit": "F", "meaning": "Input capacitance.", "source": "example"},
+    "C_oss": {"value": 3.2e-10, "unit": "F", "meaning": "Output capacitance.", "source": "example"},
+    "C_rss": {"value": 1.28e-10, "unit": "F", "meaning": "Capacitance between gate and drain.", "source": "example"},
+    "Q_rr": {"value": 1.7e-05, "unit": "C", "meaning": "Recovery charge of the diode.", "source": "example"},
+    "R_g": {"value": 4, "unit": "Ω", "meaning": "Gate resistor of the test.", "source": "example"},
+    "V_g": {"value": 15, "unit": "V", "meaning": "Gate voltage of the test.", "source": "example"},
+    "curve_on": {
+      "value": {
+        "I": [0, 0.1, 1, 5, 10, 20, 40, 70, 100],
+        "T": [25, 125],
+        "V": [[0, 0], [0.1, 0.1], [0.6, 0.7], [0.8, 1], [1, 1.2], [1.3, 1.5], [1.6, 1.9], [2, 2.4], [2.4, 2.8]]
+      },
+      "unit": "A, °C, V",
+      "meaning": "Forward voltage V over the current I (rows) and the temperature T (columns).",
+      "source": "example"
+    },
+    "curve_diode": {
+      "value": {
+        "I": [0, 0.1, 0.2, 0.5, 1, 2, 4, 7, 10, 100],
+        "T": [25, 125],
+        "V": [
+          [0, 0],
+          [0.9, 0.58],
+          [1.15, 0.68],
+          [1.25, 0.75],
+          [1.5, 1.1],
+          [1.75, 1.38],
+          [2.17, 1.77],
+          [2.6, 2.27],
+          [2.85, 2.7],
+          [10, 12.9]
+        ]
+      },
+      "unit": "A, °C, V",
+      "meaning": "Diode voltage V over the current I (rows) and the temperature T (columns).",
+      "source": "example"
+    },
+    "curve_Eon": {
+      "value": {
+        "I": [0, 0.1, 1, 5, 10, 20, 40, 70, 100],
+        "T": [25, 125],
+        "E": [
+          [0, 0],
+          [2.4e-06, 3e-06],
+          [2.4e-05, 3e-05],
+          [0.00012, 0.00015],
+          [0.0002, 0.00025],
+          [0.00048, 0.0006],
+          [0.0010400000000000001, 0.0013000000000000002],
+          [0.00216, 0.0027],
+          [0.0032400000000000003, 0.00405]
+        ]
+      },
+      "unit": "A, °C, J",
+      "meaning": "Turn-on energy E over the current I (rows) and the temperature T (columns).",
+      "source": "example"
+    },
+    "curve_Eoff": {
+      "value": {
+        "I": [0, 0.1, 1, 5, 10, 20, 40, 70, 100],
+        "T": [25, 125],
+        "E": [
+          [0, 0],
+          [7e-07, 1e-06],
+          [6.6e-06, 1e-05],
+          [3.3e-05, 5e-05],
+          [6.6e-05, 0.0001],
+          [0.00017, 0.00025],
+          [0.00033, 0.0005],
+          [0.00083, 0.0012],
+          [0.0015, 0.0022]
+        ]
+      },
+      "unit": "A, °C, J",
+      "meaning": "Turn-off energy E over the current I (rows) and the temperature T (columns).",
+      "source": "example"
+    },
+    "curve_Erec": {
+      "value": {
+        "I": [0, 0.1, 1, 5, 10, 20, 40, 70, 100],
+        "T": [25, 125],
+        "E": [
+          [0, 0],
+          [3.1e-06, 4.1000000000000006e-06],
+          [6.2e-06, 8.2e-06],
+          [6.5e-06, 2.05e-05],
+          [2.1000000000000002e-05, 4.2999999999999995e-05],
+          [4.2e-05, 8.6e-05],
+          [8.4e-05, 0.000172],
+          [0.000177, 0.000301],
+          [0.00021, 0.00039000000000000005]
+        ]
+      },
+      "unit": "A, °C, J",
+      "meaning": "Recovery energy E over the current I (rows) and the temperature T (columns).",
+      "source": "example"
+    }
+  }
+}

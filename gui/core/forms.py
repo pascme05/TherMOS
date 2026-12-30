@@ -28,8 +28,9 @@ settings are shown; hidden parameters keep their value.
 # ==============================================================================
 from gui import adapter as A
 from gui import look
+from gui.core import terms
 from gui.core.config import default_config, load_schema, merge, slot
-from gui.core.help import HELP, CATEGORY_TITLES, RELEVANT, key as help_key, is_basic, is_active
+from gui.core.help import CATEGORY_TITLES, RELEVANT, key as help_key, is_basic, is_active
 
 # ==============================================================================
 # External
@@ -41,16 +42,16 @@ import streamlit as st
 WIDGET_PREFIXES = ('p|', 'g|', 'sb|name', 'sb|pick', 'sq|', 'topic|')
 # (section, category) -> role (colour), title and purpose of the card; other categories: green card of a model
 CARDS = {
-    ('Exp', 'gen'): ('orange', "Experiment", "Sampling time, start value and time grid of the data."),
-    ('Dat', 'gen'): ('orange', "Data", "Dimension of the model and position of heat source and probe."),
-    ('Par', 'gen'): ('grey', "Pre-processing", "Scaling of the data and threshold of the error split."),
-    ('Par', 'loss'): ('orange', "Temperature-dependent losses", "Correction of the losses with the temperature."),
-    ('Mdl', 'gen'): ('grey', "General", "Settings shared by all models."),
-    ('Mdl', 'rc'): ('green', "RC network", "Number of RC pairs, limits and dependences of the fit."),
-    ('Mdl', 'ss'): ('green', "State space", "Order and identification of the linear model."),
-    ('Mdl', 'sf'): ('green', "Coupled network", "How the heat sources are coupled and fitted."),
-    ('Mdl', 'pod'): ('green', "POD", "Number of modes and how the heat equation is projected."),
-    ('Mdl', 'dl'): ('violet', "Training of the network", "Window, epochs, learning rate and early stopping."),
+    ('Exp', 'gen'): ('orange', "Time and start values", "Time step of the data and start value of the temperatures."),
+    ('Dat', 'gen'): ('orange', "Position of heat source and probe", "Points where the toolkit reads the field data."),
+    ('Par', 'gen'): ('grey', "Scaling", "How the toolkit scales the data before the training."),
+    ('Par', 'loss'): ('orange', "Losses that change with temperature", "Correction of the losses with the temperature."),
+    ('Mdl', 'gen'): ('grey', "Fit and search", "When the fit stops and if it searches for the best order."),
+    ('Mdl', 'rc'): ('green', "RC network", "Number of RC pairs and how the losses heat each temperature."),
+    ('Mdl', 'ss'): ('green', "State space", "Order of the linear model and how the toolkit fits it."),
+    ('Mdl', 'sf'): ('green', "Coupled network", "How the heat sources are connected and fitted."),
+    ('Mdl', 'pod'): ('green', "Temperature patterns (POD)", "Number of patterns and how the toolkit fits them."),
+    ('Mdl', 'dl'): ('violet', "Training of the network", "Window, training rounds, learning rate and patience."),
 }
 
 
@@ -110,23 +111,30 @@ def _step(v):
     return 10.0 ** math.floor(math.log10(abs(v))) / 10
 
 
+def words(p, v):
+    """Value of a parameter as the user reads it: word of the option, percent, unit."""
+    if v in (None, ''):
+        return 'empty'
+    if p['options'] and v in p['options']:
+        return p['options'][v]
+    if p['type'] == 'bool':
+        return 'on' if v else 'off'
+    if isinstance(v, (int, float)):
+        return f"{100 * v:g} %" if p['percent'] else f"{v:g}" + (f" {p['unit']}" if p['unit'] else '')
+    return str(v)
+
+
 def _help(section, p, active=True):
-    """Question mark of a parameter: extended help, description of the template, variable and default."""
-    k = help_key(section, p)
-    txt = HELP.get(k) or p['desc'] or p['name']
-    if HELP.get(k) and p['desc'] and len(p['desc']) > 60 and p['desc'][:40] not in HELP[k]:
-        txt += f"\n\n*Template:* {p['desc']}"
+    """Question mark of a parameter: explanation, words of the options, default and name in the setup file."""
+    txt = [p['desc'] or str(p['name'])]
+    if p.get('means'):
+        txt.append(terms.option_lines(p['means']))
     if p['optional']:
-        txt += "\n\nOptional: leave empty if not used."
+        txt.append("You can leave this field empty.")
     if not active:
-        txt += "\n\n**Inactive:** this parameter has no effect with the current settings."
-    dflt = p['default']
-    if p['percent'] and isinstance(dflt, (int, float)):
-        dflt = f"{100 * dflt:g} %"
-    elif p['options'] and dflt in p['options']:
-        dflt = f"{dflt}) {p['options'][dflt]}"
-    txt += f"\n\n`{k}` · default: {dflt if dflt not in (None, '') else '(empty)'}"
-    return txt.replace('\n', '  \n')
+        txt.append("**Not used now.** The present settings do not need this value.")
+    txt.append(f"Default: **{words(p, p['default'])}**. Name in the setup file: `{help_key(section, p)}`")
+    return '\n\n'.join(txt)
 
 
 def param(section, p, c=None, disabled=False):
@@ -137,10 +145,7 @@ def param(section, p, c=None, disabled=False):
     key = wk(f"p|{section}|{p['cat']}|{p['var']}")
     unit = '%' if p['percent'] else p['unit']
     label = str(p['name']) + (f" [{unit}]" if unit else '')
-    active = is_active(section, p, c)
-    if not active:
-        label += " · inactive"
-    hlp = _help(section, p, active)
+    hlp = _help(section, p, is_active(section, p, c))
 
     # Options
     if p['options']:
@@ -148,7 +153,7 @@ def param(section, p, c=None, disabled=False):
         if cur not in keys:
             keys = [cur] + keys
         val = st.selectbox(label, keys, index=keys.index(cur), key=key, help=hlp, disabled=disabled,
-                           format_func=lambda k: f"{k}) {p['options'].get(k, '(not defined)')}")
+                           format_func=lambda k: p['options'].get(k, f"Unknown value ({k})"))
 
     # Boolean
     elif p['type'] == 'bool':
@@ -188,8 +193,8 @@ def visible(name, p, c=None):
 
 def section(name, cats=None, cols=3, exclude=()):
     """
-    Form of a config section grouped by category. Categories that are not used by the selected sub-mode are collapsed
-    and marked (expert mode) or hidden (basic mode).
+    Form of a config section grouped by category. Parameters that have no effect with the present settings are in one
+    folded box at the end (expert mode) or hidden (basic mode).
     """
     c = cfg()
     if name not in schema():
@@ -199,25 +204,41 @@ def section(name, cats=None, cols=3, exclude=()):
               and not (name == A.RUN_SECTION and p['var'] in A.RUN)]
     shown = [p for p in params if visible(name, p, c)]
     hidden = len(params) - len(shown)
-    n = 0
-    for cat in dict.fromkeys(p['cat'] for p in params):
+    n, rest = 0, []
+    order = dict.fromkeys(p['cat'] for p in params)
+    for cat in sorted(order, key=lambda k: k == 'gen') if name == 'Mdl' else order:      # the model first
         rel = RELEVANT.get(name, {}).get(cat)
         used = True if rel is None else bool(rel(c))
         cat_params = [p for p in shown if p['cat'] == cat]
-        if not cat_params or (not used and not expert()):
-            hidden += len(cat_params)
+        off = [p for p in cat_params if not used or not is_active(name, p, c)]
+        if off:
+            rest.append((CARDS.get((name, cat), (0, CATEGORY_TITLES.get(cat, cat)))[1], off))
+        cat_params = [p for p in cat_params if p not in off]
+        if not cat_params:
             continue
         role, title, sub = CARDS.get((name, cat), ('green', CATEGORY_TITLES.get(cat, cat), 'Settings of this model.'))
-        n += used
-        with look.card(role, f"{name}-{cat}", title, sub, num=n) if used else \
-                look.more(f"{name}-{cat}", "not used by the selected variant", title):
-            for i in range(0, len(cat_params), cols):
-                for g, p in zip(st.columns(cols, gap='medium', vertical_alignment='bottom'), cat_params[i:i + cols]):
-                    with g:
-                        param(name, p, c)
-    if hidden and not expert():
-        st.caption(f":material/visibility_off: {hidden} further parameters are hidden; the *Expert* view (sidebar) shows "
-                   f"them. Their current values are used.")
+        n += 1
+        with look.card(role, f"{name}-{cat}", title, sub, num=n):
+            _rows(name, cat_params, cols, c)
+    if rest and expert():
+        num = sum(len(ps) for _, ps in rest)
+        with look.more(f"{name}-off", f"{num} settings without effect on this model at present",
+                       "Not used now", 'visibility_off'):
+            for title, ps in rest:
+                st.markdown(f"**{title}**")
+                _rows(name, ps, cols, c)
+    elif hidden or rest:
+        num = hidden + sum(len(ps) for _, ps in rest)
+        st.caption(f":material/visibility_off: {num} more settings keep their present values. The *Expert* view in the "
+                   f"sidebar shows them.")
+
+
+def _rows(name, params, cols, c):
+    """Fields of a card on one grid."""
+    for i in range(0, len(params), cols):
+        for g, p in zip(st.columns(cols, gap='medium', vertical_alignment='bottom'), params[i:i + cols]):
+            with g:
+                param(name, p, c)
 
 
 def reset_section(name, label='Reset to defaults'):

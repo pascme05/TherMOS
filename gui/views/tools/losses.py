@@ -17,7 +17,7 @@
 Theory & Tools › Power losses: conduction, switching, recovery and dead-time losses of Si IGBT/diode, Si MOSFET, SiC
 MOSFET and GaN HEMT in an inverter (B6, B4), a buck / boost converter or directly at one device (general mode, no
 topology), with electro-thermal coupling, a schematic and the waveforms of every topology, technology comparison and
-export of the losses to the workbooks of the reliability mode.
+export of the losses as CSV files.
 """
 
 #######################################################################################################################
@@ -34,6 +34,7 @@ import streamlit as st
 from gui.core.style import table, SERIES, STATUS, INK2, MUTED, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import topo_art
+from gui.core.terms import tip
 from src.py.tools import lossCalc as lc
 from src.py.tools import toolData as td
 
@@ -50,7 +51,7 @@ EXPERT_PAR = {'dV0', 'dr', 'dVF0', 'drF', 'kR', 'Kv', 'Ki', 'Kv_rec', 'Ki_rec', 
 def _device(key, default=0):
     c1, c2 = st.columns([2, 3])
     name = c1.selectbox("Device", list(td.DEVICES), index=default, key=f"{key}|dev",
-                        format_func=lambda n: f"{td.DEVICES[n]['tech']} · {n}")
+                        format_func=lambda n: f"{td.DEVICES[n]['tech']} · {n}", help=tip("Device"))
     d0 = td.DEVICES[name]
     c2.caption(d0['src'] + f". Rated {d0['V_rated']} V / {d0['I_rated']} A.")
     ex = cm.expert()
@@ -78,37 +79,36 @@ def _device(key, default=0):
 def _operating_point(key, d, name):
     """Topology, its inputs, the schematic and the waveforms. Returns (topology, operating point dict)."""
     topo = st.selectbox("Topology", list(lc.TOPOLOGIES), format_func=lc.TOPOLOGIES.get, key=f"{key}|topo",
-                        help="'General' needs no topology: enter the currents and the voltage directly at the "
-                             "device, e.g. from a simulation or a measurement.")
+                        help=tip("Topology"))
     V = 0.6 * d['V_rated']
     c = st.columns(6)
     if topo in ('B6', 'B4'):
-        op = {'Vdc': cm.num(c[0], "DC-link voltage V_dc [V]", round(V), f"ls|{name}|{topo}|V", min_value=0.0),
+        op = {'Vdc': cm.num(c[0], "DC-link voltage V_dc [V]", round(V), f"ls|{name}|{topo}|V", min_value=0.0,
+                            help=tip("DC-link voltage V_dc [V]")),
               'I': cm.num(c[1], "Phase current amplitude Î [A]", round(0.5 * d['I_rated'], 1), f"ls|{name}|{topo}|I",
-                          min_value=0.0, help="Peak value of the sinusoidal phase current (I_rms = Î / √2)."),
+                          min_value=0.0, help=tip("Phase current amplitude Î [A]")),
               'M': cm.num(c[2], "Modulation index M", 0.9, f"ls|{name}|{topo}|M", min_value=0.0, max_value=1.15,
-                          help="Phase voltage amplitude / (V_dc / 2); the duty of the upper switch is "
-                               "½ (1 + M sin ωt)."),
+                          help=tip("Modulation index M")),
               'cosphi': cm.num(c[3], "Power factor cos φ", 0.85, f"ls|{name}|{topo}|cp", min_value=-1.0, max_value=1.0,
-                               help="cos φ < 0: generator / braking operation, the diodes conduct more."),
+                               help=tip("Power factor cos φ")),
               'fs': 1e3 * cm.num(c[4], "Switching frequency f_s [kHz]",
-                                 10.0 if d['type'] == 'IGBT' else 40.0, f"ls|{name}|{topo}|fs", min_value=0.01)}
+                                 10.0 if d['type'] == 'IGBT' else 40.0, f"ls|{name}|{topo}|fs", min_value=0.01,
+                                 help=tip("Switching frequency f_s [kHz]"))}
     elif topo in ('Buck', 'Boost'):
         Vin = cm.num(c[0], "Input voltage V_in [V]", round(V if topo == 'Buck' else V / 2), f"ls|{name}|{topo}|Vi",
-                     min_value=0.1)
+                     min_value=0.1, help=tip("Input voltage V_in [V]"))
         Vout = cm.num(c[1], "Output voltage V_out [V]", round(V / 2 if topo == 'Buck' else V),
-                      f"ls|{name}|{topo}|Vo", min_value=0.1)
+                      f"ls|{name}|{topo}|Vo", min_value=0.1, help=tip("Output voltage V_out [V]"))
         op = {'Vin': Vin, 'Vout': Vout,
               'I': cm.num(c[2], "Inductor current I [A]", round(0.5 * d['I_rated'], 1), f"ls|{name}|{topo}|I",
-                          min_value=0.0, help="Mean inductor current (output current of the buck, input current of "
-                                              "the boost)."),
-              'L': 1e-6 * cm.num(c[3], "Inductance L [µH]", 47.0, f"ls|{name}|{topo}|L", min_value=0.01),
+                          min_value=0.0, help=tip("Inductor current I [A]")),
+              'L': 1e-6 * cm.num(c[3], "Inductance L [µH]", 47.0, f"ls|{name}|{topo}|L", min_value=0.01,
+                                 help=tip("Inductance L [µH]")),
               'fs': 1e3 * cm.num(c[4], "Switching frequency f_s [kHz]", 10.0 if d['type'] == 'IGBT' else 100.0,
-                                 f"ls|{name}|{topo}|fs", min_value=0.01),
+                                 f"ls|{name}|{topo}|fs", min_value=0.01, help=tip("Switching frequency f_s [kHz]")),
               'sync': c[5].toggle("Synchronous rectifier", value=d['type'] == 'MOSFET', key=f"{K}|{name}|{topo}|sync",
                                   disabled=d['type'] == 'IGBT',
-                                  help="On: the rectifier is a MOSFET with its gate on (channel conduction, only "
-                                       "the dead time in the body diode). Off: the body diode conducts.")}
+                                  help=tip("Synchronous rectifier"))}
         if topo == 'Buck' and Vout >= Vin or topo == 'Boost' and Vout <= Vin:
             st.warning("Buck needs V_out < V_in, boost needs V_out > V_in.")
     else:
@@ -126,33 +126,34 @@ def _general_inputs(name, d):
     k = f"ls|{name}|dev"
     kind = st.radio("Current given as", ['pulse', 'avg', 'wave'], horizontal=True, key=f"{K}|{name}|gkind",
                     format_func={'pulse': "rectangular pulses", 'avg': "mean and RMS values",
-                                 'wave': "sampled waveform i(t) over one period"}.get)
+                                 'wave': "sampled waveform i(t) over one period"}.get, help=tip("Current given as"))
     c = st.columns(6)
     I0 = round(0.5 * d['I_rated'], 1)
     wave = None
     if kind == 'pulse':
         IF = cm.num(c[0], "Forward current I_F [A]", I0, f"{k}|IF", min_value=0.0,
-                    help="Current through the transistor / channel while it is on.")
+                    help=tip("Forward current I_F [A]"))
         DF = cm.num(c[1], "Forward duty D_F", 0.5, f"{k}|DF", min_value=0.0, max_value=1.0,
-                    help="Share of the period with forward conduction.")
+                    help=tip("Forward duty D_F"))
         IR = cm.num(c[2], "Reverse current I_R [A]", 0.0, f"{k}|IR", min_value=0.0,
-                    help="Current in the reverse direction (antiparallel diode, body diode or third quadrant).")
-        DR = cm.num(c[3], "Reverse duty D_R", 0.0, f"{k}|DR", min_value=0.0, max_value=1.0)
+                    help=tip("Reverse current I_R [A]"))
+        DR = cm.num(c[3], "Reverse duty D_R", 0.0, f"{k}|DR", min_value=0.0, max_value=1.0, help=tip("Reverse duty D_R"))
         cur = lc.currents_pulse(IF, DF, IR, DR)
         Ion = Ioff = IF
         wave = ('pulse', IF, DF, IR, DR)
     elif kind == 'avg':
-        cur = {'I_avg_T': cm.num(c[0], "I_avg forward [A]", I0 / 2, f"{k}|ia", min_value=0.0),
-               'I_rms_T': cm.num(c[1], "I_rms forward [A]", I0 / math.sqrt(2), f"{k}|ir", min_value=0.0),
-               'I_avg_D': cm.num(c[2], "I_avg reverse [A]", 0.0, f"{k}|da", min_value=0.0),
-               'I_rms_D': cm.num(c[3], "I_rms reverse [A]", 0.0, f"{k}|dr", min_value=0.0)}
+        cur = {'I_avg_T': cm.num(c[0], "I_avg forward [A]", I0 / 2, f"{k}|ia", min_value=0.0, help=tip("I_avg forward [A]")),
+               'I_rms_T': cm.num(c[1], "I_rms forward [A]", I0 / math.sqrt(2), f"{k}|ir", min_value=0.0,
+                                 help=tip("I_rms forward [A]")),
+               'I_avg_D': cm.num(c[2], "I_avg reverse [A]", 0.0, f"{k}|da", min_value=0.0, help=tip("I_avg reverse [A]")),
+               'I_rms_D': cm.num(c[3], "I_rms reverse [A]", 0.0, f"{k}|dr", min_value=0.0, help=tip("I_rms reverse [A]"))}
         Ion = Ioff = I0
         if cur['I_rms_T'] < cur['I_avg_T'] or cur['I_rms_D'] < cur['I_avg_D']:
             st.warning("The RMS value cannot be smaller than the mean value of the same current.")
     else:
         txt = st.text_area("i(t) over one period: one value per line or 't, i' pairs (uniform sampling)",
                            "\n".join(f"{x:.3g}" for x in I0 * np.sin(np.linspace(0, 2 * np.pi, 40, endpoint=False))),
-                           key=f"{K}|{name}|wave", height=110)
+                           key=f"{K}|{name}|wave", height=110, help=tip("i(t) over one period"))
         try:
             df = pd.read_csv(io.StringIO(txt), header=None)
             i = df.iloc[:, -1].to_numpy(float)
@@ -163,19 +164,18 @@ def _general_inputs(name, d):
         Ion = Ioff = float(np.max(np.abs(i))) if len(i) else 0.0
         wave = ('wave', i)
     Vsw = cm.num(c[4], "Switched voltage V_sw [V]", round(0.6 * d['V_rated']), f"{k}|V", min_value=0.0,
-                 help="Voltage that the device blocks before turn-on and after turn-off.")
+                 help=tip("Switched voltage V_sw [V]"))
     fs = 1e3 * cm.num(c[5], "Switching frequency f_s [kHz]", 10.0 if d['type'] == 'IGBT' else 50.0, f"{k}|fs",
-                      min_value=0.0, help="Turn-on / turn-off events per second (0 = conduction only).")
+                      min_value=0.0, help=tip("Switching frequency f_s [kHz]"))
     c = st.columns(4)
     Ion = cm.num(c[0], "Current at turn-on I_on [A]", Ion, f"{k}|Ion|{kind}", min_value=0.0,
-                 help="0 = soft (zero-current) turn-on.")
-    Ioff = cm.num(c[1], "Current at turn-off I_off [A]", Ioff, f"{k}|Ioff|{kind}", min_value=0.0)
+                 help=tip("Current at turn-on I_on [A]"))
+    Ioff = cm.num(c[1], "Current at turn-off I_off [A]", Ioff, f"{k}|Ioff|{kind}", min_value=0.0,
+                  help=tip("Current at turn-off I_off [A]"))
     Irec = cm.num(c[2], "Diode current before recovery I_rec [A]", 0.0, f"{k}|Irec", min_value=0.0,
-                  help="Current of this device's diode when the opposite switch turns on (hard commutation); "
-                       "0 = no recovery in this device.")
+                  help=tip("Diode current before recovery I_rec [A]"))
     sync = c[3].toggle("Reverse current in the channel", value=d['type'] == 'MOSFET', key=f"{K}|{name}|gsync",
-                       disabled=d['type'] == 'IGBT', help="MOSFET / GaN: the gate is on during reverse conduction "
-                                                          "(synchronous rectification); off: body diode / V_SD.")
+                       disabled=d['type'] == 'IGBT', help=tip("Reverse current in the channel"))
     st.session_state[f"{K}|wave"] = wave
     return dict(cur, V=Vsw, I_on=Ion, I_off=Ioff, I_rec=Irec, fs=fs, sync=sync)
 
@@ -234,23 +234,22 @@ def _waveform(topo, d, op):
 
 def _thermal(key, d):
     c = st.columns(4)
-    T_hs = cm.num(c[0], "Heat sink / case temperature T_hs [°C]", 80.0, "ls|ths")
+    T_hs = cm.num(c[0], "Heat sink / case temperature T_hs [°C]", 80.0, "ls|ths",
+                  help=tip("Heat sink / case temperature T_hs [°C]"))
     th = cm.chain().get('thermal')
     srcs = ['device value', 'own value'] + (['thermal stack designer'] if th else [])
     src = c[1].selectbox("R_th,jh from", srcs, key=f"{key}|rsrc",
-                         help="Thermal resistance junction → heat sink per die. 'thermal stack designer' takes R_th "
-                              "junction → coolant of Theory & Tools › Thermal (then T_hs is the coolant).")
+                         help=tip("R_th,jh from"))
     if src == 'own value':
-        Rth = cm.num(c[2], "R_th,jh [K/W]", d['Rth_jh'], "ls|rth", min_value=0.0)
+        Rth = cm.num(c[2], "R_th,jh [K/W]", d['Rth_jh'], "ls|rth", min_value=0.0, help=tip("R_th,jh [K/W]"))
     elif src == 'thermal stack designer':
         Rth = th['R_ja']
         c[2].metric("R_th from the stack", f"{Rth:.3g} K/W", help=th['package'])
     else:
         Rth = d['Rth_jh']
-        c[2].metric("R_th,jh (device)", f"{Rth:.3g} K/W")
+        c[2].metric("R_th,jh (device)", f"{Rth:.3g} K/W", help=tip("R_th,jh (device)"))
     coupled = c[3].toggle("Electro-thermal coupling", value=True, key=f"{key}|cpl",
-                          help="On: the losses are computed at the junction temperature they cause (iteration). Off: "
-                               "at T_j = T_hs.")
+                          help=tip("Electro-thermal coupling"))
     return T_hs, Rth, coupled
 
 
@@ -268,7 +267,13 @@ SYM = [('V_0, r (V_F0, r_F)', "threshold voltage and resistance of the IGBT (dio
        ('D, ΔI, L', "duty cycle, inductor current ripple, inductance", '-, A, H'),
        ('I_avg, I_rms', "mean and RMS value of a current over one period (forward T, reverse D)", 'A'),
        ('I_on, I_off, I_rec', "current at turn-on, turn-off and before the diode recovery", 'A'),
-       ('R_th,jh, T_hs', "thermal resistance junction → heat sink, heat sink temperature", 'K/W, °C')]
+       ('R_th,jh, T_hs', "thermal resistance junction → heat sink, heat sink temperature", 'K/W, °C'),
+       ('P', 'average loss of one part; the index names the part and the reason', 'W'),
+       ('n', 'number of switches', '–'),
+       ('i(t), ω, φ', 'phase current, angular frequency, phase shift to the voltage', 'A, 1/s, rad'),
+       ('δ(t)', 'duty cycle that follows the sine', '–'),
+       ('x', 'angle in the half period, 0 to π', 'rad'),
+       ('V, I', 'switched voltage and current', 'V, A')]
 E_SW = r"E(V,I,T_j)=E_{ref}\left(\frac{V}{V_{ref}}\right)^{K_v}\left(\frac{I}{I_{ref}}\right)^{K_i}\big(1+TC_E\,(T_j-T_{ref})\big)"
 TJ = ("Electro-thermal coupling", [r"T_j=T_{hs}+P\,R_{th,jh}", r"V_0(T_j),\ r(T_j),\ R_{ds,on}(T_j)\ \rightarrow\ P\ "
                                                               r"\rightarrow\ T_j\quad\text{(iteration)}"],
@@ -453,30 +458,26 @@ def calculator():
            "voltage with temperature; without it the losses would be underestimated. " if coupled else
            "The electro-thermal coupling is switched off, so the losses are computed at T_hs and are "
            "underestimated for a hot junction. ") +
-          "The losses feed the reliability chain: they set T_j and its swing ΔT_j, which drive the power cycling "
-          "life (Thermal › Transient T_j, Reliability › Lifetime calculator).")
+          "The losses set T_j and its swing ΔT_j. Continue with *Thermal stack*, step *Transient T_j*.")
     cm.interpret([p1, p2, p3])
     cm.chain()['losses'] = {'P': max(per.values()), 'device': name, 'Tj': Tj_max, 'T_hs': T_hs, 'topo': topo,
                             'op': dict(op), 'd': dict(d)}
     cm.refs(td.DEVICE_REFS)
-    with st.expander("Export to the workbooks of the reliability mode", icon=':material/upload_file:'):
-        st.markdown(f"**Constant loss** of the hottest position: P_v = **{fmt(max(per.values()))} W** (Parts sheet, "
-                    f"column Pv[W], Loss Model 1).")
+    with st.expander("Export the losses", icon=':material/upload_file:'):
+        st.markdown(f"**Constant loss** of the hottest position: P_v = **{fmt(max(per.values()))} W**.")
         cm.export(pd.DataFrame([{'Pv[W]': max(per.values()), 'device': name, 'topology': topo}]), "parts_pv",
                   label="Constant loss (CSV)")
         if topo in ('B6', 'B4'):
             I_ax = np.linspace(0, 1.5 * max(op['I'], 1.0), 10)
             V_ax = np.linspace(0.5, 1.0, 5) * op['Vdc']
             if st.toggle("Compute the loss table P(I, V_dc)", key=f"{K}|lut",
-                         help="Loss of the hottest position on a grid of current amplitudes (rows) and DC voltages "
-                              "(columns), for the Power Loss LUT of the model workbook (Loss Model 2)."):
+                         help=tip("Compute the loss table P(I, V_dc)")):
                 lut = lc.lossLut(d, topo, op, I_ax, V_ax, T_hs, Rth)
                 df = pd.DataFrame(lut, columns=[f"{v:.0f} V" for v in V_ax])
                 df.insert(0, 'Î [A]', I_ax)
                 table(df, hide_index=True)
                 cm.export(df, "loss_lut", label="Loss table (CSV)",
-                          note="Axis-1 = current (rows), Axis-2 = DC voltage (columns), as the 'Power Loss LUT' block "
-                               "of the model workbook. Check that the current axis of your mission profile has the "
+                          note="Rows: current. Columns: DC voltage. Check that the current axis of your mission profile has the "
                                "same meaning (amplitude vs. RMS: I_rms = Î / √2).")
 
 
@@ -488,16 +489,16 @@ def comparison():
                 "each technology make sense?")
     default = ['Si IGBT discrete 1200 V / 75 A (TO-247)', 'Si superjunction MOSFET 650 V / 40 mΩ',
                'SiC MOSFET discrete 750 V / 50 mΩ', 'GaN HEMT 650 V / 50 mΩ']
-    pick = st.multiselect("Devices", list(td.DEVICES), default=default, key=f"{K}|cmp|dev")
+    pick = st.multiselect("Devices", list(td.DEVICES), default=default, key=f"{K}|cmp|dev", help=tip("Devices"))
     if not pick:
         return
     c = st.columns(6)
-    Vdc = cm.num(c[0], "V_dc [V]", 400.0, "cmp|V", min_value=0.0)
-    I = cm.num(c[1], "Î [A]", 15.0, "cmp|I", min_value=0.0)
-    M = cm.num(c[2], "M", 0.9, "cmp|M", min_value=0.0, max_value=1.15)
-    cp = cm.num(c[3], "cos φ", 0.9, "cmp|cp", min_value=-1.0, max_value=1.0)
-    fs = 1e3 * cm.num(c[4], "f_s [kHz]", 20.0, "cmp|fs", min_value=0.01)
-    T_hs = cm.num(c[5], "T_hs [°C]", 80.0, "cmp|Th")
+    Vdc = cm.num(c[0], "V_dc [V]", 400.0, "cmp|V", min_value=0.0, help=tip("V_dc [V]"))
+    I = cm.num(c[1], "Î [A]", 15.0, "cmp|I", min_value=0.0, help=tip("Î [A]"))
+    M = cm.num(c[2], "M", 0.9, "cmp|M", min_value=0.0, max_value=1.15, help=tip("M"))
+    cp = cm.num(c[3], "cos φ", 0.9, "cmp|cp", min_value=-1.0, max_value=1.0, help=tip("cos φ"))
+    fs = 1e3 * cm.num(c[4], "f_s [kHz]", 20.0, "cmp|fs", min_value=0.01, help=tip("f_s [kHz]"))
+    T_hs = cm.num(c[5], "T_hs [°C]", 80.0, "cmp|Th", help=tip("T_hs [°C]"))
     rows = []
     for n in pick:
         d = td.DEVICES[n]
@@ -555,8 +556,7 @@ def comparison():
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Power losses", "Conduction and switching losses of Si, SiC and GaN power semiconductors in "
-                                 "inverters and DC/DC converters with electro-thermal coupling.")
+    cm.page_head("Power losses", "Losses and junction temperature of a switch in an inverter or a DC/DC converter.")
     tabs = cm.tabs(["Loss calculator", "Technology comparison"])
     with tabs[0]:
         calculator()

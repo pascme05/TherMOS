@@ -1,0 +1,20 @@
+{
+  "kind": "cooling",
+  "name": "Thermal grease 50 µm + Al heat sink 5 mm",
+  "group": "Layers below a board",
+  "order": 11,
+  "quality": "typical",
+  "text": "Grease on Heat sink base.",
+  "source": {"From": "Typical design", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Grease", "mat": "Thermal grease", "t": 0.05, "cov": 100.0},
+        {"layer": "Heat sink base", "mat": "Al alloy (6063)", "t": 5.0, "cov": 100.0}
+      ],
+      "unit": "mm",
+      "meaning": "Layers below the board from top to bottom: material mat and thickness t.",
+      "source": "typical design"
+    }
+  }
+}

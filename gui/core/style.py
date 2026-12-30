@@ -88,6 +88,10 @@ def show(fig, height=380, key=None, legend_below=False, info=None):
 
 def _draw(fig, height, key, legend_below):
     fig.update_layout(height=height)
+    if not fig.layout.title.text:                                              # no empty space where the title would be
+        top = any((a.y or 0) >= 0.9 and a.yref == 'paper' for a in fig.layout.annotations or [])
+        n = sum(bool(d.name) and d.showlegend is not False for d in fig.data)
+        fig.update_layout(margin=dict(t=44 if top or (n > 1 and not legend_below) else 16))
     if legend_below or any(a.yanchor == 'bottom' and (a.y or 0) >= 0.9 for a in fig.layout.annotations or []):
         fig.update_layout(legend=dict(y=-60 / max((height or 420) - 180, 90), yanchor='top'), margin=dict(b=100))      # subplot titles on top
     st.plotly_chart(fig, theme=None, key=key, config={'displaylogo': False, 'toImageButtonOptions': {'scale': 2}})

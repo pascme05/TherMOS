@@ -30,6 +30,7 @@ The data come from adapter.compact (metrics, thinned predictions, model data wit
 #######################################################################################################################
 from gui.core import facts
 from gui.core.style import show, line, fmt, table, color, SEQ, DIV, TEMP, INK2, MUTED
+from gui.core.terms import tip
 
 import numpy as np
 import pandas as pd
@@ -133,7 +134,7 @@ def tiles(data, setup, key):
     r = data['results'][tag]
     err = r['err']
     n = len(np.atleast_1d(err['tot']['MAE']))
-    cols = st.columns(len(METRICS) + 1)
+    cols = st.columns([1] * len(METRICS) + [1.5])                          # the last tile holds two numbers
     for c, (k, lab, hlp) in zip(cols, METRICS):
         c.metric(lab, fmt(float(np.nanmean(err['tot'][k]))), help=hlp + (" Average over all outputs." if n > 1
                                                                          else ""))
@@ -157,7 +158,7 @@ def error_table(data, setup, key):
             row['FIT (%)'] = float(np.atleast_1d(err['tot']['FIT'])[i])
             rows.append(row)
         table(pd.DataFrame(rows), hide_index=True)
-        st.caption("Transient samples: |dT| > th·max|dT| (Par › gen › th), the rest is steady-state. A model with a small "
+        st.caption("Transient samples: |dT| > th·max|dT|, the rest is steady-state. A model with a small "
                    "steady-state but large transient error has the right resistances but wrong time constants.")
 
 
@@ -185,7 +186,7 @@ def response(data, setup, key):
         names = [names[c] for c in ch] if len(ch) == yT.shape[1] else names[0:yT.shape[1]]
         idx = list(range(yT.shape[1]))
         if len(idx) > 4:
-            pick = st.multiselect("Outputs", names, default=names[:4], key=f"{key}|outs")
+            pick = st.multiselect("Outputs", names, default=names[:4], key=f"{key}|outs", help=tip("Outputs"))
             idx = [names.index(x) for x in pick]
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, row_heights=[0.68, 0.32], vertical_spacing=0.06)
     for j, i in enumerate(idx):
@@ -270,7 +271,7 @@ def rc_view(data, setup, key):
                 "table: pair k = R_k parallel to C_k (τ_k = R_k·C_k), all pairs in series between the junction T_j and "
                 "the reference. " + (f"Highlighted pairs depend on {' and '.join(d0['var'])}; all others are "
                                      "constant." if d0 else "No pair depends on an operating parameter "
-                                                            "(Mdl › rc › dep = 0).")
+                                                            "(*Resistance depends on operation: Off*).")
                 + (" Every other channel has the same structure." if len(chs) > 1 or len(chs[0][1]) > 1 else ""))
     c1, c2 = st.columns([2, 3])
     with c1:
@@ -282,7 +283,7 @@ def rc_view(data, setup, key):
                     else "Σ Rth of a channel = steady-state temperature rise of the output per watt of the input. ") +
                    "Pairs with small τ describe the chip and solder, large τ the heat sink.")
         if neg:
-            st.warning("Negative Rth (Parameters › rc › Negative Rth = 1): the network reproduces Zth, but it is not "
+            st.warning("Negative Rth (*Negative resistances: Allowed*): the network reproduces Zth, but it is not "
                        "a physical network — Cth = τ/Rth is no capacitance (shown empty) and no Cauer network can be "
                        "derived from it. A pair (R, −R) with neighbouring τ describes a delayed rise.")
     with c2:
@@ -384,7 +385,7 @@ def sf_view(data, setup, key):
                          "R_ij,k = R_a + R_b couples stage k of the ladders i and j through a node with the "
                          "capacitance C_ij,k. "][cpl] +
                         (f"Highlighted resistances R'(x) depend on {' and '.join(var)}; all others are constant."
-                         if idx else "No resistance depends on an operating parameter (Mdl › sf › dep = 0)."))
+                         if idx else "No resistance depends on an operating parameter."))
         else:
             st.caption(f"Network with {M} ladders × {Nr} stages (too large to draw): see the tables.")
         st.markdown("**Ladders** (row i = ladder of source i; stage 1 = junction, the last stage connects to the "
@@ -420,7 +421,7 @@ def sf_view(data, setup, key):
         table(pd.DataFrame(rows), hide_index=True)
         if m.get('nAct'):
             st.warning(f"{m['nAct']} resistances/capacitances ended at their bounds (factor {fmt(m.get('bnd'))}): "
-                       "increase Mdl › sf › bnd or change the number of stages.")
+                       "increase *Range of the fit* or change the number of stages.")
     d = m.get('dep')
     if m.get('type') == 'net' and isinstance(d, dict):
         from src.py.general.calcDep import depNorm
@@ -518,7 +519,7 @@ def pod_view(data, setup, key):
         zs = zslice(D['geo'], key, z0)
         z0 = z0 if zs is None else zs
         Phi = np.asarray(Phi, dtype=float)
-        k = st.slider("Mode shape φₖ", 1, Phi.shape[1], 1, key=f"{key}|k")
+        k = st.slider("Mode shape φₖ", 1, Phi.shape[1], 1, key=f"{key}|k", help=tip("Mode shape φₖ"))
         [F, x, y] = _grid(Phi[:, k - 1], D, z0)
         a = float(np.nanmax(np.abs(F))) or 1.0
         show(heat(F[0] if F.ndim == 3 else F, x, y, f"Mode {k}", '-', DIV, [-a, a], 0), height=360,

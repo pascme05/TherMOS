@@ -1,0 +1,56 @@
+{
+  "kind": "transformer",
+  "name": "Payton planar size 250",
+  "group": "Planar",
+  "order": 1,
+  "quality": "estimate",
+  "text": "Planar transformer for 0.5 to 2.6 kW at 100 to 200 kHz.",
+  "source": {
+    "From": "Data sheet and estimates",
+    "Maker": "Payton Planar Magnetics",
+    "Notes": "The maker gives the resistance from the hottest spot to the coolant and the total mass. The split into core and winding is an estimate: two thirds core, one quarter copper.",
+    "Datasheet": "https://www.paytongroup.com/500-2.6kw-planar-transformers"
+  },
+  "values": {
+    "P_nom": {
+      "value": 21.0,
+      "unit": "W",
+      "meaning": "Typical losses in full operation, winding and core together.",
+      "source": "datasheet, type 501044"
+    },
+    "share": {
+      "value": 0.5,
+      "unit": "-",
+      "meaning": "Part of the losses in the winding at full operation.",
+      "source": "estimate"
+    },
+    "R_hs": {
+      "value": {"Still air": 9.0, "Air flow 3 m/s": 5.5, "Heat sink on one side": 3.4, "Heat sink on two sides": 1.7},
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the hottest spot to the coolant for each kind of cooling.",
+      "source": "datasheet"
+    },
+    "split": {
+      "value": [1.0, 3.0, 0.6],
+      "unit": "-",
+      "meaning": "Ratio of the paths core to coolant, winding to coolant and winding to core.",
+      "source": "estimate"
+    },
+    "m_core": {"value": 0.1, "unit": "kg", "meaning": "Mass of the core.", "source": "estimate"},
+    "m_cu": {"value": 0.038, "unit": "kg", "meaning": "Mass of the copper.", "source": "estimate"},
+    "cp_core": {
+      "value": 700.0,
+      "unit": "J/(kg K)",
+      "meaning": "Specific heat capacity of the core.",
+      "source": "typical ferrite"
+    },
+    "cp_cu": {"value": 385.0, "unit": "J/(kg K)", "meaning": "Specific heat capacity of the winding.", "source": "literature"},
+    "T_max": {
+      "value": 130.0,
+      "unit": "°C",
+      "meaning": "Highest permitted temperature of the hottest spot.",
+      "source": "datasheet"
+    },
+    "f": {"value": 100000.0, "unit": "Hz", "meaning": "Usual operating frequency.", "source": "datasheet"}
+  }
+}

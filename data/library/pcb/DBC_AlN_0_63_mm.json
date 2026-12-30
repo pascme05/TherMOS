@@ -1,0 +1,21 @@
+{
+  "kind": "pcb",
+  "name": "DBC AlN (0.63 mm)",
+  "group": "Ceramic",
+  "order": 10,
+  "quality": "typical",
+  "text": "2 copper layers, 1.23 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Cu top", "mat": "Cu", "t": 0.3, "cov": 100.0},
+        {"layer": "AlN", "mat": "AlN", "t": 0.63, "cov": 100.0},
+        {"layer": "Cu bottom", "mat": "Cu", "t": 0.3, "cov": 100.0}
+      ],
+      "unit": "mm, %",
+      "meaning": "Layers from top to bottom: material mat, thickness t, copper coverage cov.",
+      "source": "typical design"
+    }
+  }
+}

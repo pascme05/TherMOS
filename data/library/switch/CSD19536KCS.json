@@ -1,0 +1,135 @@
+{
+  "kind": "switch",
+  "name": "CSD19536KCS",
+  "group": "Si MOSFET",
+  "order": 27,
+  "quality": "datasheet",
+  "text": "100 V / 150 A Si MOSFET in the housing TO-220.",
+  "source": {
+    "Maker": "Texas Instruments",
+    "Datasheet": "https://www.ti.com/lit/ds/symlink/csd19536kcs.pdf",
+    "From": "PyPowerSim, para/Swi/CSD19536KCS.json",
+    "Author": "Pascal Schirmer",
+    "Date": "2026-12-29",
+    "Licence": "MIT, copied into TherMOS by the author of PyPowerSim",
+    "Notes": "Typical values. aRon is a straight line through the resistance curve up to 125 °C. Vpl follows from Vth · Qgs / Qg_th. Rth_JA and Cth_JA hold the branches of a Foster network. The fast branches follow the chart of the datasheet (junction to case) and, below its first point, the square root of time. The slowest branch is the circuit board with an estimated time constant of 60 s. Rth_JA without heat sink. Ic is the package limit with a cooled case."
+  },
+  "values": {
+    "type": {
+      "value": "MOSFET",
+      "unit": "",
+      "meaning": "Loss model: IGBT = threshold voltage and resistance, MOSFET = resistance, Diode = diode only.",
+      "source": "datasheet"
+    },
+    "package": {"value": "TO-220", "unit": "", "meaning": "Housing of the part.", "source": "datasheet"},
+    "V_rated": {"value": 100, "unit": "V", "meaning": "Largest voltage that the switch can block.", "source": "datasheet"},
+    "I_rated": {"value": 150, "unit": "A", "meaning": "Largest continuous current.", "source": "datasheet"},
+    "T_max": {"value": 175, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "datasheet"},
+    "R25": {"value": 0.0023, "unit": "Ω", "meaning": "On-resistance of the MOSFET at 25 °C.", "source": "datasheet"},
+    "kR": {
+      "value": 1.81,
+      "unit": "-",
+      "meaning": "Exponent of the on-resistance over temperature. Larger: more loss in a hot chip.",
+      "source": "calculated from the resistance curve"
+    },
+    "VSD": {
+      "value": 0.9,
+      "unit": "V",
+      "meaning": "Voltage in reverse direction during the dead time.",
+      "source": "datasheet"
+    },
+    "t_dead": {"value": 5e-08, "unit": "s", "meaning": "Dead time for each switching event.", "source": "typical"},
+    "Eon": {
+      "value": 2.838e-05,
+      "unit": "J",
+      "meaning": "Turn-on energy at V_ref, I_ref and T_ref.",
+      "source": "calculated from tr, tf, Qoss and Qrr"
+    },
+    "Eoff": {
+      "value": 1.25e-05,
+      "unit": "J",
+      "meaning": "Turn-off energy at V_ref, I_ref and T_ref.",
+      "source": "calculated from tr, tf, Qoss and Qrr"
+    },
+    "Erec": {
+      "value": 2.74e-05,
+      "unit": "J",
+      "meaning": "Recovery energy of the diode at V_ref, I_ref and T_ref.",
+      "source": "calculated from tr, tf, Qoss and Qrr"
+    },
+    "V_ref": {"value": 50.0, "unit": "V", "meaning": "Test voltage of the switching energies.", "source": "datasheet"},
+    "I_ref": {"value": 100.0, "unit": "A", "meaning": "Test current of the switching energies.", "source": "datasheet"},
+    "T_ref": {"value": 25.0, "unit": "°C", "meaning": "Temperature that belongs to the loss values.", "source": "datasheet"},
+    "Kv": {"value": 1.0, "unit": "-", "meaning": "Exponent of Eon and Eoff over the voltage.", "source": "typical"},
+    "Ki": {"value": 1.0, "unit": "-", "meaning": "Exponent of Eon and Eoff over the current.", "source": "typical"},
+    "Kv_rec": {"value": 1.0, "unit": "-", "meaning": "Exponent of Erec over the voltage.", "source": "typical"},
+    "Ki_rec": {"value": 0.5, "unit": "-", "meaning": "Exponent of Erec over the current.", "source": "typical"},
+    "TcE": {
+      "value": 0.001,
+      "unit": "1/K",
+      "meaning": "Relative change of the switching energies for each kelvin.",
+      "source": "typical"
+    },
+    "Rth_jh": {
+      "value": 0.4,
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the junction to the heat sink, for one switch.",
+      "source": "calculated: junction to case"
+    },
+    "Z_T": {
+      "value": {
+        "R": [
+          0.0002274,
+          0.0001863,
+          0.0002332,
+          0.0007021,
+          0.001012,
+          0.004164,
+          0.01585,
+          0.001861,
+          0.01938,
+          0.03503,
+          0.1622,
+          0.1163,
+          0.02468,
+          0.01817,
+          61.6
+        ],
+        "tau": [
+          3.163e-08,
+          1e-07,
+          3.162e-07,
+          9.998e-07,
+          3.163e-06,
+          3.162e-05,
+          0.0001,
+          0.0003162,
+          0.001,
+          0.003162,
+          0.03163,
+          0.09999,
+          0.3162,
+          1.0,
+          60.0
+        ]
+      },
+      "unit": "K/W, s",
+      "meaning": "Foster network of the transistor (or diode): resistances R and time constants tau.",
+      "source": "datasheet, slowest branch estimated"
+    },
+    "Z_to": {
+      "value": "ambient",
+      "unit": "",
+      "meaning": "Where the Foster networks end: case or ambient.",
+      "source": "datasheet"
+    },
+    "C_iss": {"value": 9.25e-09, "unit": "F", "meaning": "Input capacitance.", "source": "datasheet"},
+    "C_oss": {"value": 1.82e-09, "unit": "F", "meaning": "Output capacitance.", "source": "datasheet"},
+    "C_rss": {"value": 4.7e-11, "unit": "F", "meaning": "Capacitance between gate and drain.", "source": "datasheet"},
+    "Q_g": {"value": 1.18e-07, "unit": "C", "meaning": "Gate charge.", "source": "datasheet"},
+    "Q_rr": {"value": 5.48e-07, "unit": "C", "meaning": "Recovery charge of the diode.", "source": "datasheet"},
+    "Q_oss": {"value": 3.35e-07, "unit": "C", "meaning": "Charge of the output capacitance.", "source": "datasheet"},
+    "R_g": {"value": 1.4, "unit": "Ω", "meaning": "Gate resistor of the test.", "source": "datasheet"},
+    "V_g": {"value": 10.0, "unit": "V", "meaning": "Gate voltage of the test.", "source": "datasheet"}
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "kind": "cooling",
+  "name": "Natural convection (flat surface)",
+  "group": "Heat transfer",
+  "order": 2,
+  "quality": "typical",
+  "text": "Still air at a flat wall.",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "h": {
+      "value": 10.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the cooled surface. Larger: colder part.",
+      "source": "literature"
+    },
+    "range": {
+      "value": "5–25",
+      "unit": "W/(m² K)",
+      "meaning": "Usual range of the heat transfer coefficient.",
+      "source": "literature"
+    }
+  }
+}

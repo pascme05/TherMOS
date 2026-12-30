@@ -43,6 +43,7 @@ import streamlit as st
 from gui.core import forms
 from gui.core.style import table, show, line, fmt
 from gui.views.tools import _common as cm
+from gui.core.terms import tip
 from src.py.model.PINN import pinnPhys as pp
 
 #######################################################################################################################
@@ -117,6 +118,15 @@ def equation_panel(cfg, expanded=True):
                  r"}{\beta}\,\underbrace{\frac{1}{N}\sum_{k>w}\Big(\frac{C\dot x + G x - E P}{\mathrm{diag}(G)"
                  r"\,\Delta T}\Big)^2}_{L_{phys}} + \color{" + COL_I + r"}{\gamma}\,\underbrace{\frac{\sum_k e^{-t_k/"
                  r"\tau_{min}}\,(\hat T - T(0))^2}{\Delta T^2\sum_k e^{-t_k/\tau_{min}}}}_{L_{init}}")
+        cm.symbols([('x', "states of the physics network: temperature rises", 'K'), ('f_θ', "neural network with the weights θ", '–'),
+                    ('x_1 … x_F', "input features, F in total", 'column'), ('k, W', "sample, length of the window", 'samples'),
+                    ('ΔT, ΔT_0', "scale of the temperature rise, rise at the start of the window", 'K'),
+                    ('T, T̂, T_ref', "measured, predicted and reference temperature", '°C'),
+                    ('C, G, E, O', "capacitance, conductance, input and output matrix", 'Ws/K, W/K, –'),
+                    ('P_j, f_j', "loss j and the formula that gives it", 'W'),
+                    ('L, N', "loss function, number of samples", '–'), ('α, β, γ', "weights of the three parts", '–'),
+                    ('w', "samples at the start of a window that do not count", 'samples'),
+                    ('t_k, τ_min', "time of sample k, shortest time constant", 's')])
         nS = ph['n'] if ph else '?'
         rows = [
             ('phys', '–', f"{pp.PHYS.get(p['phys'], p['phys'])}", "choice of C, G, E, O (view Physics)",
@@ -130,7 +140,7 @@ def equation_panel(cfg, expanded=True):
             ('x0', 'ΔT₀', 'on' if p['x0'] else 'off', "extra input: measured rise at the window start",
              "gives the network the initial thermal state"),
             ('pred', '–', {1: 'whole profile', 2: 'windows'}.get(p['pred'], p['pred']), "testing",
-             "1: one pass over every profile (state carried), 2: windows of W"),
+             "whole profile: one pass that keeps the state; windows: pieces of W samples"),
             ('W, stride', 'W', f"{dl.get('W', '?')}, {dl.get('stride', '?')}", "window length and step of training",
              "W·Ts should cover the dominant time constant (τ_max)"),
             ('epoch, initLr, batch', 'θ', f"{dl.get('epoch')}, {fmt(dl.get('initLr', 0))}, {dl.get('batch')}",
@@ -149,7 +159,7 @@ def equation_panel(cfg, expanded=True):
              "windows without temperatures, only in L_phys", "physics on unseen load profiles (little data)"),
             ('states', 'x', str(nS), "outputs of the network", "number of Foster terms / Cauer nodes (+ free)"),
         ]
-        table(pd.DataFrame(rows, columns=['parameter (Mdl › pinn / dl)', 'symbol', 'current value', 'enters as',
+        table(pd.DataFrame(rows, columns=['setting', 'symbol', 'current value', 'enters as',
                                           'larger value / effect']), hide_index=True)
         if err:
             st.warning(f"The physics of the current configuration is not valid: {err}", icon=':material/warning:')
@@ -324,9 +334,9 @@ CONST_COLS = [('name', '–', "Symbol used in the loss equations (letters, digit
               ('value', 'unit of the constant', "Numerical value in the unit of the next column."),
               ('unit', '–', "Unit (documentation only, the value is used as it is)."),
               ('meaning', '–', "What the constant is (documentation only).")]
-LEGACY = {'Rs': ('Ω', "stator resistance per phase (from the V1.x parameter Mdl › pinn › Rs)"),
-          'Rth': ('K/W', "thermal resistance (from the V1.x parameter Mdl › pinn › Rth)"),
-          'Cth': ('Ws/K', "thermal capacitance (from the V1.x parameter Mdl › pinn › Cth)")}
+LEGACY = {'Rs': ('Ω', "stator resistance per phase (default value)"),
+          'Rth': ('K/W', "thermal resistance (default value)"),
+          'Cth': ('Ws/K', "thermal capacitance (default value)")}
 RESERVED = {'abs', 'sqrt', 'exp', 'log', 'sin', 'cos', 'tan', 'tanh', 'minimum', 'maximum', 'where', 'pi'}
 
 
@@ -350,20 +360,20 @@ def settings(cfg, phys):
     W, stride = int(dl.get('W', 0) or 0), max(int(dl.get('stride', 1) or 1), 1)
     if p['x0']:
         st.caption(
-            f"Initial state ΔT₀ (x0 = 1): **training** — every window (W = {W} samples, one every {stride} samples) "
+            f"Initial state ΔT₀ (*Start temperature as input: On*): **training** — every window (W = {W} samples, one every {stride} samples) "
             f"gets the measured temperature at its own first sample, so the network learns to continue from a known "
             f"state. **Validation and testing** — only the very first sample of every profile is measured; the "
-            + ("network then runs over the whole profile in one pass (pred = 1)." if p['pred'] == 1 else
+            + ("network then runs over the whole profile in one pass." if p['pred'] == 1 else
                f"windows follow each other and every window starts from the predicted temperature at the end of the "
-               f"previous one (pred = 2).")
+               f"previous one.")
             + " The validation (early stopping, kept network) is computed exactly like the testing.")
     else:
-        st.caption("Initial state off (x0 = 0): the network has to infer the thermal state of every window from the "
+        st.caption("Start temperature as input is off: the network has to infer the thermal state of every window from the "
                    "inputs alone; the first samples of a window are uncertain (use a warm-up w).")
 
 
 def constants(cfg, base):
-    """Section 3: general list of constants of the loss equations (Mdl › pinn › const)."""
+    """Section 3: general list of constants of the loss equations (Constants)."""
     import re
     p = _pin(cfg)
     cm.section(3, "Constants", "Named values for the loss equations, e.g. resistances, temperature coefficients, "
@@ -413,7 +423,7 @@ def constants(cfg, base):
         s[f"{K}|clast"] = out
     unused = [r['name'] for r in new if not re.search(rf"\b{r['name']}\b", used)]
     st.caption(f"{len(new)} constant(s)" + (f"; not used in any loss equation yet: {', '.join(unused)}" if unused
-                                            else "") + ". Stored in Mdl › pinn › const as 'name = value [unit] "
+                                            else "") + ". Stored in Constants as 'name = value [unit] "
                "meaning; …'.")
 
 
@@ -440,8 +450,7 @@ def view(m):
     cur = int(p.get('phys', 1) if p.get('phys') is not None else 1)
     new = st.segmented_control("Physics of the residual", [0, 1, 2], default=cur if cur in (0, 1, 2) else 1,
                                format_func={0: 'None (data only)', 1: 'Foster terms', 2: 'Cauer / nodal network'}.get,
-                               key=f"{K}|phys", help="Mdl › pinn › phys. Foster: Σ R_k(1 − e^(−t/τ_k)) per output "
-                               "(and source); Cauer: nodes with capacitances, connected by resistances.")
+                               key=f"{K}|phys", help=tip("Physics of the residual"))
     if new is not None and new != cur:
         p['phys'] = int(new)
         st.rerun()
@@ -472,10 +481,9 @@ def view(m):
                                        'equation (W)': list(base.get('src') or [])}),
                          key=f"{K}|src|{ver}", num_rows='dynamic', hide_index=True, width='stretch',
                          disabled=['source'], column_config={
-            'equation (W)': st.column_config.TextColumn(help="e.g. x4 (feature 4 is the loss), 3*Rs*x4**2 (copper "
-                                                             "losses with the current in feature 4 and the constant "
-                                                             "Rs of section 3), x1*x2, "
-                                                             "3*Rs*(1+k*(T-20))*x4**2 (temperature dependent)")})
+            'equation (W)': st.column_config.TextColumn(help="Loss in W. `x4` is input column 4. Copper loss: "
+                                                             "`3*Rs*x4**2`. Copper loss that rises with temperature: "
+                                                             "`3*Rs*(1+k*(T-20))*x4**2`. Section 3 defines Rs and k.")})
     src = [str(v).strip() for v in sdf['equation (W)'].tolist() if isinstance(v, str) and str(v).strip()]
     S = len(src)
 
@@ -573,7 +581,7 @@ def imports(cfg, ph, struct):
                    "(sfFit, needs one loss source per output). Long data are block-averaged to ≤ 60 000 samples.")
         c = st.columns([1, 2, 2], vertical_alignment='bottom')
         Kr = int(c[0].number_input("Order K / stages", 1, 6, 2, key=f"{K}|fitK",
-                                   help="Number of Foster terms per output (RC) or Cauer stages per source (SF)."))
+                                   help=tip("Order K / stages")))
         doF = c[1].button("Fit Foster (RC mode)", icon=':material/show_chart:', key=f"{K}|fitF", width='stretch')
         doC = c[2].button("Fit Cauer network (SF mode)", icon=':material/account_tree:', key=f"{K}|fitC",
                           width='stretch', disabled=ph is None or ph['S'] != M,
@@ -599,8 +607,7 @@ def imports(cfg, ph, struct):
         else:
             c = st.columns([3, 1], vertical_alignment='bottom')
             f = c[0].selectbox("Model", files, format_func=os.path.basename, key=f"{K}|mdlf",
-                               help="RC: Foster chain of output 1 (source 1). SF: nodal Foster model (self-heating "
-                                    "chains of every output) or coupled Cauer network.")
+                               help=tip("Model"))
             if c[1].button("Load", icon=':material/upload:', key=f"{K}|mdll", width='stretch'):
                 try:
                     with open(f, 'rb') as fh:
@@ -623,8 +630,8 @@ def imports(cfg, ph, struct):
             st.markdown("**Cauer → Foster** (exact modal decomposition: Z_ij(t) = Σ_k r_ijk(1 − e^(−t/τ_k)), "
                         "τ_k = 1/λ_k of C⁻¹G; same step responses, but the states are no longer node temperatures)")
             cpl = st.toggle("Keep the coupling chains (output i ≠ source j)", True, key=f"{K}|cpl",
-                            help="Off: only the self-heating chains i = j — the cross-heating between the outputs is "
-                                 "lost (compare the step responses).")
+                            help="On: each source also heats the other outputs. Off: each source heats "
+                                    "only its own output.")
             if st.button("Convert to Foster", icon=':material/swap_horiz:', key=f"{K}|c2f"):
                 _set_struct(cfg, {'type': 'foster', 'src': ph['src'], 'foster': pp.cauer2foster(ph, cpl),
                                   'origin': f"converted from the Cauer network ({struct.get('origin', '')})"})
@@ -728,7 +735,8 @@ def board_import(cfg):
                "'Download G_th, C_th, E' of the board designer.")
     c = st.columns([3, 1], vertical_alignment='bottom')
     if files:
-        f = c[0].selectbox("Exported network", files, format_func=os.path.basename, key=f"{K}|bf")
+        f = c[0].selectbox("Exported network", files, format_func=os.path.basename, key=f"{K}|bf",
+                           help=tip("Exported network"))
         if c[1].button("Load", icon=':material/upload:', key=f"{K}|bl", width='stretch'):
             with open(f, 'r', encoding='utf-8') as fh:
                 new = json.load(fh)
@@ -736,7 +744,7 @@ def board_import(cfg):
     else:
         c[0].caption("No exported network in data/board yet.")
     up = st.file_uploader("Network CSV of the board designer (board_cauer_network.csv)", type=['csv'],
-                          key=f"{K}|bup")
+                          key=f"{K}|bup", help=tip("Network CSV of the board designer (board_cauer_network.csv)"))
     if up is not None and st.button("Use the uploaded network", key=f"{K}|bupb"):
         try:
             new = parse_board_csv(up.getvalue().decode('utf-8'), M)
@@ -878,7 +886,7 @@ def check(cfg, ph):
         st.caption("Only for 1D data.")
         return
     if not st.toggle("Simulate the physics on the training data", False, key=f"{K}|chk",
-                     help="Loads the training data of the configuration (cached in the session)."):
+                     help=tip("Simulate the physics on the training data")):
         return
     try:
         with st.spinner("Loading the data and simulating …"):
@@ -1011,22 +1019,21 @@ def lab(cfg):
                "the PINN can be wrong (mismatch), the measurements noisy, and unlabelled load profiles (no "
                "temperatures) can be added for the physics loss.")
     c = st.columns(5)
-    alpha = cm.num(c[0], "α (data)", 1.0, f"{K}|la", min_value=0.0, help="Weight of the data loss.")
-    beta = cm.num(c[1], "β (physics)", 0.1, f"{K}|lb", min_value=0.0, help="Weight of the physics loss.")
-    gamma = cm.num(c[2], "γ (initial)", 0.0, f"{K}|lg", min_value=0.0, help="Weight of the initial condition.")
-    warm = cm.num(c[3], "warm-up w", 10, f"{K}|lw", format='%d', min_value=0, max_value=100)
-    x0 = c[4].toggle("Initial state input x0", True, key=f"{K}|lx0")
+    alpha = cm.num(c[0], "α (data)", 1.0, f"{K}|la", min_value=0.0, help=tip("α (data)"))
+    beta = cm.num(c[1], "β (physics)", 0.1, f"{K}|lb", min_value=0.0, help=tip("β (physics)"))
+    gamma = cm.num(c[2], "γ (initial)", 0.0, f"{K}|lg", min_value=0.0, help=tip("γ (initial)"))
+    warm = cm.num(c[3], "warm-up w", 10, f"{K}|lw", format='%d', min_value=0, max_value=100, help=tip("warm-up w"))
+    x0 = c[4].toggle("Initial state input x0", True, key=f"{K}|lx0", help=tip("Initial state input x0"))
     c = st.columns(5)
     noise = cm.num(c[0], "Noise σ (K)", 1.0, f"{K}|ln", min_value=0.0,
-                   help="Measurement noise of the training temperatures (the test truth is clean).")
+                   help=tip("Noise σ (K)", "pinn"))
     mism = cm.num(c[1], "Physics mismatch (%)", 0.0, f"{K}|lm", min_value=-80.0, max_value=300.0,
-                  help="The physics of the PINN uses R·(1 + mismatch): 0 % = exact physics.") / 100
+                  help=tip("Physics mismatch (%)")) / 100
     nTr = int(cm.num(c[2], "Training profiles (20 min each)", 1, f"{K}|lt", format='%d', min_value=1,
-                     max_value=8, help="Little data: the physics helps most."))
-    ep = int(cm.num(c[3], "Epochs", 40, f"{K}|le", format='%d', min_value=5, max_value=300))
+                     max_value=8, help=tip("Training profiles (20 min each)")))
+    ep = int(cm.num(c[3], "Epochs", 40, f"{K}|le", format='%d', min_value=5, max_value=300, help=tip("Epochs")))
     nCol = int(cm.num(c[4], "Unlabelled profiles", 6, f"{K}|lc", format='%d', min_value=0, max_value=20,
-                      help="Collocation profiles: 20-min load profiles without temperatures. They only enter "
-                           "the physics loss (Mdl › pinn › col uses the inputs of the validation/testing data)."))
+                      help=tip("Unlabelled profiles")))
     dev = 1 if getDevice(cfg, 0).type == 'cuda' else 0
     args = (alpha, beta, gamma, warm, int(x0), noise, mism, nTr, ep, dev, nCol)
     c = st.columns([1, 1, 3])
@@ -1099,7 +1106,7 @@ def lab(cfg):
             "large β pulls the prediction towards the wrong network.",
             "Try: unlabelled profiles 0 vs 6 at β = 1; mismatch 50 % → the optimum moves to a small β; 8 training "
             "profiles → the data alone are enough and β matters less. α only sets the scale against β (the ratio "
-            "β/α counts); γ helps when the profiles start in equilibrium. In a real configuration Mdl › pinn › col "
+            "β/α counts); γ helps when the profiles start in equilibrium. In a real configuration *Extra load profiles* "
             "adds the inputs of the validation and/or testing data as unlabelled profiles."])
 
 

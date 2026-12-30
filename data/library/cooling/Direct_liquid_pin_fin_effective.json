@@ -1,0 +1,23 @@
+{
+  "kind": "cooling",
+  "name": "Direct liquid, pin-fin (effective)",
+  "group": "Heat transfer",
+  "order": 6,
+  "quality": "typical",
+  "text": "Coolant flows along the pins of the base plate.",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "h": {
+      "value": 15000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the cooled surface. Larger: colder part.",
+      "source": "literature"
+    },
+    "range": {
+      "value": "10000–30000",
+      "unit": "W/(m² K)",
+      "meaning": "Usual range of the heat transfer coefficient.",
+      "source": "literature"
+    }
+  }
+}

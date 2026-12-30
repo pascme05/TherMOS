@@ -135,7 +135,8 @@ def dlFit(data, val, para, setup, legacy=0):
     if arch:
         print("INFO: User-defined architecture: " + ' -> '.join(f"{l['type']} {l['units']}" for l in arch['body'])
               + f" -> head {arch.get('head', [])}")
-    net = dlNet(int(setup['selDL']), F, M, seq, mu, sd, arch=arch).to(dev)
+    net = setup.get('_net')                                             # network of the step compress
+    net = (dlNet(int(setup['selDL']), F, M, seq, mu, sd, arch=arch) if net is None else net).to(dev)
     opt = torch.optim.Adam(net.parameters(), lr=dl['initLr'])
     lrAd = int(dl.get('lrAdapt', 0) or 0)
     if lrAd == 1:
@@ -210,7 +211,8 @@ def dlFit(data, val, para, setup, legacy=0):
     ###################################################################################################################
     # Post-Processing
     ###################################################################################################################
-    net.load_state_dict(bestNet)
+    if np.isfinite(best):                                               # few samples: no validation took place
+        net.load_state_dict(bestNet)
     net = net.to('cpu')
     net.eval()
 

@@ -1,0 +1,58 @@
+{
+  "kind": "transformer",
+  "name": "ETD39/20/13 core, 3C95, wire winding",
+  "group": "Wire-wound",
+  "order": 3,
+  "quality": "estimate",
+  "text": "Two core halves with a wire winding in still air.",
+  "source": {
+    "From": "Data sheet, literature and estimates",
+    "Maker": "Ferroxcube",
+    "Datasheet": "https://www.ferroxcube.com/upload/media/product/file/Pr_ds/ETD39_20_13.pdf",
+    "Literature": "https://www.e-magnetica.pl/doku.php/thermal_resistance_of_ferrite_cores",
+    "Notes": "The core data come from the data sheet. The literature gives 14.2 to 16.0 K/W for the complete core; the mean is used. Copper mass: 30 % of the winding window (177 mm², source: estimate) times the mean turn length of 69 mm."
+  },
+  "values": {
+    "P_nom": {
+      "value": 4.0,
+      "unit": "W",
+      "meaning": "Typical losses in full operation, winding and core together.",
+      "source": "estimate for a rise of 60 K"
+    },
+    "share": {
+      "value": 0.5,
+      "unit": "-",
+      "meaning": "Part of the losses in the winding at full operation.",
+      "source": "estimate"
+    },
+    "R_hs": {
+      "value": {"Still air": 15.1},
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the hottest spot to the coolant for each kind of cooling.",
+      "source": "literature, mean of the range"
+    },
+    "split": {
+      "value": [1.0, 1.5, 0.5],
+      "unit": "-",
+      "meaning": "Ratio of the paths core to coolant, winding to coolant and winding to core.",
+      "source": "estimate"
+    },
+    "m_core": {"value": 0.06, "unit": "kg", "meaning": "Mass of the core.", "source": "datasheet"},
+    "m_cu": {"value": 0.0328, "unit": "kg", "meaning": "Mass of the copper.", "source": "estimate"},
+    "cp_core": {
+      "value": 700.0,
+      "unit": "J/(kg K)",
+      "meaning": "Specific heat capacity of the core.",
+      "source": "typical ferrite"
+    },
+    "cp_cu": {"value": 385.0, "unit": "J/(kg K)", "meaning": "Specific heat capacity of the winding.", "source": "literature"},
+    "V_core": {"value": 1.15e-05, "unit": "m³", "meaning": "Effective volume of the core.", "source": "datasheet"},
+    "T_max": {
+      "value": 120.0,
+      "unit": "°C",
+      "meaning": "Highest permitted temperature of the hottest spot.",
+      "source": "typical"
+    },
+    "f": {"value": 100000.0, "unit": "Hz", "meaning": "Usual operating frequency.", "source": "datasheet"}
+  }
+}

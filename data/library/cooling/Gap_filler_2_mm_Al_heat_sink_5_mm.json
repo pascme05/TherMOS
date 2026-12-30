@@ -1,0 +1,20 @@
+{
+  "kind": "cooling",
+  "name": "Gap filler 2 mm + Al heat sink 5 mm",
+  "group": "Layers below a board",
+  "order": 9,
+  "quality": "typical",
+  "text": "Gap filler on Heat sink base.",
+  "source": {"From": "Typical design", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "Gap filler", "mat": "Gap filler (dispensed)", "t": 2.0, "cov": 100.0},
+        {"layer": "Heat sink base", "mat": "Al alloy (6063)", "t": 5.0, "cov": 100.0}
+      ],
+      "unit": "mm",
+      "meaning": "Layers below the board from top to bottom: material mat and thickness t.",
+      "source": "typical design"
+    }
+  }
+}

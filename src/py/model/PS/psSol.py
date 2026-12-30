@@ -70,7 +70,8 @@ def psSol(mdl, data, para, legacy=0):
     # Pre-Processing
     ###################################################################################################################
     quad = calcPodQuad(data['Data'], legacy, 5, mdl['th'])
-    phiQ = quad['Rq'] @ mdl['sPhi'].reshape(-1, K)
+    uPhi = mdl.get('uPhi', mdl['sPhi'])                                     # a smaller model keeps all patterns of the load
+    phiQ = quad['Rq'] @ uPhi.reshape(-1, np.shape(uPhi)[-1] if 'uPhi' in mdl else K)
     q = calcPodLoad(quad, phiQ, Q, legacy)
 
     ###################################################################################################################

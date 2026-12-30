@@ -33,6 +33,7 @@ from scipy.linalg import expm
 from gui.core.style import table, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import sketch
+from gui.core.terms import tip
 from src.py.numeric.simFoster import simFoster
 from src.py.numeric.fitFoster import fitFoster
 from src.py.numeric.fitN4sid import fitN4sid
@@ -100,36 +101,40 @@ def theory_rc(cfg):
          r"T_k(i) = e^{-\Delta t_i/\tau_k}\,T_k(i-1) + R_k\left(1 - e^{-\Delta t_i/\tau_k}\right)P(i-1),\quad "
          r"T(i) = T_{ref}(i) + \sum_k T_k(i)",
          "Exact update of every RC pair for losses held over the step Δt_i = t(i) − t(i−1): works on uniform, "
-         "log-spaced (Exp › gen › grid = 2) and irregular grids."),
+         "log-spaced and irregular grids."),
         ("Robust fit (rcFit, legacy = 0)", r"\min_{\tau_1<\dots<\tau_K}\;\min_{R}\; \sum_i w_i\left("
                                            r"\sum_k R_k h_k(t_i;\tau_k) - \Delta T_{meas}(i)\right)^2,\quad "
                                            r"w_i \propto \Delta \ln t_i",
          "For fixed τ the response is linear in R (h_k = response of pair k with R_k = 1), so R is solved exactly "
-         "(R ≥ 0, or signed with rc › neg = 1) and only the ordered τ are searched (start values from the "
+         "(R ≥ 0, or signed if you allow negative resistances) and only the ordered τ are searched (start values from the "
          "time-constant spectrum, nStart starts). The log-time weight gives every decade of time the same share."),
-        ("Zth matrix (rc › mimo = 2)", r"\Delta T_j(t) = \sum_i Z_{th,ji} * P_i,\quad "
+        ("Zth matrix (losses: all to all)", r"\Delta T_j(t) = \sum_i Z_{th,ji} * P_i,\quad "
                                        r"Z_{th,ji}(t) = \sum_k R_{jik}\left(1 - e^{-t/\tau_{jik}}\right)",
-         "Self- (i = j) and cross-heating (i ≠ j) of several sources; mimo = 1 fits only the pairs P_j → T_j."),
-        ("Dependent Rth (rc › dep = 1)", r"R_k(x) = R_{k0}\,f_1(x_1;b_1)\,f_2(x_2;b_2),\quad f = 1 + b(x - x_0)"
+         "Self- (i = j) and cross-heating (i ≠ j) of several sources; *One to one* fits only the pairs P_j → T_j."),
+        ("Resistance that depends on operation",
+         r"R_k(x) = R_{k0}\,f_1(x_1;b_1)\,f_2(x_2;b_2),\quad f = 1 + b(x - x_0)"
                                          r"\;|\;(x/x_0)^b\;|\;1 + b_1(x-x_0) + b_2(x-x_0)^2,\quad "
                                          r"C_k = \tau_{k0}/R_{k0}",
-         "Only the pairs in rc › depIdx follow the operating parameters x (one or two, e.g. volume flow and "
-         "temperature, Setup › Data › Dependence variables); one law per variable (rc › depLaw, e.g. 2;1), the "
+         "Only the chosen pairs follow the operating parameters x (one or two, e.g. volume flow and "
+         "temperature, Setup › Data › Dependence variables); one law per variable, the "
          "factors are multiplied. C_k stays constant, so τ_k = R_k(x)·C_k changes with x too."),
     ], sym=[('R_k, τ_k, C_k', 'resistance, time constant, capacitance of RC pair k', 'K/W, s, Ws/K'),
-            ('K', 'number of RC pairs (Mdl › rc › K)', '–'), ('Δt_i', 'time step of sample i', 's'),
+            ('K', 'number of RC pairs', '–'), ('Δt_i', 'time step of sample i', 's'),
             ('P, P_i', 'power loss (of source i)', 'W'), ('T_ref', 'reference temperature (e.g. coolant)', '°C'),
             ('h_k', 'temperature rise of pair k with R_k = 1 for the measured losses', 'K·W/K'),
-            ('w_i', 'residual weight of sample i (rc › wLog)', '–'),
+            ('w_i', 'weight of sample i', '–'),
             ('Z_th,ji', 'impedance from the losses of source i to temperature j', 'K/W'),
-            ('x, x_0, b', 'operating parameter, its mean in the training data, law coefficient(s)', 'unit of x, –')],
+            ('x, x_0, b', 'operating parameter, its mean in the training data, law coefficient(s)', 'unit of x, –'),
+            ('f, f₁, f₂', 'factor of the resistance for the operating parameter x (linear, power or quadratic)', '–')],
                  expanded=True)
 
     cm.section(None, "Explorer: fit a Foster network to a known heat path")
     c = st.columns(3)
-    kind = c[0].segmented_control("Loss profile", ['step', 'pulses'], default='step', key='thRC|kind') or 'step'
+    kind = c[0].segmented_control("Loss profile", ['step', 'pulses'], default='step', key='thRC|kind',
+                                  help=tip("Loss profile")) or 'step'
     noise = num(c[1], "Measurement noise σ (K)", 0.02, 'thRC|noise', min_value=0.0, max_value=1.0, step=0.01)
-    K = c[2].slider("RC pairs K", 1, 6, int(min(max(_get(cfg, 'Mdl', 'rc', 'K', default=3), 1), 6)), key='thRC|K')
+    K = c[2].slider("RC pairs K", 1, 6, int(min(max(_get(cfg, 'Mdl', 'rc', 'K', default=3), 1), 6)), key='thRC|K',
+                    help=tip("RC pairs K"))
     with st.spinner("Fitting K = 1 … 6 …"):
         t, P, T, Tm, fits = _rc_fit(kind, float(noise), 6)
     f = fits[K]
@@ -168,7 +173,7 @@ def theory_rc(cfg):
         "The total R_th is well determined by any K, the split into pairs is not unique: a Foster network is a fit, "
         "its inner nodes have no physical meaning (see Theory & Tools › Thermal networks for the Cauer form).",
         "A pulse profile excites the fast time constants better than a step; profiles shorter than the slowest τ "
-        "cannot identify it. Several sources: rc › mimo (pairs or the full Zth matrix); a negative Rth (rc › neg) "
+        "cannot identify it. Several sources: pairs or the full Zth matrix; a negative Rth "
         "can describe the delayed rise of a cross-coupling Zth — see the tutorials 'Zth matrix' and 'Negative "
         "Rth'."])
     theory_rc_opts(cfg)
@@ -208,19 +213,19 @@ def _rcOpts(cfg):
     neg, mimo, dep = int(rc.get('neg', 0) or 0), int(rc.get('mimo', 1) or 1), int(rc.get('dep', 0) or 0)
     nIn = len(_get(cfg, RUN_SECTION, 'inp', default=[]) or [])
     rows = [
-        ("Time grid (Exp › gen › grid)", "native grid" if grid == 2 else "resample to Ts",
+        ("Time grid", "as measured" if grid == 2 else "equal steps",
          "every sample is used where it was measured (log-spaced data keep their µs samples)" if grid == 2 else
          "all profiles are interpolated to the uniform Ts — fast time constants below Ts are lost"),
-        ("Negative Rth (rc › neg)", "allowed" if neg else "R ≥ 0",
+        ("Negative resistances", "allowed" if neg else "R ≥ 0",
          "R may be negative: better fits of delayed (cross-coupling) responses, but no physical network" if neg else
          "every pair is a physical RC element (convertible to Cauer)"),
-        ("Several sources (rc › mimo)", "Zth matrix" if mimo == 2 else "pairs",
+        ("Assignment of losses", "all to all" if mimo == 2 else "one to one",
          f"every output from all {nIn} losses (self- and cross-heating)" if mimo == 2 else
          "output j only from loss j (cross-heating ignored)"),
-        ("Dependent Rth (rc › dep)", "on" if dep else "off",
+        ("Resistance depends on operation", "on" if dep else "off",
          (f"pairs {rc.get('depIdx', '')} follow x = {var or '— (Setup › Data › Dependence variables)'} with the "
           f"{' × '.join(LAWS.get(v, '?') for v in laws)} law") if dep else "all R and τ are constant"),
-        ("Residual weight (rc › wLog)", {0: 'uniform', 1: 'log time'}.get(int(rc.get('wLog', 2) or 2), 'auto'),
+        ("Weight of the samples", {0: 'uniform', 1: 'log time'}.get(int(rc.get('wLog', 2) or 2), 'auto'),
          "share of every sample in the fit (log time: every decade of time counts the same)"),
     ]
     return rows, rc, var, neg, mimo, dep, nIn
@@ -245,15 +250,19 @@ def theory_rc_opts(cfg):
                     "below Ts — and with them every time constant shorter than Ts.")
         st.latex(r"T_k(i) = e^{-\Delta t_i/\tau_k}\,T_k(i-1) + R_k\left(1 - e^{-\Delta t_i/\tau_k}\right)P(i-1),"
                  r"\qquad \Delta t_i = t_i - t_{i-1}\ \text{(any spacing)}")
-        st.latex(r"w_i \propto \ln t_{i+1} - \ln t_{i-1}\quad\text{(rc › wLog = 1: every decade of time has the "
+        st.latex(r"w_i \propto \ln t_{i+1} - \ln t_{i-1}\quad\text{(every decade of time has the "
                  r"same weight)}")
         st.caption("The update is exact for losses held constant over each step, whatever Δt_i is, so no resampling "
-                   "is needed (Exp › gen › grid = 2). The weight w_i stops a long, densely sampled steady state from "
+                   "is needed. The weight w_i stops a long, densely sampled steady state from "
                    "dominating the fit.")
+        cm.symbols([('T_k, T', "temperature rise of RC pair k, of all pairs", 'K'), ('R_k, τ_k', "resistance and time constant of RC pair k", 'K/W, s'),
+                    ('t_i, Δt_i', "time of sample i, time step before it", 's'), ('P', "losses", 'W'),
+                    ('w_i', "weight of sample i in the fit", '–')])
         c = st.columns(2)
         Ts = c[0].select_slider("Uniform Ts of the resampled grid (s)", [1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0], 1e-2,
-                                key='thRCo|Ts', format_func=lambda v: f"{v:g}")
-        ppd = c[1].slider("Native samples per decade", 5, 40, 20, key='thRCo|ppd')
+                                key='thRCo|Ts', format_func=lambda v: f"{v:g}",
+                                help=tip("Uniform Ts of the resampled grid (s)"))
+        ppd = c[1].slider("Native samples per decade", 5, 40, 20, key='thRCo|ppd', help=tip("Native samples per decade"))
         tl = np.logspace(-6, 3, 9 * ppd + 1)
         tu = np.arange(Ts, 1e3 + Ts / 2, Ts) if 1e3 / Ts <= 2e5 else np.logspace(np.log10(Ts), 3, 200)
         zf = np.logspace(-6.5, 3.5, 400)
@@ -286,15 +295,18 @@ def theory_rc_opts(cfg):
                     "A pair with a negative R (violet) subtracts a fast rise: together with a positive pair of the "
                     "same size it gives a curve that starts flat — the delayed heating of a neighbouring chip.")
         st.latex(r"Z_{th,21}(t) = R_a\left(1-e^{-t/\tau_a}\right) - R_b\left(1-e^{-t/\tau_b}\right) + \dots,"
-                 r"\qquad R_k \in \mathbb{R}\ \ (\text{rc › neg} = 1)")
+                 r"\qquad R_k \in \mathbb{R}")
         st.caption("With R ≥ 0 every Foster curve rises fastest at t = 0. A cross-coupling impedance (heat of chip 1 "
                    "measured at chip 2) rises only after the heat has crossed the substrate: its slope is zero at "
                    "t = 0. Only a negative pair can cancel the initial slope. The fit solves R by bounded least "
                    "squares (|R| ≤ 10·ΣR) instead of NNLS.")
+        cm.symbols([('Z_th,21', "thermal impedance: temperature of chip 2 for 1 W in chip 1", 'K/W'),
+                    ('R_a, τ_a', "positive pair: the heat that arrives in the end", 'K/W, s'),
+                    ('R_b, τ_b', "negative pair: the delay of this heat", 'K/W, s')])
         c = st.columns(3)
         tB = num(c[0], "Delay τ_a of the crossing heat (s)", 5.0, 'thRCo|ta', min_value=0.1, max_value=100.0)
         tA = num(c[1], "Main rise τ_b (s)", 50.0, 'thRCo|tb', min_value=1.0, max_value=500.0)
-        Kn = c[2].slider("Pairs K", 2, 4, 2, key='thRCo|Kn')
+        Kn = c[2].slider("Pairs K", 2, 4, 2, key='thRCo|Kn', help=tip("Pairs K"))
         if tB >= tA:
             st.warning("Choose τ_a < τ_b (the delay is faster than the main rise).")
         else:
@@ -325,11 +337,15 @@ def theory_rc_opts(cfg):
             sketch.show(sketch.zth_matrix(n, 2))
         st.latex(r"\Delta T_j(t) = \sum_{i=1}^{N_{in}} \int_0^t \frac{dZ_{th,ji}}{dt}(t-s)\,P_i(s)\,ds,\qquad "
                  r"Z_{th,ji}(t) = \sum_{k=1}^{K} R_{jik}\left(1 - e^{-t/\tau_{jik}}\right)")
-        st.caption("Coupling: temperature j is the sum of the responses to all losses i. mimo = 1 (pairs) keeps "
+        st.caption("Coupling: temperature j is the sum of the responses to all losses i. *One to one* keeps "
                    "only the diagonal Z_jj — right when the sources are thermally far apart or only one is heated. "
-                   "mimo = 2 (matrix) fits one Foster network per entry; all R_jik of one output are solved together "
+                   "*All to all* fits one Foster network per entry; all R_jik of one output are solved together "
                    "(stacked regressors), the τ of each entry are searched separately. The training profiles must "
                    "heat the sources independently (e.g. one at a time), otherwise the entries cannot be separated.")
+        cm.symbols([('ΔT_j', "temperature rise of output j", 'K'), ('P_i', "loss of source i", 'W'), ('N_in', "number of sources", '–'),
+                    ('Z_th,ji', "thermal impedance from source i to temperature j", 'K/W'),
+                    ('R_jik, τ_jik', "resistance and time constant of RC pair k in this entry", 'K/W, s'),
+                    ('K', "number of RC pairs", '–'), ('s', "earlier time at which the heat enters", 's')])
         cm.findings([f"Current configuration: {nIn} input(s), mimo = {mimo} → "
                      + (f"{nIn}×{nIn} = {nIn * nIn} Foster networks (self- and cross-heating)." if mimo == 2 else
                         f"{nIn} Foster network(s), one per pair P_j → T_j."),
@@ -346,9 +362,9 @@ def theory_rc_opts(cfg):
         except Exception:
             idx = [K - 1]
         sketch.show(sketch.foster_dep(min(K, 6), idx, var if var else 'Vdot'),
-                    f"Pairs {', '.join(str(k + 1) for k in idx)} (rc › depIdx) follow the dependence variable x = "
+                    f"Pairs {', '.join(str(k + 1) for k in idx)} follow the dependence variable x = "
                     f"{var or 'Vdot (example; set Setup › Data › Dependence variable)'}"
-                    + ("" if dep else " — currently switched off (rc › dep = 0)") + ".")
+                    + ("" if dep else " — currently switched off") + ".")
         st.latex(r"R_k(x) = R_{k0}\,f(x;b),\qquad C_k = \frac{\tau_{k0}}{R_{k0}}\ \text{const.},\qquad "
                  r"\tau_k(x) = R_k(x)\,C_k")
         st.latex(r"f = \underbrace{1 + b\,(x-x_0)}_{\text{linear}}\;\Big|\;\underbrace{(x/x_0)^b}_{\text{power}}"
@@ -363,12 +379,19 @@ def theory_rc_opts(cfg):
                  r"\text{e.g. } \mathrm{Nu} \propto \mathrm{Re}^{0.8}\,\mathrm{Pr}^{0.4}:\ "
                  r"R \propto \dot V^{-0.8}\cdot(1 + b_2\,(T_c - T_{c0}))")
         st.caption("With two dependence variables (Setup › Data › Dependence variables, e.g. Vdot and Tc1) every "
-                   "variable gets its own law (rc › depLaw = 2;1: power law of the flow, linear law of the "
+                   "variable gets its own law (2;1: power law of the flow, linear law of the "
                    "temperature) and the two factors are multiplied — the flow acts through the Reynolds number, the "
                    "temperature through the fluid properties (viscosity, conductivity). Both laws can only be "
                    "separated if the training profiles vary the two variables independently: if flow and "
                    "temperature always rise together the fit cannot tell b₁ from b₂, warns, and keeps R constant "
                    "(b = 0).")
+        cm.symbols([('x, x_1, x_2', "operating parameters: data columns such as flow and coolant temperature", 'column'),
+                    ('x_0', "average of x in the training data", 'as x'),
+                    ('R_k(x), R_k0', "resistance of pair k at x and at x_0", 'K/W'),
+                    ('C_k, τ_k, τ_k0', "capacitance and time constants of pair k", 'Ws/K, s'),
+                    ('f, f_1, f_2', "factor of the resistance", '–'), ('b, b_1, b_2', "strength of the effect", '1/x or –'),
+                    ('Nu, Re, Pr', "Nusselt, Reynolds and Prandtl number of the coolant", '–'),
+                    ('V̇, T_c', "volume flow and temperature of the coolant", 'l/min, °C')])
         cc = st.columns([1, 2])
         bT = num(cc[0], "b₂ of the coolant temperature (1/K)", -0.006, 'thRCo|bT', min_value=-0.05, max_value=0.05,
                  step=0.001, format="%.3f")
@@ -388,7 +411,7 @@ def theory_rc_opts(cfg):
         c = st.columns(3)
         law0 = ([int(v) for v in re.findall(r'[123]', str(rc.get('depLaw', 2) or 2))] or [2])[0]
         law = c[0].selectbox("Law", [1, 2, 3], index=law0 - 1, format_func=LAWS.get,
-                             key='thRCo|law')
+                             key='thRCo|law', help=tip("Law"))
         b1 = num(c[1], "b (b₁)", -0.8 if law == 2 else -0.15, f'thRCo|b{law}', min_value=-3.0, max_value=3.0,
                  step=0.05)
         b2 = num(c[2], "b₂ (quadratic)", 0.01, 'thRCo|b2', min_value=-1.0, max_value=1.0, step=0.01) if law == 3 \
@@ -424,9 +447,9 @@ def theory_rc_opts(cfg):
                      "To identify b the training profiles must cover different x (e.g. three flows); a single x "
                      "only gives R0. Tutorials 'Rth over the volume flow' (Foster) and 'Cauer network with a "
                      "changing flow' (SF) recover b = −0.8.",
-                     "Temperature appears in two places: the losses P(T) (Mdl › gen › Rohm, ohmic losses rise "
+                     "Temperature appears in two places: the losses P(T) (ohmic losses rise "
                      "with T, fixed-point iteration) and the resistances R_k(T_c) of the coolant / reference "
-                     "temperature T_c (dep = 1 with a data column, e.g. Tc1). The temperature of the node itself is "
+                     "temperature T_c (a data column, e.g. Tc1). The temperature of the node itself is "
                      "not used as x: it would need the iteration inside every step of the fit."])
 
 
@@ -496,12 +519,16 @@ def theory_ss(cfg):
          "The singular values of the projected Hankel matrix show the order: a gap after σ_n."),
         ("Poles and time constants", r"z_i = \text{eig}(A),\quad \tau_i = -\frac{T_s}{\ln z_i}",
          "A stable thermal model has real poles 0 < z_i < 1."),
-    ], sym=[('A, B, C', 'state, input and output matrix', '–'), ('n', 'model order (Mdl › ss › K)', '–'),
+    ], sym=[('A, B, C', 'state, input and output matrix', '–'), ('n', 'order of the model', '–'),
             ('Γ_n', 'extended observability matrix', '–'), ('z_i, τ_i', 'discrete poles, time constants', '–, s'),
-            ('T_s', 'sampling time', 's')], expanded=True)
+            ('T_s', 'sampling time', 's'),
+            ('x, u, y', 'states, losses (inputs) and temperature rises (outputs)', '–, W, K'),
+            ('X_f, U_f, Y_f', 'future states, inputs and outputs, written as block matrices', '–, W, K'),
+            ('H_n', 'effect of the future inputs on the future outputs', 'K/W')], expanded=True)
     cm.section(None, "Explorer: identify a 3-node chain (2 heat sources, 2 sensors)")
     c = st.columns(2)
-    n = c[0].slider("Model order n", 1, 6, int(min(max(_get(cfg, 'Mdl', 'ss', 'K', default=3), 1), 6)), key='thSS|n')
+    n = c[0].slider("Model order n", 1, 6, int(min(max(_get(cfg, 'Mdl', 'ss', 'K', default=3), 1), 6)), key='thSS|n',
+                    help=tip("Model order n"))
     noise = num(c[1], "Sensor noise σ (K)", 0.05, 'thSS|noise', min_value=0.0, max_value=2.0, step=0.05)
     with st.spinner("Identifying …"):
         r = _ss_id(n, float(noise))
@@ -628,7 +655,7 @@ def _cpl_explorer(cfg):
     """Explorer: cross-heating through a resistance vs. through a mass (RC section)."""
     typ = int(_get(cfg, 'Mdl', 'sf', 'cplTyp', default=0) or 0)
     cm.section(None, "Coupling through a mass: when does the coupling need a capacitance?",
-               "Mdl › sf › Coupling Type. The sketch shows the coupling element between stage k of two chips i and "
+               "Connection of the parts. The sketch shows the coupling element between stage k of two chips i and "
                "j; the chart compares the cross-heating of a resistance and of an RC section with the same "
                "steady-state resistance.")
     sketch.show(sketch.coupling_types(typ),
@@ -640,7 +667,7 @@ def _cpl_explorer(cfg):
     Rc = num(c[0], "Coupling resistance R_ij = R_a + R_b (K/W)", 4.0, 'thSFc|R', min_value=0.5, max_value=50.0,
              step=0.5)
     Cm = c[1].select_slider("Coupling capacitance C_m (Ws/K)", [1, 10, 100, 1000, 10000], value=1000,
-                            key='thSFc|C')
+                            key='thSFc|C', help=tip("Coupling capacitance C_m (Ws/K)"))
     tt = np.logspace(-2, 5.2, 400)
     Z0 = _cpl_step(Rc, Cm, 0, tt)
     Z2 = _cpl_step(Rc, Cm, 2, tt)
@@ -680,7 +707,7 @@ def theory_sf(cfg):
     sketch.show(sketch.coupled(4, K, ['T1', 'T2', 'T3', 'T4']),
                 "Left: the four switches of a full bridge (high side HS and low side LS of the legs A and B) on one "
                 "substrate; R_ij are the coupling resistances (neighbours solid, diagonal dashed). Right: the coupled "
-                f"Cauer network of the SF mode with K = {K} stage(s) per chip (Mdl › rc › K). Stage 1 is the "
+                f"Cauer network of the SF mode with K = {K} stage(s) per chip. Stage 1 is the "
                 "junction; the couplings of deeper stages describe heat that spreads through the substrate and the "
                 "heat sink and reaches the neighbour later.")
     cm.equations([
@@ -692,7 +719,7 @@ def theory_sf(cfg):
                                r"\sum_{i<j,\,k} \frac{1}{R_{ij,k}}\,(e_{ik}-e_{jk})(e_{ik}-e_{jk})^T",
          "Every resistor adds its conductance to the two nodes it connects (the last ladder stage connects to "
          "T_ref). Positive R and C → G positive definite → the network is passive and stable."),
-        ("Coupling types (sf › cplTyp)",
+        ("Connection of the parts",
          r"(0)\ i \overset{R_{ij,k}}{\text{—}} j\qquad (1)\ i \overset{R_{ik}}{\text{—}} s_k "
          r"\overset{R_{jk}}{\text{—}} j,\ \ C_{s,k}\ \text{to}\ T_{ref}\qquad (2)\ i "
          r"\overset{R_{a}}{\text{—}} m_{ij,k} \overset{R_{b}}{\text{—}} j,\ \ C_{m}\ \text{to}\ T_{ref}",
@@ -708,14 +735,14 @@ def theory_sf(cfg):
          r"\text{coupling}],"
          r"\quad p_0 - \ln b \le p \le p_0 + \ln b",
          "Works with any profiles (single-chip steps or all chips loaded). The log-parameters keep every R and C "
-         "positive; the bounds b (Mdl › sf › bnd) stop poorly excited parameters from drifting. Couplings that end "
+         "positive; the bounds b stop poorly excited parameters from drifting. Couplings that end "
          "at the lower bound are negligible."),
         ("Exact simulation (sfNet)", r"S=C^{1/2},\; S^{-1}GS^{-1}=V\Lambda V^T:\quad z_k[n+1] = "
                                      r"e^{-\lambda_k \Delta t_n}z_k[n] + \frac{1-e^{-\lambda_k \Delta t_n}}"
                                      r"{\lambda_k}\,b_k[n]",
          "Decoupled modes, exact for losses that are constant within a sample (zero-order hold); Δt_n may change "
-         "from step to step (native time grid, Exp › gen › grid = 2)."),
-        ("Dependent ladder resistances (sf › dep = 1)",
+         "from step to step (time grid as measured)."),
+        ("Ladder resistances that depend on operation",
          r"R'_{ik}(x) = R'_{ik,0}\,f_1(x_1;b_{ik,1})\,f_2(x_2;b_{ik,2}),\quad k \in \text{depIdx}:\qquad "
          r"G(x)\ \text{rebuilt},\quad "
          r"T[n+1] = e^{-C^{-1}G(x_n)\Delta t_n}\,T[n] + \dots",
@@ -723,7 +750,7 @@ def theory_sf(cfg):
          "temperature); the "
          "couplings and capacitances stay constant. When x changes the network is integrated with exact matrix "
          "exponentials (cached per x), so a flow step inside a profile is simulated exactly. Fitted are ln R'_ik,0 "
-         "and the law coefficients b per chip and stage (one or two variables, sf › depLaw per variable)."),
+         "and the law coefficients b per chip and stage (one or two variables, one law for each)."),
         ("Nodal Foster (selSF = 1, MATLAB)", r"R_{th,ik} = \frac{\Delta T_i(\infty)}{P_k}\Big|_{\text{only } k "
                                              r"\text{ heated}}",
          "Needs one single-source experiment per chip; the ODE time constants differ from the fitted Foster pairs "
@@ -736,14 +763,20 @@ def theory_sf(cfg):
             ('m_ij,k, C_m, R_a, R_b', 'node of the RC section between chips i and j, its capacitance and the two '
                                       'half resistances (cplTyp = 2)', '–, Ws/K, K/W'),
             ('R_th', 'steady-state resistance matrix of the junctions', 'K/W'),
-            ('b', 'bound factor (Mdl › sf › bnd)', '–'),
+            ('b', 'range of the fit', '–'),
             ('x₁, x₂, f(x; b_ik)', "dependence variables (Setup › Data › dep: at most two data columns, e.g. "
-                                   "flow and coolant temperature) and law of a dependent stage (sf › depLaw, one per "
+                                   "flow and coolant temperature) and law of a dependent stage (one per "
                                    "variable)", 'unit of x, –'),
-            ('R_a, R_b, C_m', 'RC section between two chips (sf › cplTyp = 2): halves of the coupling resistance '
+            ('R_a, R_b, C_m', 'RC section between two chips (connection with delay): halves of the coupling resistance '
                               'and capacitance of the node m between them', 'K/W, Ws/K'),
-            ('C_s', 'capacitance of the shared node of a stage (sf › cplTyp = 1)', 'Ws/K'),
-            ('Δt_n', 'time step n (uniform: T_s)', 's')], expanded=True)
+            ('C_s', 'capacitance of the shared node of a stage', 'Ws/K'),
+            ('Δt_n', 'time step n (uniform: T_s)', 's'),
+            ('E', 'input matrix: puts the loss of chip i into its junction node', '–'),
+            ('e_ik', 'unit vector of the node at stage k of chip i', '–'),
+            ('p, p_0', 'logarithms of all R and C of the network, start values', '–'),
+            ('S', 'square root of the capacitance matrix', '(Ws/K)^½'),
+            ('V, Λ, λ_k', 'modes and decay rates of the network, λ_k = 1/time constant', '–, 1/s'),
+            ('z_k, b_k', 'amplitude and excitation of mode k', '–')], expanded=True)
 
     cm.section(None, "Explorer: full bridge with four chips — fit the coupled network to a known reference")
     c = st.columns(5)
@@ -754,8 +787,9 @@ def theory_sf(cfg):
     noise = num(c[4], "Noise σ (K)", 0.02, 'thSF|n', min_value=0.0, max_value=1.0, step=0.01)
     c = st.columns([2, 1])
     exc = c[0].segmented_control("Training profiles", ['single-chip steps', 'full-bridge operation'],
-                                 default='full-bridge operation', key='thSF|exc') or 'full-bridge operation'
-    Kf = c[1].slider("Fitted stages K", 1, 3, 2, key='thSF|K')
+                                 default='full-bridge operation', key='thSF|exc',
+                                 help=tip("Training profiles")) or 'full-bridge operation'
+    Kf = c[1].slider("Fitted stages K", 1, 3, 2, key='thSF|K', help=tip("Fitted stages K"))
     with st.spinner("Fitting the coupled network …"):
         r = _sf_case(float(Rj), float(Rn), float(Rd), float(Rhs), exc, int(Kf), float(noise))
     Rt, Rf = r['Rtrue'], r['Rfit']

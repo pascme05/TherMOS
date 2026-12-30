@@ -31,6 +31,7 @@ import streamlit as st
 from gui.core.style import table, show, line, fmt
 from gui.core.theory_lumped import intro, num, _get
 from gui.views.tools import _common as cm
+from gui.core.terms import tip
 from src.py.general.calcFeat import calcFeat
 from src.py.model.RC.rcSim import rcSim
 
@@ -235,10 +236,15 @@ def theory_ml(cfg):
          "An EWMA with span s is a first-order low pass with time constant ≈ s/2 samples — like one RC pair."),
     ], sym=[('x(k)', 'feature vector of sample k', 'W, …'), ('s', 'span of the moving average (Run › EWMA/EWMS)',
                                                              'samples'),
-            ('μ_s, σ_s', 'exponentially weighted mean and standard deviation', 'W')], expanded=True)
+            ('μ_s, σ_s', 'exponentially weighted mean and standard deviation', 'W'),
+            ('T', 'temperature that the model predicts', '°C'),
+            ('P', 'losses', 'W'),
+            ('f', 'regression model, for example a tree or a neural network', '–'),
+            ('α', 'weight of the new sample in the average', '–')], expanded=True)
     cm.section(None, "Explorer: linear regression with and without rolled features")
     spans = list(_get(cfg, 'Run', 'EWMA', default=[]) or []) or [10, 100, 500]
-    txt = st.text_input("EWMA spans (samples)", ', '.join(str(int(v)) for v in spans), key='thML|spans')
+    txt = st.text_input("EWMA spans (samples)", ', '.join(str(int(v)) for v in spans), key='thML|spans',
+                        help=tip("EWMA spans (samples)"))
     try:
         spans = [int(float(v)) for v in txt.replace(';', ',').split(',') if v.strip()]
     except ValueError:
@@ -288,12 +294,19 @@ def theory_dl(cfg, sel=None, physics=None):
         ("Windowing (dlWin)", [r"X_i = [x(i - s + 1), \dots, x(i + W - s)] \in \mathbb{R}^{W\times F}",
                                r"\text{seq2point } (s > 0):\; \hat y_i = T(i),\qquad \text{seq2seq } (s = 0):\; "
                                r"\hat y_i = [T(i), \dots, T(i + W - 1)]"],
-         "W: window length (Mdl › dl › W), s: position of the target (Mdl › dl › seq), stride between windows."),
+         "W: window length, s: predicted sample, stride between windows."),
         ("Training", r"\min_\theta \frac{1}{N}\sum_i \lVert f_\theta(X_i) - y_i\rVert^2,\quad \text{Adam, lr} \cdot "
                      r"\text{lrDropFa}^{\lfloor ep/\text{lrDropPr}\rfloor},\;\text{early stopping after valPat}",
          "The network with the lowest validation loss is kept."),
     ], sym=[('x(k)', 'input features of sample k (F)', '–'), ('W', 'window length', 'samples'),
-            ('θ', 'weights of the network', '–'), ('B', 'batch size (Mdl › dl › batch)', '–')],
+            ('θ', 'weights of the network', '–'), ('B', 'windows per training step (batch size)', '–'),
+            ('X_i', 'window i: W samples with F features each', '–'),
+            ('F', 'number of input features', '–'),
+            ('s', 'step of the target inside the window; 0 = the whole window is the target', 'samples'),
+            ('y_i, T', 'target of window i, measured temperature', '°C'),
+            ('f_θ', 'the neural network', '–'),
+            ('N', 'number of windows', '–'),
+            ('ep, lr', 'epoch, learning rate', '–')],
         expanded=physics is None)
     cm.section(None, "Architecture" + (" of the PINN (network of the view *Network*, physics of the view "
                                        "*Physics*)" if physics else ""))
@@ -304,9 +317,9 @@ def theory_dl(cfg, sel=None, physics=None):
             c[0].markdown("**Network:** user-defined (view *Network*)")
         else:
             sel = c[0].selectbox("Network", list(NETS), index=list(NETS).index(sel if sel in NETS else 3),
-                                 format_func=NETS.get, key='thDL|sel')
+                                 format_func=NETS.get, key='thDL|sel', help=tip("Network"))
     Wd = int(c[1].number_input("Window W (shown)", 2, 100000, min(W, 100000), key=f'th{"PI" if physics else "DL"}|W',
-                               help="Window length of the diagram; the config value is the default."))
+                               help=tip("Window W (shown)")))
     st.caption(f"{len(names)} input features: {', '.join(names[0:12])}{' …' if len(names) > 12 else ''} → "
                f"{len(outs)} outputs: {', '.join(map(str, outs))}. Shapes: B = batch, then time × channels.")
     if physics is not None:
@@ -338,7 +351,7 @@ def theory_dl(cfg, sel=None, physics=None):
     st.caption(f"Shaded: three windows of W = {Wp} samples{' (shortened for the plot)' if Wp != W else ''}; "
                + (f"dotted: target sample s = {seq} (seq2point, one window per sample)." if seq else
                   f"seq2seq: consecutive blocks with stride {stride}, the network predicts the whole block."))
-    table(pd.DataFrame([(k, v) for k, v in dl.items()], columns=['parameter (Mdl › dl)', 'value']), hide_index=True)
+    table(pd.DataFrame([(k, v) for k, v in dl.items()], columns=['setting', 'value']), hide_index=True)
     cm.interpret([
         f"The {NETS.get(sel, 'network')} sees {W} samples of {len(names)} features at once; the window must be longer "
         f"than the slowest thermal time constant (in samples) that matters, otherwise the network cannot know the "
@@ -376,7 +389,11 @@ def theory_pi(cfg):
             ('T_ref', 'reference temperature (constant, feature or reference channel)', '°C'),
             ('ΔT', '99th percentile of |T − T_ref| of the training data', 'K'),
             ('α, β, γ', 'weights of the data, physics and initial-condition loss', '–'),
-            ('W', 'window length (Mdl › dl › W)', 'samples')], expanded=True)
+            ('W', 'window length', 'samples'),
+            ('X', 'window of the input features', '–'),
+            ('f_θ', 'the neural network with the weights θ', '–'),
+            ('r', 'residual: error of the heat balance, 0 = physically correct', '–'),
+            ('L', 'loss function; L_data measured data, L_phys heat balance, L_init start of the window', '–')], expanded=True)
     pinn_phys.equation_panel(cfg, expanded=False)
     try:
         ph = physDef(cfg, cfg.get('Run') or {}, len(list((cfg.get('Run') or {}).get('out') or ['T'])))

@@ -61,7 +61,7 @@ TUTORIALS = [
          goals=["choose the model order n", "read poles as time constants"],
          changes={},
          steps=["Open *Theory*: identify the 3-node chain and watch the singular-value gap.",
-                "*Run* with the default order n = 2, then with n = 1 and n = 4 (Parameters › ss › Model Order)."],
+                "*Run* with the default order n = 2, then with n = 1 and n = 4 (Parameters: *Order of the model*)."],
          look="| n | MAE T_Pri / T_Sec / T_Cor (K) | FIT (%) | poles |z| |\n|---|---|---|---|\n"
               "| 1 | 9.88 / 9.36 / 0.74 | 35 / 16 / 79 | 0.9945 |\n"
               "| 2 | 1.86 / 0.92 / 2.87 | 87 / 86 / 32 | 0.9929, 0.9983 |\n"
@@ -70,7 +70,7 @@ TUTORIALS = [
               "(small, slow rise) is the hardest output. All poles lie just below 1: slow thermal modes "
               "(τ = −T_s/ln|z| ≈ 140–670 s).",
          exercise=["Run the grid search tutorial (study_grid) to see the error over n = 1 … 6.",
-                   "Switch Parameters › ss › Modeling approach to subspace only (1): what changes?"]),
+                   "Set *Fit method* to *Direct* under Parameters: what changes?"]),
 
     # ------------------------------------------
     # SF
@@ -94,7 +94,7 @@ TUTORIALS = [
               "MAE 4.93 K, MAX 40 K; the RC mode (one input) 23 K.",
          exercise=["Which source heats source 1 most, and by how much at 10 W?",
                    "Switch the sub-mode to *Nodal Foster* and compare the transient error (Trans column).",
-                   "Reduce Mdl › sf › bnd to 10: which parameters stop at their bounds (warning in the log)?"]),
+                   "Reduce *Range of the fit* to 10: which parameters stop at their bounds (warning in the log)?"]),
 
     # ------------------------------------------
     # RC / SF: Foster and Cauer extensions
@@ -110,11 +110,11 @@ TUTORIALS = [
                 "read the time-constant warnings of the robust Foster fit"],
          changes={},
          steps=["Open *Setup*: training sheet Zth_log, the testing and validation sheets are empty (shown as "
-                "'(none)'), Parameters › Exp › Time Grid = 2 (native grid), RC order K = 4.",
+                "'(none)'), *Time grid* is *As measured* and *Number of RC pairs* is 4.",
                 "*Run* the mode (≈ 3 s) and open *Results*: the time axis is logarithmic, the title says "
                 "'training fit, no testing data'.",
                 "Compare the fitted R and τ (Foster table) with the true values in the sheet 'truth'.",
-                "Run again with Time Grid = 1 and Ts = 0.01 s (resampling) and compare."],
+                "Set *Time grid* to *Equal steps* and *Time step* to 0.01 s. Run again and compare."],
          look="| Time grid | samples | fitted τ (s) | fitted R (K/W) | RMSE (K) | time |\n|---|---|---|---|---|---|\n"
               "| native (2) | 182 | 1.0e-5, 1.0e-3, 0.100, 100.2 | 0.0501, 0.200, 0.400, 0.800 | 0.012 | 2.4 s |\n"
               "| resampled, Ts = 0.01 s | 100 001 | 1.7e-3, 0.100, 99.6, 6.7e5 | 0.251, 0.399, 0.797, 3.94 | 0.017 "
@@ -124,7 +124,7 @@ TUTORIALS = [
               "pair with R = 0.251 K/W (= 0.05 + 0.2) and the fit warns that τ = 1.7 ms is not resolved. The "
               "free 4th pair goes to τ = 6.7·10⁵ s (warning: longer than 3x the profile) — a sign that K = 3 "
               "is enough for this data.\n"
-              "- The log-time weight (Parameters › rc › Residual Weight) gives the same result on the native "
+              "- The log-time weight (*Weight of the samples*) gives the same result on the native "
               "grid, because a log-spaced grid already has the same number of samples per decade.",
          runs=[dict(label="resampled to Ts = 0.01 s", changes={'Exp.gen.grid': 1, 'Exp.gen.Ts': 0.01})],
          exercise=["Set K = 3 on the native grid: which pair disappears, and how much does the RMSE grow?",
@@ -140,7 +140,7 @@ TUTORIALS = [
          changes={},
          steps=["Open *Setup*: input Pv1, output T2 (the unheated chip), training sheet Zth_cross (log-spaced, "
                 "training only).",
-                "*Run* with Parameters › rc › Negative Rth = 1 and K = 3, then with Negative Rth = 0.",
+                "*Run* with *Negative resistances: Allowed* and 3 RC pairs, then with *Not allowed*.",
                 "Open *Results* › model figure: the Foster table marks negative resistances."],
          look="| Negative Rth | fitted R (K/W) | fitted τ (s) | RMSE (K) | MAX (K) | FIT (%) |\n"
               "|---|---|---|---|---|---|\n"
@@ -166,7 +166,7 @@ TUTORIALS = [
                 "full matrix T_j = Σ_i Zth_ji * Pv_i"],
          changes={},
          steps=["Open *Setup*: inputs Pv1–Pv3, outputs T1–T3, references Tc1–Tc3.",
-                "*Run* with Parameters › rc › Channels = 2 (matrix), then with Channels = 1 (pairs).",
+                "*Run* with *Assignment of losses: All to all*, then with *One to one*.",
                 "Open *Results* › model figure: Zth_ji over log time and (pairs > 16) the steady-state Rth matrix."],
          look="| Channels | parameters | test MAE (K) | MAX (K) | FIT (%) | fit time |\n|---|---|---|---|---|---|\n"
               "| 1 (pairs) | 18 | 3.16 | 7.42 | 13.2 | 4 s |\n| 2 (matrix) | 54 | **0.10** | 0.50 | 96.6 | 47 s |\n\n"
@@ -191,11 +191,11 @@ TUTORIALS = [
          changes={},
          steps=["Open *Setup*: dependence variable = Vdot (column of the data), sheets Flow-2/4/8 (training) and "
                 "Flow-6 (test).",
-                "Parameters › rc: Dependent Rth = 1, Dependent Pairs = 3 (the slowest pair), Dependence Law = 2 "
-                "(power).",
-                "*Run*, then run again with Dependent Rth = 0.",
+                "Parameters: *Resistance depends on operation: On*, *Pairs that change*: 3 (the slowest pair), *Law of "
+                "the change*: 2 (power).",
+                "*Run*, then run again with *Resistance depends on operation: Off*.",
                 "Open *Results* › model figure: R3 over the flow, grey = training range."],
-         look="| Dependent Rth | fitted law | test MAE (K) | MAX (K) | FIT (%) | training RMSE (K) |\n"
+         look="| Resistance | fitted law | test MAE (K) | MAX (K) | FIT (%) | training RMSE (K) |\n"
               "|---|---|---|---|---|---|\n"
               "| 0 (constant) | – | 0.75 | 1.59 | 77.0 | 1.05 |\n"
               "| 1 (pair 3, power) | R3 = 0.177·(V/4.67)^**−0.796** | **0.02** | 0.42 | 99.3 | 0.024 |\n\n"
@@ -205,8 +205,8 @@ TUTORIALS = [
               "τ3 = 267 s at 4.67 l/min, 300 s at 4 l/min.\n"
               "- A constant network averages the three flows and is wrong at every operating point (MAE 0.75 K).",
          runs=[dict(label="constant Rth", changes={'Mdl.rc.dep': 0})],
-         exercise=["Choose Dependence Law = 1 (linear): how well does it extrapolate to 1.5 l/min?",
-                   "Let pairs 2 and 3 depend on the flow (Dependent Pairs = 2;3): what exponent does pair 2 get?"]),
+         exercise=["Set *Law of the change* to 1 (linear): how well does it extrapolate to 1.5 l/min?",
+                   "Let pairs 2 and 3 depend on the flow (*Pairs that change*: 2;3): what exponent does pair 2 get?"]),
     dict(id='sf_flow', mode='SF', level='Advanced', minutes=10, base='tutorial_SF_flow',
          title="Coupled Cauer network with a time-varying coolant flow",
          story="Two chips on a common heat sink; the pump changes the volume flow every 5 minutes between 2 and "
@@ -217,10 +217,10 @@ TUTORIALS = [
                 "changes within a profile"],
          changes={},
          steps=["Open *Setup*: dependence variable Vdot, sheets FlowVar-1/2 (training) and FlowVar-3 (test).",
-                "Parameters › sf: Dependent Rth = 1, Dependent Stages = last, Dependence Law = 2.",
-                "*Run* (≈ 15 s), then run again with Dependent Rth = 0.",
+                "Parameters: *Resistance depends on operation: On*, *Stages that change*: last, *Law of the change*: 2.",
+                "*Run* (≈ 15 s), then run again with *Resistance depends on operation: Off*.",
                 "Open *Results* › model figure: Rth matrix at x0 and the stage-3 resistances over the flow."],
-         look="| Dependent Rth | b (source 1 / 2) | test MAE (K) | MAX (K) | FIT (%) |\n|---|---|---|---|---|\n"
+         look="| Resistance | b (source 1 / 2) | test MAE (K) | MAX (K) | FIT (%) |\n|---|---|---|---|---|\n"
               "| 0 (constant) | – | 1.01 | 4.15 | 71.0 |\n"
               "| 1 (stage 3, power) | **−0.812 / −0.786** | **0.02** | 0.11 | 99.5 |\n\n"
               "- The fitted exponents match the true −0.8; the stage-3 resistance is 0.30 K/W at 4 l/min "
@@ -230,7 +230,7 @@ TUTORIALS = [
               "- The fit first finds the constant network and then the law (three start values of b); this makes it "
               "robust against a poor start.",
          runs=[dict(label="constant Rth", changes={'Mdl.sf.dep': 0})],
-         exercise=["Use Dependent Stages = 2;3: is the dependence of stage 2 close to zero?",
+         exercise=["Set *Stages that change* to 2;3: is the dependence of stage 2 close to zero?",
                    "Train only on FlowVar-1 — does b stay at −0.8?"]),
     dict(id='sf_flowtc', mode='SF', level='Advanced', minutes=10, base='tutorial_SF_flowTc',
          title="Two operating parameters: coolant flow and coolant temperature",
@@ -245,9 +245,9 @@ TUTORIALS = [
          changes={},
          steps=["Open *Setup*: Dependence variables = Vdot and Tc1 (both are data columns), sheets FlowTc-1/2/3 "
                 "(training) and FlowTc-4 (test). The references Tc1, Tc2 are the coolant temperature.",
-                "Parameters › sf: Dependent Rth = 1, Dependent Stages = last, Dependence Law = 2;1 (power law of "
-                "the flow, linear law of the temperature). Exp › Initialise = 3: the coolant temperature is "
-                "subtracted, so the network models the rise above the coolant.",
+                "Parameters: *Resistance depends on operation: On*, *Stages that change*: last, *Law of the change*: "
+                "2;1 (power law of the flow, linear law of the temperature). *Start value: Reference channel* "
+                "subtracts the coolant temperature, so the network models the rise above the coolant.",
                 "*Run* (≈ 40 s), then the runs 'flow only' and 'constant Rth'.",
                 "Open *Results* › model view: the stage-3 resistance over the flow, one curve per coolant "
                 "temperature (dashed: 25 °C, solid: x0, dotted: 55 °C)."],
@@ -268,7 +268,7 @@ TUTORIALS = [
               "fit. Measured coolant or reference temperatures need none, so the fit stays fast.",
          runs=[dict(label="flow only", changes={'Run.dep': 'Vdot', 'Mdl.sf.depLaw': '2'}),
                dict(label="constant Rth", changes={'Mdl.sf.dep': 0})],
-         exercise=["Set Dependence Law = 2;3 (quadratic in the temperature): is b₂ of the square term close to 0?",
+         exercise=["Set *Law of the change* to 2;3 (quadratic in the temperature): is b₂ of the square term close to 0?",
                    "Train only on FlowTc-1: are the operating points still independent enough (look at the "
                    "warnings)?"]),
     dict(id='sf_rccpl', mode='SF', level='Advanced', minutes=10, base='tutorial_SF_cpl',
@@ -276,7 +276,7 @@ TUTORIALS = [
          story="Two chips are connected through a thick copper bar that has a large heat capacity. Heat from chip 1 "
                "first warms up the bar and only then reaches chip 2, so the cross-heating starts late and rises "
                "slowly (S-shaped, time constant ≈ 2000 s). A plain coupling resistance cannot store heat: it "
-               "passes every change on at the speed of the ladders. The RC section (Mdl › sf › Coupling Type = 2) "
+               "passes every change on at the speed of the ladders. The RC section (*Connection of the parts: With delay*) "
                "puts a node with its own capacitance between the chips.",
          goals=["see when the coupling needs a capacitance", "compare resistance coupling, shared node and RC "
                 "section", "read the fitted coupling: steady-state R_ij and capacitance C"],
@@ -285,7 +285,7 @@ TUTORIALS = [
                 "with and without the coupling mass.",
                 "Open *Setup*: training sheets CplRC-1 (only chip 1 heated, 20 W for 1500 s, then off) and CplRC-2 "
                 "(only chip 2), test CplRC-mix (both chips with load profiles).",
-                "Parameters › sf: Coupling Type = 2 (RC section). *Run* (≈ 5 s): the fit starts from the network "
+                "Parameters: *Connection of the parts: With delay*. *Run* (≈ 5 s): the fit starts from the network "
                 "with resistance coupling and adds the coupling capacitances.",
                 "Run 'resistance coupling' (type 0) and 'shared node' (type 1) and compare T1 in *Results*."],
          look="| Coupling type | Rth₁₂ (K/W, true 0.116) | test MAE T1 (K) | MAX T1 (K) | FIT T1 (%) |\n"
@@ -301,12 +301,12 @@ TUTORIALS = [
               "connections per stage, the RC section one node per pair.\n"
               "- The fitted R and C are not the true ones (stage 2: true 2 + 2 K/W and 2000 Ws/K): several "
               "networks give the same junction temperatures. Compare Rth and the curves, not single elements.\n"
-              "- The data start from a steady state at the coolant temperature, so Exp › Initialise = 3 "
+              "- The data start from a steady state at the coolant temperature, so *Start value: Reference channel* "
               "(subtract the coolant) is used; subtracting the first noisy sample (= 2) would shift the whole "
               "profile by the noise of one sample.",
          runs=[dict(label="resistance coupling", changes={'Mdl.sf.cplTyp': 0}),
                dict(label="shared node", changes={'Mdl.sf.cplTyp': 1})],
-         exercise=["Set Exp › Initialise = 2: how much worse does the RC section get, and why?",
+         exercise=["Set *Start value of the temperature* to *Start of each record*: how much worse does the RC section get, and why?",
                    "Train only on CplRC-1 (chip 1 heated): can the coupling from chip 2 still be identified?"]),
 
     # ------------------------------------------
@@ -320,7 +320,7 @@ TUTORIALS = [
                 "data-calibrated protocol"],
          changes={},
          steps=["Open *Theory*: energy, modes and the effect of the cooling term on a board.",
-                "*Run* with K = 3 (protocol 5), then K = 8, then K = 3 with protocol 2 (Parameters › pod).",
+                "*Run* with K = 3 (protocol 5), then K = 8, then K = 3 with *Calculation of the reduced model: Projection*.",
                 "Open *Results* and move the time slider of the field view."],
          look="| K | protocol | mean MAE over the nodes (K) | MAX (K) |\n|---|---|---|---|\n"
               "| 3 | 5 (calibrated) | 0.197 | 1.38 |\n| 8 | 5 | 0.025 | 0.73 |\n"
@@ -364,7 +364,7 @@ TUTORIALS = [
          look="- Captured energy 99.986 % with K = 3 modes.\n"
               "- Test at 10 W: mean MAE over the nodes **0.11 K** (worst node 0.55 K), MAX 2.65 K, FIT 96.9 % — the "
               "linear model scales to twice the training load.",
-         exercise=["Increase the number of states (Parameters › ss › K): does the error drop?"]),
+         exercise=["Increase the number of states (*Order of the model*): does the error drop?"]),
 
     # ------------------------------------------
     # ML
@@ -474,7 +474,7 @@ TUTORIALS = [
               "lost. A wrong physics — the default term of the workbook (R = 0.0265 K/W, τ = 551 s) heated by "
               "feature x1, the ambient temperature instead of a loss — makes the PINN more than three times worse "
               "than the network alone. The test profile is predicted in one pass from its measured initial "
-              "temperature (pred = 1, x0 = 1); the validation is computed the same way (best 3.5 K RMSE). The "
+              "temperature (in one pass, start temperature as input); the validation is computed the same way (best 3.5 K RMSE). The "
               "learning rate halves three times (0.002 → 0.00025) when the validation error stalls for 3 epochs. "
               "GPU runs differ by a few hundredths of a kelvin.",
          exercise=["Try β = 0.003 and 0.03: where is the best compromise?",
@@ -557,7 +557,7 @@ TUTORIALS = [
          changes={},
          preset={'st|mode': 'SS', 'st|kind': 'grid', 'st|metric': 'MAE', 'st|val': True, 'st|gk': ['Mdl.ss.K'],
                  'st|gv|Mdl.ss.K': '1:6'},
-         steps=["The tutorial opens the Study page with SS, grid search, Model Order SS = 1:6.",
+         steps=["The tutorial opens the Study page with SS, grid search and *Order of the model* 1:6.",
                 "Press *Start study* (about 1.5 min).", "Read the chart and press *Load best into the config*."],
          look="MAE on the validation sheet OP2 (mean of the three outputs):\n\n"
               "| n | 1 | 2 | 3 | 4 | 5 | 6 |\n|---|---|---|---|---|---|---|\n"
@@ -566,7 +566,7 @@ TUTORIALS = [
               "The big step is from n = 1 to 3; beyond that the error scatters (the identification is not monotone "
               "in n) while the time grows. n = 3 is a good compromise. Note: in this config the validation sheet "
               "is also the test sheet.",
-         exercise=["Add Modeling approach (ss.dis = 1, 2) as a second parameter: heat map."]),
+         exercise=["Add *Fit method* (1, 2) as a second setting. The chart becomes a heat map."]),
     dict(id='study_opti', mode='Study', runMode='ML', page='study', level='Intermediate', minutes=10,
          base='tutorial_ML', title="Optimisation of a regression tree",
          story="The minimum leaf size and the minimum split size of the regression tree are tuned with the built-in "

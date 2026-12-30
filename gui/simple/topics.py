@@ -29,6 +29,7 @@ belongs to one model (mode) of the toolkit; 'set' are the settings the question 
 # ==============================================================================
 from gui import look
 from gui.simple import art
+from gui.core.terms import tip
 
 # ==============================================================================
 # External
@@ -44,8 +45,9 @@ import streamlit as st
 def try_part():
     c1, c2 = st.columns([1, 2], gap='large', vertical_alignment='center')
     with c1:
-        P = st.slider("Loss of the part [W]", 1, 50, 20, key='try|P')
-        R = st.slider("Heat path to the coolant [K/W]", 0.5, 6.0, 3.2, 0.1, key='try|R')
+        P = st.slider("Loss of the part [W]", 1, 50, 20, key='try|P', help=tip("Loss of the part [W]"))
+        R = st.slider("Heat path to the coolant [K/W]", 0.5, 6.0, 3.2, 0.1, key='try|R',
+                      help=tip("Heat path to the coolant [K/W]"))
         T = 25 + P * R
         st.markdown(f"The part ends at **{T:.0f} °C**: {P} W × {R:.1f} K/W = {P * R:.0f} K above the coolant of 25 °C.")
     t = np.linspace(0, 30, 200)
@@ -63,8 +65,9 @@ def try_part():
 def try_several():
     c1, c2 = st.columns([1, 2], gap='large', vertical_alignment='center')
     with c1:
-        P = st.slider("Loss of chip 1 [W]", 0, 20, 10, key='try|P1')
-        k = st.slider("Heating of a neighbour, share of the own heating [%]", 0, 60, 30, key='try|k')
+        P = st.slider("Loss of chip 1 [W]", 0, 20, 10, key='try|P1', help=tip("Loss of chip 1 [W]"))
+        k = st.slider("Heating of a neighbour, share of the own heating [%]", 0, 60, 30, key='try|k',
+                      help=tip("Heating of a neighbour, share of the own heating [%]"))
         own, by = 6.1 * P, 6.1 * P * k / 100
         st.markdown(f"Chip 2 has no loss of its own and still gets **{by:.0f} K** warmer, because chip 1 heats up by "
                     f"{own:.0f} K.")
@@ -80,7 +83,7 @@ def try_map():
     m = A.mean(axis=0)
     U, S, V = np.linalg.svd(A - m, full_matrices=False)
     with c1:
-        K = st.slider("Number of patterns", 1, 5, 2, key='try|K')
+        K = st.slider("Number of patterns", 1, 5, 2, key='try|K', help=tip("Number of patterns"))
         y = m + (U[-1, :K] * S[:K]) @ V[:K]
         st.markdown(f"With {K} pattern{'s' if K > 1 else ''} the map is wrong by at most "
                     f"**{np.max(np.abs(A[-1] - y)):.1f} K**, with {K} number{'s' if K > 1 else ''} instead of 120.")
@@ -105,7 +108,7 @@ def try_learn():
         return np.array(out)
     T = 25 + 7 * memory(25)
     with c1:
-        tau = st.slider("Memory of the model [min]", 1, 60, 5, key='try|mem')
+        tau = st.slider("Memory of the model [min]", 1, 60, 5, key='try|mem', help=tip("Memory of the model [min]"))
         X = np.column_stack([memory(tau), np.ones(len(P))])
         y = X @ np.linalg.lstsq(X, T, rcond=None)[0]
         st.markdown(f"The model is wrong by **{np.mean(np.abs(T - y)):.1f} K** on average. It works best when it remembers the "

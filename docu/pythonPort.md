@@ -6,8 +6,8 @@ The Python version is in `src/py` and has the same structure as the MATLAB versi
 
 ## Legacy switch
 
-The MATLAB code is unchanged. The Python port fixes the problems found during the translation (finding IDs refer
-to `plan/plan.md`, section 6). Where a fix changes the published numbers, the MATLAB behaviour can be restored with
+The MATLAB code is unchanged. The Python port fixes the problems found during the translation. The tables below use
+one ID per finding. Where a fix changes the published numbers, the MATLAB behaviour can be restored with
 
 ```python
 setup['legacy'] = 1                                                                                                      # (0): corrected numerics (default), (1): behaviour of the MATLAB version
@@ -72,6 +72,6 @@ depend on MATLAB toolbox internals (n4sid/ssest weighting, fminunc iterations, t
 | `start2D.py` (PO, exp11) | avg MAE 0.20 K | 20–426 °C field |
 | `journal_Sec_IV_B_1sec.py` (PO, 5 W → 20 W) | avg MAE 0.11 K | legacy = 1: 0.11 K (before the fix: 2.8 K / 0.31 K) |
 | `start3D.py` (PS3D, FR4 5 W → 10 W) | avg MAE 0.11 K | |
-| `tests/test_numeric.py` | 7 passed | exact references (analytic ODE, recursion, known system) |
+| `src/tests/test_numeric.py` | 7 passed | exact references (analytic ODE, recursion, known system) |
 
-Run the unit tests with `python -m pytest tests`.
+Run the unit tests with `python -m pytest src/tests`.

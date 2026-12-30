@@ -1,0 +1,23 @@
+{
+  "kind": "cooling",
+  "name": "Two-phase / jet impingement",
+  "group": "Heat transfer",
+  "order": 7,
+  "quality": "typical",
+  "text": "Boiling liquid or a liquid jet on the surface.",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "h": {
+      "value": 50000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the cooled surface. Larger: colder part.",
+      "source": "literature"
+    },
+    "range": {
+      "value": "20000–100000",
+      "unit": "W/(m² K)",
+      "meaning": "Usual range of the heat transfer coefficient.",
+      "source": "literature"
+    }
+  }
+}

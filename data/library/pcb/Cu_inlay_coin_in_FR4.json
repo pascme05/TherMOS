@@ -1,0 +1,30 @@
+{
+  "kind": "pcb",
+  "name": "Cu inlay / coin in FR4",
+  "group": "Under one package",
+  "order": 17,
+  "quality": "typical",
+  "text": "Area under one package, 1.6 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "stack": {
+      "value": [
+        {
+          "layer": "Cu inlay",
+          "role": "board",
+          "material": "Cu",
+          "t [mm]": 1.6,
+          "w [mm]": 10,
+          "l [mm]": 10,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Layers of the board under one package. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    }
+  }
+}

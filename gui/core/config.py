@@ -23,6 +23,7 @@ can still be imported, and for a run the configuration is written back into a co
 # Import libs
 #######################################################################################################################
 from gui import adapter as A
+from gui.core import terms
 
 import copy
 import io
@@ -47,14 +48,21 @@ MODE_TITLES = {m: d['title'] for m, d in A.MODES.items()}
 # Schema
 #######################################################################################################################
 def load_schema():
-    """Parameter schema {section: [param, ...]} with integer option keys."""
+    """Parameter schema {section: [param, ...]} with integer option keys; names, explanations and the words of the options
+    come from the word list (gui/core/terms.py), which replaces the texts of the workbook."""
     with open(SCHEMA_FILE, 'r', encoding='utf-8') as f:
         schema = json.load(f)
-    for params in schema.values():
+    for section, params in schema.items():
         for p in params:
             p.setdefault('nested', True)
             if p['options'] and p['type'] == 'int':
                 p['options'] = {int(k): v for k, v in p['options'].items()}
+            p['unit'] = terms.UNITS.get(p['unit'], p['unit'])
+            words = terms.param(f"{section}.{p['cat']}.{p['var']}")
+            if words:
+                p['name'], p['desc'], p['means'] = words
+                if p['means']:
+                    p['options'] = terms.words(p['means'])
     return schema
 
 

@@ -34,6 +34,7 @@ import streamlit as st
 from gui.core.style import table, SERIES, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools.sketch import _t, _l, _r, _arrow, _dot, _svg, show as show_svg
+from gui.core.terms import tip
 
 #######################################################################################################################
 # Settings
@@ -226,9 +227,11 @@ def _tab_dnn():
     show_svg(_sk_dnn(), "Dense network with a window of losses as inputs, two hidden layers and one output; the box "
                         "shows what one neuron computes.")
     c = st.columns(3)
-    N = int(c[0].slider("Hidden ReLU neurons N", 2, 40, 6, key=f"{K}|dn"))
-    act = c[1].selectbox("Activation shown", ['ReLU', 'tanh', 'sigmoid', 'GELU'], key=f"{K}|act")
-    W = int(c[2].slider("Window W for the size estimate", 10, 2000, 300, step=10, key=f"{K}|dW"))
+    N = int(c[0].slider("Hidden ReLU neurons N", 2, 40, 6, key=f"{K}|dn", help=tip("Hidden ReLU neurons N")))
+    act = c[1].selectbox("Activation shown", ['ReLU', 'tanh', 'sigmoid', 'GELU'], key=f"{K}|act",
+                         help=tip("Activation shown"))
+    W = int(c[2].slider("Window W for the size estimate", 10, 2000, 300, step=10, key=f"{K}|dW",
+                        help=tip("Window W for the size estimate")))
 
     # Z_th of a 3-term Foster network over log10(t); one hidden ReLU layer with kinks at evenly spaced positions,
     # output layer by least squares (the hidden layer is fixed so that the demo needs no training loop)
@@ -285,7 +288,9 @@ def _tab_dnn():
             ('b, b⁽ˡ⁾', 'bias (learned offset)', '–'), ('φ', 'activation function', '–'),
             ('h⁽ˡ⁾', 'outputs of layer l (hidden features)', '–'), ('l', 'layer index 1 … number of layers', '–'),
             ('W, F', 'window length (samples) and number of input features', '–'),
-            ('θ̂', 'predicted temperature (rise)', 'K')])
+            ('θ̂', 'predicted temperature (rise)', 'K'),
+            ('y', 'output of one neuron', '–'),
+            ('n_in, n_out, n_par', 'inputs, outputs and parameters of the layer', '–')])
     cm.interpret([
         f"A {N}-neuron network reproduces a three-time-constant Z_th curve within {100 * err / R.sum():.1f} %. "
         "Dense networks are therefore good **heads**: they map extracted features to temperatures.",
@@ -302,9 +307,9 @@ def _tab_cnn(P, Rf, tf):
                 "field** R. Thermally, a linear filter of length R is a **truncated impulse response**: "
                 "θ(t) = Σ h(j)·P(t−j). The network can only be exact if R covers the slowest time constant.")
     c = st.columns(3)
-    k = int(c[0].slider("Kernel k (samples)", 2, 9, 3, key=f"{K}|ck"))
-    L = int(c[1].slider("Layers L", 1, 8, 4, key=f"{K}|cL"))
-    dil = c[2].toggle("Dilation 1, 2, 4, …", True, key=f"{K}|cd")
+    k = int(c[0].slider("Kernel k (samples)", 2, 9, 3, key=f"{K}|ck", help=tip("Kernel k (samples)")))
+    L = int(c[1].slider("Layers L", 1, 8, 4, key=f"{K}|cL", help=tip("Layers L")))
+    dil = c[2].toggle("Dilation 1, 2, 4, …", True, key=f"{K}|cd", help=tip("Dilation 1, 2, 4, …"))
     Rf_ = 1 + (k - 1) * sum(2 ** l if dil else 1 for l in range(L))
     show_svg(_sk_cnn(k, L, dil), "Blue: samples and hidden values that feed the last output (orange). Each line is "
                                  "one filter tap.")
@@ -348,7 +353,10 @@ def _tab_cnn(P, Rf, tf):
             ('k', 'kernel size (taps per filter)', 'samples'), ('d, d_l', 'dilation of layer l', 'samples'),
             ('L', 'number of convolution layers', '–'), ('R', 'receptive field', 'samples'),
             ('h(j)', 'impulse response: temperature per watt of a loss sample j steps ago', 'K/W'),
-            ('m, j', 'tap index 0 … k−1, age of a sample', '–')])
+            ('m, j', 'tap index 0 … k−1, age of a sample', '–'),
+            ('F', 'number of input channels', '–'),
+            ('φ', 'activation function, for example ReLU', '–'),
+            ('θ, P', 'temperature rise, losses', 'K, W')])
     cm.interpret([
         f"With k = {k}, L = {L} and {'dilation' if dil else 'no dilation'} the CNN sees {Rf_} s and captures "
         f"{100 * gain:.1f} % of the thermal resistance; the error on the profile is {fmt(err)} K.",
@@ -369,7 +377,7 @@ def _tab_lstm(P, Rf, tf):
     tau_true = float(tf.max())
     c = st.columns(2)
     f = c[0].slider("Forget gate f (constant)", 0.80, 0.999, float(np.round(np.exp(-H / tau_true), 3)),
-                    step=0.001, format='%.3f', key=f"{K}|lf")
+                    step=0.001, format='%.3f', key=f"{K}|lf", help=tip("Forget gate f (constant)"))
     tau_c = -H / np.log(f)
     c[1].metric("Equivalent time constant τ = −h / ln f", f"{fmt(tau_c)} s", help=f"Exact value for the slow term: "
                 f"f = exp(−h/τ) = {np.exp(-H / tau_true):.4f}.")
@@ -416,7 +424,9 @@ def _tab_lstm(P, Rf, tf):
             ('g_t', 'candidate value (−1 … 1)', '–'), ('W, U, b', 'input weights, recurrent weights, biases', '–'),
             ('σ', 'sigmoid function', '–'), ('H_u, F', 'hidden units, input features', '–'),
             ('h, τ, R', 'sample time, time constant, thermal resistance of the RC term', 's, s, K/W'),
-            ('t', 'time step index', '–')])
+            ('t', 'time step index', '–'),
+            ('θ, P', 'temperature rise, losses', 'K, W'),
+            ('n_par', 'number of parameters', '–')])
     cm.interpret([
         f"One LSTM cell with f = {f:.3f} acts like an RC term with τ = {fmt(tau_c)} s (error {fmt(err)} K for the "
         f"{tau_true:g} s term). An LSTM with H_u units can thus represent H_u time constants and, through "
@@ -434,8 +444,9 @@ def _tab_tra(P, Rf, tf):
                 "**heads** attend in parallel to different patterns. If the score falls linearly with the age, "
                 "the weights decay exponentially — the attention then forms a thermal memory.")
     c = st.columns(2)
-    tau_a = c[0].slider("Score slope → memory τ_a (s)", 2.0, 200.0, float(tf.max()), step=1.0, key=f"{K}|ta")
-    W = int(c[1].slider("Window W (samples)", 20, 600, 200, step=10, key=f"{K}|tW"))
+    tau_a = c[0].slider("Score slope → memory τ_a (s)", 2.0, 200.0, float(tf.max()), step=1.0, key=f"{K}|ta",
+                        help=tip("Score slope → memory τ_a (s)"))
+    W = int(c[1].slider("Window W (samples)", 20, 600, 200, step=10, key=f"{K}|tW", help=tip("Window W (samples)")))
     age = np.arange(W)[::-1] * H                                               # age of the window samples
     s = -age / tau_a                                                           # score of the last-sample query
     alpha = np.exp(s - s.max())
@@ -487,7 +498,9 @@ def _tab_tra(P, Rf, tf):
             ('d, d_k', 'model width (units), width per head', '–'), ('s_tj, α_tj', 'score and attention weight of '
              'sample j for query t', '–'), ('τ_a', 'memory time constant formed by the attention', 's'),
             ('MHA, LN, FFN', 'multi-head attention, layer normalisation, feed-forward network', '–'),
-            ('W', 'window length', 'samples')])
+            ('W', 'window length', 'samples'),
+            ('Q, K, V', 'query, key and value: what a sample looks for, offers and passes on', '–'),
+            ('h', 'sampling time', 's')])
     cm.interpret([
         f"With a score slope of 1/{tau_a:g} s the attention reproduces an RC memory (error {fmt(err)} K for W = {W}); "
         f"{100 * alpha[age > tau_a].sum():.1f} % of the weight lies on samples older than τ_a.",
@@ -504,9 +517,10 @@ def _tab_pinn():
                 "between and beyond the measurements and keeps the model plausible when it extrapolates.")
     show_svg(_sk_pinn(), "Both losses use the same prediction θ̂; dθ̂/dt comes from automatic differentiation.")
     c = st.columns(3)
-    a_log = c[0].slider("Physics weight log₁₀ α", -4.0, 3.0, 0.0, step=0.5, key=f"{K}|pa")
-    nd = int(c[1].slider("Measurements (first 150 s)", 3, 30, 8, key=f"{K}|pn"))
-    sig = c[2].slider("Noise σ (K)", 0.0, 2.0, 0.5, step=0.1, key=f"{K}|ps")
+    a_log = c[0].slider("Physics weight log₁₀ α", -4.0, 3.0, 0.0, step=0.5, key=f"{K}|pa",
+                        help=tip("Physics weight log₁₀ α"))
+    nd = int(c[1].slider("Measurements (first 150 s)", 3, 30, 8, key=f"{K}|pn", help=tip("Measurements (first 150 s)")))
+    sig = c[2].slider("Noise σ (K)", 0.0, 2.0, 0.5, step=0.1, key=f"{K}|ps", help=tip("Noise σ (K)", "nn"))
     alpha = 10 ** a_log
     R, C = 0.5, 120.0                                                          # τ = 60 s
     t = np.linspace(0, 600, 601)
@@ -565,7 +579,8 @@ def _tab_pinn():
             ('t_j, N_c', 'collocation points (no measurement needed), number', 's, –'),
             ('r', 'residual of the heat balance', 'W'), ('C, R', 'thermal capacitance and resistance', 'J/K, K/W'),
             ('P', 'losses', 'W'), ('α', 'physics weight of the demo', '–'),
-            ('α_T, β_T, γ_T', 'loss weights of the PI mode (data, physics, initial state)', '–')])
+            ('α_T, β_T, γ_T', 'loss weights of the PI mode (data, physics, initial state)', '–'),
+            ('L', 'loss function with its parts data, physics and start value', '–')])
     cm.interpret([
         f"With {nd} measurements in the first 150 s the physics loss reduces the extrapolation error from "
         f"{fmt(e(y0, ~m))} K to {fmt(e(ya, ~m))} K. A too small α ignores the physics; a too large α trusts the "
@@ -646,7 +661,7 @@ def _train_profile(kind, pmax, dmax, n, seed=11):
 
 DATA_RULES = pd.DataFrame([
     ('Start state known', 'the same loss window can belong to a cold or a warm device', 'every profile starts at a '
-     'known temperature (cold soak) or the start temperature is an input', 'PI: x0 = 1; DL: start each profile cold'),
+     'known temperature (cold soak) or the start temperature is an input', 'PI: *Start temperature as input*; DL: start each profile cold'),
     ('Window long enough', 'the network must see the whole relevant heat-up', 'W ≥ 3–5 τ of the slowest path that '
      'matters; otherwise use a recurrent net or the start state', 'Setup: W, stride; LSTM for long τ'),
     ('Operating range covered', 'networks interpolate, they do not extrapolate', 'training (P, θ) points cover the '
@@ -679,18 +694,15 @@ def _tab_data(P, Rf, tf):
     tau = float(tf.max())
     R = float(Rf.sum())
     c = st.columns(3)
-    P0 = c[0].slider("Constant load P₀ (W)", 1.0, 80.0, 10.0, step=1.0, key=f"{K}|ds_P")
+    P0 = c[0].slider("Constant load P₀ (W)", 1.0, 80.0, 10.0, step=1.0, key=f"{K}|ds_P", help=tip("Constant load P₀ (W)"))
     Wr = c[1].slider("Window W / τ", 0.1, 6.0, 1.0, step=0.1, key=f"{K}|ds_win",
-                     help=f"Window length in multiples of the time constant τ = {tau:g} s of the demo.")
+                     help=f"Window length divided by the time constant τ = {tau:g} s of the example.")
     n0 = int(c[2].slider("Different start temperatures θ₀ in the data", 1, 5, 3, key=f"{K}|ds_n",
-                         help="1: every run starts cold. More: runs start already warm (0 … 80 % of the steady "
-                              "state) — e.g. a profile recorded after earlier operation."))
+                         help=tip("Different start temperatures θ₀ in the data")))
     c = st.columns(3)
-    use_t = c[0].toggle("+ time since start t", key=f"{K}|ds_u_t", help="A clock that is reset at switch-on.")
-    use_0 = c[1].toggle("+ start temperature θ₀", key=f"{K}|ds_u_0", help="Measured once at the start of the run "
-                        "(PI mode: x0 = 1).")
-    use_p = c[2].toggle("+ last temperature θ(t−h)", key=f"{K}|ds_u_p", help="The temperature of the previous step "
-                        "(measured, or the network's own prediction in closed loop).")
+    use_t = c[0].toggle("+ time since start t", key=f"{K}|ds_u_t", help=tip("+ time since start t"))
+    use_0 = c[1].toggle("+ start temperature θ₀", key=f"{K}|ds_u_0", help=tip("+ start temperature θ₀"))
+    use_p = c[2].toggle("+ last temperature θ(t−h)", key=f"{K}|ds_u_p", help=tip("+ last temperature θ(t−h)"))
     T = int(5 * tau / H)
     Wn = max(1, int(round(Wr * tau / H)))
     th0, th = _runs(P0, R, tau, n0, T)
@@ -755,10 +767,11 @@ def _tab_data(P, Rf, tf):
     with t3:
         c = st.columns(3)
         kinds = ["one heat-up at constant load", "staircase up and down", "random steps (APRBS)"]
-        kind = kinds.index(c[0].selectbox("Training profile", kinds, index=2, key=f"{K}|ds_k"))
-        pmax = c[1].slider("Max. training load (W)", 10.0, 100.0, 80.0, step=5.0, key=f"{K}|ds_pm")
+        kind = kinds.index(c[0].selectbox("Training profile", kinds, index=2, key=f"{K}|ds_k", help=tip("Training profile")))
+        pmax = c[1].slider("Max. training load (W)", 10.0, 100.0, 80.0, step=5.0, key=f"{K}|ds_pm",
+                           help=tip("Max. training load (W)"))
         dmax = c[2].slider("Segment length (s)", 5.0, 300.0, 60.0, step=5.0, key=f"{K}|ds_d",
-                           help="Staircase: hold time per level. APRBS: longest random segment (shortest 2 s).")
+                           help=tip("Segment length (s)"))
         Ptr = _train_profile(kind, pmax, dmax, len(P))
         ttr, tte = _foster(Ptr, Rf, tf), _foster(P, Rf, tf)
         pb, tb = 10.0, max(tte.max(), ttr.max()) / 15
@@ -814,7 +827,8 @@ def _tab_data(P, Rf, tf):
             ('θ, θ₀, θ_∞', 'temperature rise, at switch-on, in steady state', 'K'),
             ('P₀', 'constant load', 'W'), ('R, τ', 'thermal resistance and time constant of the demo', 'K/W, s'),
             ('t, k, h', 'time since switch-on, step index, sample time', 's, –, s'),
-            ('W', 'window length', 's'), ('E[·|x], Var(·|x)', 'mean and variance over all samples with input x', '–')])
+            ('W', 'window length', 's'), ('E[·|x], Var(·|x)', 'mean and variance over all samples with input x', '–'),
+            ('f*', 'best possible model with the inputs x', 'K')])
     cm.interpret([
         f"With the inputs {feats}, a window of {Wn * H:g} s ({Wr:g} τ) and {n0} start temperature(s), the best "
         f"possible model still has an RMSE of {fmt(rmse)} K (max. {fmt(emax)} K, steady state {fmt(R * P0)} K); "
@@ -822,7 +836,7 @@ def _tab_data(P, Rf, tf):
         + ("This error is a property of the data, not of the network: a larger net or longer training will not "
            "remove it." if rmse > 0.01 * R * P0 else "The temperature is learnable from these inputs."),
         "Ways out, in order of robustness: (1) give the start state — record from a known cold soak or pass θ₀ as an "
-        "input (PI mode, x0 = 1; testing then needs only the first measured temperature); (2) use a recurrent model "
+        "input (PI mode, *Start temperature as input*; testing then needs only the first measured temperature); (2) use a recurrent model "
         "that runs over the whole profile from the start (the state is carried, PI: whole profile in one pass); "
         "(3) make the window ≥ 3–5 τ of the slowest relevant path. The last temperature θ(t−h) solves it exactly "
         "but in closed loop the network feeds back its own errors, which can drift; train with noise or "
@@ -839,8 +853,9 @@ def _tab_train():
                 "into **mini-batches**. The **learning rate** sets the step size. Training stops when the "
                 "validation loss no longer improves (**early stopping**), which limits **overfitting**.")
     c = st.columns(2)
-    lr = 10 ** c[0].slider("Learning rate log₁₀ η", -3.0, 0.5, -1.0, step=0.1, key=f"{K}|lr")
-    it = int(c[1].slider("Iterations", 10, 300, 100, key=f"{K}|it"))
+    lr = 10 ** c[0].slider("Learning rate log₁₀ η", -3.0, 0.5, -1.0, step=0.1, key=f"{K}|lr",
+                           help=tip("Learning rate log₁₀ η"))
+    it = int(c[1].slider("Iterations", 10, 300, 100, key=f"{K}|it", help=tip("Iterations")))
     # quadratic loss of a linear model with two weights (unscaled feature → ill-conditioned)
     Hm = np.array([[1.0, 0.0], [0.0, 0.1]]) * 2
     w0, ws = np.array([2.0, 2.0]), np.zeros(2)
@@ -878,7 +893,7 @@ def _tab_train():
         ('W, seq', 'Window, output', 'input length; seq2point (one θ per window) or seq2seq', '≥ 3 τ_relevant'),
         ('loss', 'Loss function', 'MSE (smooth), MAE (robust to outliers)', 'MSE'),
     ], columns=['setup', 'name', 'meaning', 'typical']), hide_index=True,
-        column_config={'setup': st.column_config.TextColumn(help="Parameter name in Parameters › Mdl of the DL/PI "
+        column_config={'setup': st.column_config.TextColumn(help="Parameter name under Parameters of the DL/PI "
                                                                  "mode."),
                        'typical': st.column_config.TextColumn(help="Typical range for thermal data sets.")})
     cm.equations([
@@ -894,7 +909,10 @@ def _tab_train():
             ('m, v', 'running mean of gradient and squared gradient (m̂, v̂ bias-corrected)', '–'),
             ('β₁, β₂, ε', 'Adam constants (0.9, 0.999, 1e-8)', '–'), ('N', 'samples in a mini-batch', '–'),
             ('μ_x, σ_x', 'mean and standard deviation of an input', 'unit of x'),
-            ('λ_max, λ_min', 'largest/smallest curvature (eigenvalue of the Hessian) of the loss', '–')])
+            ('λ_max, λ_min', 'largest/smallest curvature (eigenvalue of the Hessian) of the loss', '–'),
+            ('L', 'loss function: mean squared error', 'K²'),
+            ('θ̂_n, θ_n', 'predicted and measured temperature rise', 'K'),
+            ('x', 'input feature before the scaling', '–')])
     cm.interpret([
         f"Here the learning rate η = {lr:.3g} is {'above' if div else 'below'} the stability limit "
         f"{2 / lam.max():.2f}. Adam adapts the step per weight and is therefore much less sensitive, but the same "
@@ -908,8 +926,7 @@ def _tab_train():
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Neural networks", "Dense, convolutional, recurrent, attention-based and physics-informed networks "
-                                    "on thermal examples — the building blocks of the DL and PI modes.")
+    cm.page_head("Neural networks", "How the networks of the DL and PI models learn a temperature.")
     cm.question("What does each network of the DL and PI modes do with a window of losses, and which one fits "
                 "which thermal task?")
     cm.section(1, "The networks at a glance", "All of them map a window of W samples × F input features (losses, "
@@ -921,8 +938,10 @@ def page():
                                                     "profile (sample time 1 s) and a two-term Foster network as "
                                                     "the true thermal model.")
     c = st.columns(2)
-    tau1 = cm.num(c[0], "Fast time constant τ₁ (s)", 5.0, 'nn|t1', min_value=1.0, max_value=50.0)
-    tau2 = cm.num(c[1], "Slow time constant τ₂ (s)", 60.0, 'nn|t2', min_value=10.0, max_value=300.0)
+    tau1 = cm.num(c[0], "Fast time constant τ₁ (s)", 5.0, 'nn|t1', min_value=1.0, max_value=50.0,
+                  help=tip("Fast time constant τ₁ (s)"))
+    tau2 = cm.num(c[1], "Slow time constant τ₂ (s)", 60.0, 'nn|t2', min_value=10.0, max_value=300.0,
+                  help=tip("Slow time constant τ₂ (s)"))
     Rf, tf = np.array([0.3, 0.5]), np.array([tau1, tau2])
     P = _profile()
     with st.expander("Loss profile and true temperature", icon=':material/show_chart:'):

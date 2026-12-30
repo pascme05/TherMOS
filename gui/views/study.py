@@ -38,6 +38,7 @@ from gui.core import forms, study as S
 from gui.core.style import table, show, line, fmt
 from gui.core import present
 from gui.views.tools import _common as cm
+from gui.core.terms import tip
 
 #######################################################################################################################
 # Settings
@@ -144,14 +145,14 @@ def page():
     c = st.columns([2.2, 3.6, 1.2, 1.9], vertical_alignment='bottom')
     modes = list(A.MODES)
     mode = c[0].selectbox("Operating mode", modes, format_func=lambda m: f"{m} · {A.MODES[m]['title']}",
-                          key=f"{K}|mode")
-    kind = c[1].segmented_control("Study", list(KINDS), format_func=KINDS.get, default='grid', key=f"{K}|kind") \
+                          key=f"{K}|mode", help=tip("Operating mode"))
+    kind = c[1].segmented_control("Study", list(KINDS), format_func=KINDS.get, default='grid', key=f"{K}|kind",
+                                  help=tip("Study")) \
         or 'grid'
     metric = c[2].selectbox("Objective", list(S.METRICS), key=f"{K}|metric",
-                            help="MAE, RMSE, MAX are minimised (K), FIT is maximised (%).")
+                            help=tip("Objective"))
     useVal = c[3].toggle("Use validation data", True, key=f"{K}|val",
-                         help="Recommended: the testing data stay unseen; check the best setting with a normal run "
-                              "of the mode afterwards.")
+                         help=tip("Use validation data"))
     base, note = S.study_cfg(cfg, mode, useVal)
     G = cfg[A.RUN_SECTION]
     st.caption(f"Config '{st.session_state.get('cfg_name', '')}' · data {G.get('datDim')}D · objective {metric} on "
@@ -167,7 +168,7 @@ def page():
             st.markdown("**Grid search** — every combination of the values is evaluated.")
             keys = st.multiselect("Parameters (1–3)", [k for k, _ in tun], max_selections=3,
                                   format_func=lambda k: _label(dict(tun)[k]), key=f"{K}|gk",
-                                  default=[k for k, _ in tun if k.endswith('.K')][0:1])
+                                  default=[k for k, _ in tun if k.endswith('.K')][0:1], help=tip("Parameters (1–3)"))
             specs = {}
             for k in keys:
                 p = dict(tun)[k]
@@ -175,8 +176,8 @@ def page():
                 dflt = (f"{max(int(cur) - 2, 1)}:{int(cur) + 3}" if p['type'] == 'int' else
                         f"{cur / 4:g}, {cur / 2:g}, {cur:g}, {2 * cur:g}" if cur else "0, 0.5, 1")
                 txt = st.text_input(f"Values of {_label(p)}", dflt, key=f"{K}|gv|{k}",
-                                    help="Comma list (1, 2, 4), integer range (1:8) or a:b:n (n values, log spaced "
-                                         "if b/a ≥ 10).")
+                                    help="List: 1, 2, 4. All whole numbers from 1 to 8: 1:8. Five values from 0.1 to "
+                                     "10: 0.1:10:5.")
                 try:
                     specs[k] = S.parse_values(txt, p['type'])
                 except ValueError:
@@ -188,15 +189,13 @@ def page():
             avail = S.optuna_available()
             c = st.columns([2, 1, 1])
             meth = c[0].segmented_control("Method", ['built-in', 'Optuna (TPE)'], default='built-in',
-                                          key=f"{K}|meth", help="Built-in: random search over half the budget, then "
-                                          "coordinate search around the best point. Optuna: tree-structured Parzen "
-                                          "estimator (pip install optuna).") or 'built-in'
+                                          key=f"{K}|meth", help=tip("Method")) or 'built-in'
             if meth.startswith('Optuna') and not avail:
                 c[0].warning("Optuna is not installed: pip install optuna", icon=':material/warning:')
-            budget = int(c[1].number_input("Budget (runs)", 2, 500, 12, key=f"{K}|budget"))
+            budget = int(c[1].number_input("Budget (runs)", 2, 500, 12, key=f"{K}|budget", help=tip("Budget (runs)")))
             keys = st.multiselect("Parameters (1–4)", [k for k, _ in tun], max_selections=4,
                                   format_func=lambda k: _label(dict(tun)[k]), key=f"{K}|ok",
-                                  default=[k for k, _ in tun if k.endswith('.K')][0:1])
+                                  default=[k for k, _ in tun if k.endswith('.K')][0:1], help=tip("Parameters (1–4)"))
             space = {}
             for k in keys:
                 p = dict(tun)[k]
@@ -205,12 +204,12 @@ def page():
                 cc[0].markdown(f"{_label(p)} · current {fmt(cur)}")
                 lo = cc[1].number_input("min", value=float(max(cur / 4, 1) if p['type'] == 'int' else cur / 10),
                                         key=f"{K}|lo|{k}", format='%g', label_visibility='collapsed',
-                                        help="lower bound")
+                                        help=tip("min"))
                 hi = cc[2].number_input("max", value=float(max(cur * 3, lo + 1) if p['type'] == 'int' else cur * 10),
                                         key=f"{K}|hi|{k}", format='%g', label_visibility='collapsed',
-                                        help="upper bound")
+                                        help=tip("max"))
                 log = cc[3].checkbox("log", value=p['type'] == 'float' and lo > 0, key=f"{K}|log|{k}",
-                                     help="Search on a logarithmic scale (learning rates, regularisation).")
+                                     help=tip("log"))
                 if hi <= lo:
                     st.warning(f"{_label(p)}: max must be larger than min.")
                 else:
@@ -220,11 +219,11 @@ def page():
             cand = list(G.get('inp') or [])
             st.markdown("**Forward feature selection** — start with no input, add the channel that improves the "
                         "objective most, repeat until no channel helps (as in setup/opti/opti_DL_Feat).")
-            cand = st.multiselect("Candidate input channels", cand, default=cand, key=f"{K}|cand")
+            cand = st.multiselect("Candidate input channels", cand, default=cand, key=f"{K}|cand",
+                                  help=tip("Candidate input channels"))
             budget = int(st.number_input("Budget (runs)", 1, 500, int(len(cand) * (len(cand) + 1) / 2) or 1,
                                          key=f"{K}|fbudget",
-                                         help=f"A complete selection needs up to {len(cand) * (len(cand) + 1) // 2} "
-                                              f"runs."))
+                                         help=tip("Budget (runs)")))
             if mode == 'PI':
                 st.info("The physics loss of the PI mode reads T_amb from feature 2 and I_s from feature 4; feature "
                         "selection changes these positions — use β = 0 or keep the order.", icon=':material/info:')

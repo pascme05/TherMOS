@@ -34,6 +34,7 @@ from plotly.subplots import make_subplots
 
 from gui.core.style import table, show, line, fmt, color, TEMP, INK2
 from gui.views.tools import _common as cm
+from gui.core.terms import tip
 from src.py.numeric.gaussLegendre import gaussLegendre
 from src.py.numeric.jacobianMesh import jacobianMesh
 
@@ -97,12 +98,18 @@ def quadrature():
     ], sym=[('φ_i', 'POD mode i', '–'), ('W_q', 'quadrature weight of point q (area / volume it represents)',
                                           'm², m³'),
             ('w_x,i', '1D Gauss–Legendre weight', 'm'), ('ρc, k', 'volumetric heat capacity, conductivity',
-                                                         'J/m³K, W/mK')])
+                                                         'J/m³K, W/mK'),
+            ('C_r, G_r, q_r', 'reduced capacitance, conductance and heat source', 'Ws/K, W/K, W'),
+            ('f, f_nodes', 'any field at the quadrature points and at the mesh nodes', '–'),
+            ('x_q', 'position of quadrature point q', 'm'),
+            ('R_q, M_g', 'interpolation matrices from the mesh to the points', '–'),
+            ('Ω', 'area or volume of the field', 'm², m³')])
     c = st.columns(4)
-    L = cm.num(c[0], "Length L (mm)", 30.0, 'numr|L', min_value=1.0)
-    n = cm.num(c[1], "Points n per axis", 8, 'numr|n', format='%d', min_value=2, max_value=60)
-    kind = c[2].selectbox("Mode shape", ['smooth (cosine modes)', 'localised hot spot'], key=f"{K}|kind")
-    ij = c[3].selectbox("Integral", ['C₁₂ = ∫φ₁φ₂', 'C₂₂ = ∫φ₂²', 'G₂₂ = ∫(φ₂′)²'], key=f"{K}|ij")
+    L = cm.num(c[0], "Length L (mm)", 30.0, 'numr|L', min_value=1.0, help=tip("Length L (mm)", "quad"))
+    n = cm.num(c[1], "Points n per axis", 8, 'numr|n', format='%d', min_value=2, max_value=60, help=tip("Points n per axis"))
+    kind = c[2].selectbox("Mode shape", ['smooth (cosine modes)', 'localised hot spot'], key=f"{K}|kind",
+                          help=tip("Mode shape"))
+    ij = c[3].selectbox("Integral", ['C₁₂ = ∫φ₁φ₂', 'C₂₂ = ∫φ₂²', 'G₂₂ = ∫(φ₂′)²'], key=f"{K}|ij", help=tip("Integral"))
     x, w = gaussLegendre(int(n), 0.0, L)
     xf = np.linspace(0, L, 20001)
 
@@ -165,10 +172,12 @@ def element_size():
                "The MATLAB version multiplied the integrands with the relative size of the FE elements around each "
                "quadrature point (jacobian2D/3D). It is not the Jacobian of a coordinate transformation.")
     c = st.columns(4)
-    N = cm.num(c[0], "FE nodes", 600, 'numr|N', format='%d', min_value=50, max_value=4000)
-    ref = cm.num(c[1], "Refinement at the chip (×)", 4.0, 'numr|ref', min_value=1.0, max_value=20.0)
-    th = cm.num(c[2], "Threshold th", 0.001, 'numr|th', min_value=0.0, max_value=0.5)
-    nq = cm.num(c[3], "Quadrature points per axis", 30, 'numr|nq', format='%d', min_value=5, max_value=80)
+    N = cm.num(c[0], "FE nodes", 600, 'numr|N', format='%d', min_value=50, max_value=4000, help=tip("FE nodes"))
+    ref = cm.num(c[1], "Refinement at the chip (×)", 4.0, 'numr|ref', min_value=1.0, max_value=20.0,
+                 help=tip("Refinement at the chip (×)"))
+    th = cm.num(c[2], "Threshold th", 0.001, 'numr|th', min_value=0.0, max_value=0.5, help=tip("Threshold th"))
+    nq = cm.num(c[3], "Quadrature points per axis", 30, 'numr|nq', format='%d', min_value=5, max_value=80,
+                help=tip("Quadrature points per axis"))
     rng = np.random.default_rng(1)
     n1 = int(N / (1 + ref * 0.25))
     p = np.vstack([rng.uniform(0, 1, (n1, 2)),
@@ -192,14 +201,17 @@ def element_size():
                           yaxis_title='y (mm)', yaxis=dict(scaleanchor='x'))
         show(fig, height=330, key=f"{K}|J", info="**J = element area / median element area.** Blue (J < 1) where "
              "the mesh is fine, red where it is coarse. Values within 1 ± th are set to one.")
-    st.latex(r"C_{r,ij}^{legacy} = \sum_q W_q\,J_q\,\rho c\,\varphi_i\varphi_j \quad\text{vs.}\quad "
+    st.latex(r"C_{r,ij}^{\text{MATLAB}} = \sum_q W_q\,J_q\,\rho c\,\varphi_i\varphi_j \quad\text{vs.}\quad "
              r"C_{r,ij} = \sum_q W_q\,\rho c\,\varphi_i\varphi_j")
+    cm.symbols([('C_r', "reduced capacitance matrix", 'Ws/K'), ('W_q', "weight (area) of quadrature point q", 'm²'),
+                ('J_q', "size of the mesh element at the point divided by the median size", '–'),
+                ('ρ, c', "density and specific heat capacity", 'kg/m³, J/(kg K)'), ('φ_i, φ_j', "POD modes", '–')])
     cm.interpret([
         f"J ranges from {fmt(np.min(J))} to {fmt(np.max(J))}: with J the integrals depend on how the FE program "
         f"meshed the part, not only on the physics — the refined chip region (where the heat is) gets a weight of "
         f"about {fmt(np.median(J[J < 1]) if np.any(J < 1) else 1)}, i.e. its heat capacity is under-counted.",
         "The quadrature weights W already account for the area of each point, so the corrected version uses J = 1 "
-        "(finding F-P8). J is only computed for legacy = 1 with protocol > 2 to reproduce the MATLAB results."])
+        "(finding F-P8). J is only used with the numerics *As in MATLAB* to reproduce the MATLAB results."])
 
 
 def calibration():
@@ -219,21 +231,26 @@ def calibration():
         ("Stability check", r"\max\,\Re\,\lambda(-C^{-1}G) < 0",
          "Otherwise the projected matrices are kept (WARN)."),
         ("SF network bounds", r"\ln p_0 - \ln b \;\le\; \ln p \;\le\; \ln p_0 + \ln b",
-         "Every R, C and coupling g in log space within a factor b (Mdl › sf › bnd) of its initial value; trust-region "
+         "Every R, C and coupling g in log space within a factor b (*Range of the fit*) of its initial value; trust-region "
          "least squares (TRF)."),
     ], sym=[('a, ȧ', 'modal coordinates and their time derivative', 'K, K/s'),
             ('q', 'projected heat generation', 'W'), ('C, G', 'reduced capacitance and conductance matrices',
                                                      'Ws/K, W/K'),
             ('Φ⁺_rcond', 'pseudo-inverse with truncated small singular values', '–'),
-            ('λ', 'weight of the prior', '–'), ('b', 'bound factor of the SF fit', '–')])
+            ('λ', 'weight of the prior', '–'), ('b', 'bound factor of the SF fit', '–'),
+            ('X, X_0', 'unknown matrices C and G in one array, start values from the material data', '–'),
+            ('Φ', 'all measured pairs (ȧ, a)', 'K/s, K'),
+            ('I', 'unit matrix', '–'),
+            ('p, p_0', 'one entry of C or G, its start value', '–')])
     c = st.columns(5)
-    exc = c[0].selectbox("Excitation", ['single step', 'random steps (PRBS)'], key=f"{K}|exc")
-    noise = cm.num(c[1], "Noise σ (% of a)", 0.1, 'numr|noise', min_value=0.0, max_value=20.0)
-    err0 = cm.num(c[2], "Error of C₀, G₀ (%)", 30.0, 'numr|err0', min_value=0.0, max_value=200.0)
+    exc = c[0].selectbox("Excitation", ['single step', 'random steps (PRBS)'], key=f"{K}|exc", help=tip("Excitation"))
+    noise = cm.num(c[1], "Noise σ (% of a)", 0.1, 'numr|noise', min_value=0.0, max_value=20.0, help=tip("Noise σ (% of a)"))
+    err0 = cm.num(c[2], "Error of C₀, G₀ (%)", 30.0, 'numr|err0', min_value=0.0, max_value=200.0,
+                  help=tip("Error of C₀, G₀ (%)"))
     rc = c[3].select_slider("rcond (protocol 5)", [1e-8, 1e-6, 1e-4, 1e-3, 1e-2, 1e-1], value=1e-3, key=f"{K}|rc",
-                            format_func=lambda v: f"{v:g}")
+                            format_func=lambda v: f"{v:g}", help=tip("rcond (protocol 5)"))
     lam = c[4].select_slider("λ (protocol 6)", [1e-6, 1e-4, 1e-3, 1e-2, 1, 100], value=1e-3, key=f"{K}|lam",
-                             format_func=lambda v: f"{v:g}")
+                             format_func=lambda v: f"{v:g}", help=tip("λ (protocol 6)"))
     # Two-mode reference system
     Ct = np.diag([200.0, 20.0])
     Gt = np.array([[2.0, -0.4], [-0.4, 4.0]])
@@ -296,4 +313,4 @@ def calibration():
         f"matrices, small λ follows the data and the noise. A very small rcond in protocol 5 fits the noise in the "
         f"unidentifiable directions (unstable or ill-conditioned C); the stability check then falls back to C₀, G₀.",
         "The SF network fit uses hard bounds instead: every resistance, capacitance and coupling may move by a factor "
-        "b = Mdl › sf › bnd from its start value; couplings that end at the lower bound are reported as not needed."])
+        "b (*Range of the fit*) from its start value; couplings that end at the lower bound are reported as not needed."])

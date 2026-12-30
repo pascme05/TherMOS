@@ -29,6 +29,8 @@ div[data-testid="stTextInputRootElement"],div[data-testid="stNumberInputContaine
 .gt b{display:block;font-size:1rem;font-weight:650;line-height:1.35;}
 .gt span{display:block;font-size:0.9rem;color:#55565f;line-height:1.4;}
 .ln{border-top:1px solid var(--edge);margin:0.1rem 0;}
+[data-testid="stLayoutWrapper"]:has(> [class*="st-key-bxh-"]) + [data-testid="stElementContainer"]:has(.ln){display:none;}
+[data-testid="stElementContainer"]:has(.bt) + [data-testid="stElementContainer"]:has(.ln){display:none;}
 .nx{display:flex;gap:0.7rem;padding:0.5rem 0;line-height:1.5;}
 .nx + .nx{border-top:1px solid #edf0f4;}
 .nx p{margin:0;}
@@ -125,6 +127,13 @@ div[class*="st-key-panel-"] div[data-testid="stHorizontalBlock"]{align-items:fle
 @media (max-width:1150px){
 [data-testid="stMain"] [data-testid="stHorizontalBlock"],[data-testid="stBottom"] [data-testid="stHorizontalBlock"] {flex-wrap:wrap;}
 [data-testid="stMain"] [data-testid="stColumn"]{min-width:min(100%,280px);}
+[data-testid="stMain"] [data-testid="stColumn"] [data-testid="stButtonGroup"] > div{flex-wrap:wrap;overflow:visible;}
+/* five key figures or more: two rows */
+[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(5)):has(> div[data-testid="stColumn"] [data-testid="stMetric"]){flex-wrap:wrap !important;}
+[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"]:nth-child(5)) > div[data-testid="stColumn"]:has([data-testid="stMetric"]){min-width:150px !important;flex:1 1 150px !important;}
+/* key figures beside buttons: the buttons move below */
+[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"] [data-testid="stMetric"]):has(> div[data-testid="stColumn"] [data-testid="stPopover"]){flex-wrap:wrap !important;}
+[data-testid="stMain"] div[data-testid="stHorizontalBlock"]:has(> div[data-testid="stColumn"] [data-testid="stPopover"]) > div[data-testid="stColumn"]:has([data-testid="stMetric"]){min-width:150px !important;flex:1 1 150px !important;}
 [data-testid="stMain"] [data-testid="stMetricValue"],[data-testid="stMain"] [data-testid="stMetricValue"] * {font-size:1.2rem;white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.3;}
 [data-testid="stMain"] [data-testid="stColumn"]:has([data-testid="stMetric"]), [data-testid="stMain"] [data-testid="stColumn"]:has(> div > div > [data-testid="stButton"]), [data-testid="stMain"] [data-testid="stColumn"]:has(> div > div > [data-testid="stPopover"]), [data-testid="stBottom"] [data-testid="stColumn"]{min-width:140px;}
 }
@@ -219,7 +228,7 @@ div[class*="st-key-nav"] details{border:none;background:transparent;}
 div[class*="st-key-nav"] summary{padding:0.25rem 0.1rem;font-weight:600;}
 section[data-testid="stSidebar"] div[data-testid="stVerticalBlock"]{gap:0.35rem;}
 /* rows of input fields line up at the bottom although their labels wrap */
-:is([class*="st-key-tbox-"],[class*="st-key-panel-"]) [data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"]):not(:has([data-testid="stPlotlyChart"],[data-testid="stDataFrame"],[data-testid="stHorizontalBlock"],[data-testid="stExpander"],svg[width="100%"],[data-testid="stImage"])){align-items:flex-end;}
+:is([class*="st-key-tbox-"],[class*="st-key-panel-"]) [data-testid="stHorizontalBlock"]:has([data-testid="stNumberInput"],[data-testid="stSelectbox"],[data-testid="stTextInput"]):not(:has([data-testid="stPlotlyChart"],[data-testid="stDataFrame"],[data-testid="stHorizontalBlock"],[data-testid="stExpander"],svg[width="100%"],[data-testid="stImage"])){align-items:flex-end;}
 /* start page: three tiles per row also in a small window */
 @media(max-width:1150px) and (min-width:900px){[data-testid="stMain"] [data-testid="stColumn"]:has([class*="st-key-qc-open"]){min-width:0;}
 }

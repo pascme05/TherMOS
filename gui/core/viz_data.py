@@ -28,6 +28,7 @@ from gui import adapter as A
 from gui.core import dataset
 from gui.core.style import show, line, fmt, table, color, SEQ, TEMP
 from gui.core.viz_thermos import _grid, heat
+from gui.core.terms import tip
 
 import numpy as np
 import pandas as pd
@@ -63,7 +64,8 @@ def _profile(df, G, key):
     used = {'train': G.get('trID') or [], 'validation': G.get('vlID') or [], 'test': G.get('teID') or []}
     lab = {i: f"{i}" + ''.join(f" · {k}" for k, v in used.items() if i in v) for i in ids}
     i = st.selectbox("Profile ID", ids, format_func=lab.get, key=f"{key}|id",
-                     index=ids.index((G.get('teID') or ids)[0]) if (G.get('teID') or ids)[0] in ids else 0)
+                     index=ids.index((G.get('teID') or ids)[0]) if (G.get('teID') or ids)[0] in ids else 0,
+                     help=tip("Profile ID"))
     return df[df['id'] == i], i
 
 
@@ -73,7 +75,8 @@ def view1d(cfg, key):
     files = _files(G)
     c1, c2 = st.columns(2)
     with c1:
-        name = st.selectbox("Data set", files, key=f"{key}|file", format_func=lambda n: n + _role(G, n, 'File'))
+        name = st.selectbox("Data set", files, key=f"{key}|file", format_func=lambda n: n + _role(G, n, 'File'),
+                            help=tip("Data set"))
     inf = dataset.info(name, fmt_)
     sheet = None
     with c2:
@@ -82,7 +85,7 @@ def view1d(cfg, key):
             first = ([G['teSheet']] if G.get('teSheet') else []) + list(G.get('trSheet') or [])
             first = [v for v in first if v in sheets]
             sheet = st.selectbox("Sheet", sheets, key=f"{key}|sheet", format_func=lambda n: n + _role(G, n, 'Sheet'),
-                                 index=sheets.index(first[0]) if first else 0)
+                                 index=sheets.index(first[0]) if first else 0, help=tip("Sheet"))
     df = dataset.table(name, fmt_, sheet)
     if sep == 3 or 'id' in df.columns:
         df, _ = _profile(df, G, key)
@@ -127,7 +130,7 @@ def view1d(cfg, key):
     show(fig, height=700 if dep else 560, key=f"{key}|ts", info="**Raw input data of the selected profile.** Top: "
          "model inputs (usually losses in W), middle: temperatures to be predicted (solid) and references (dotted)"
          + (f", bottom: the dependence variable(s) {dep} (Setup › Data › dep) — the selected Rth of the "
-            "Foster/Cauer model follow them (Parameters › rc/sf › dep)" if dep else "") + ". The model can only learn the "
+            "Foster/Cauer model follow them (*Resistance depends on operation*)" if dep else "") + ". The model can only learn the "
          "dynamics that are excited here: a single step identifies the time constants, a random load profile also "
          "the coupling between the inputs" + (", and only profiles with different x identify the dependence law"
                                               + (" (two variables: they must not change together)"
@@ -137,7 +140,7 @@ def view1d(cfg, key):
     st.caption(f"{len(t)} samples · {fmt(t[-1] if len(t) else 0)} s · sampling "
                + (f"{fmt(np.median(dt) if len(dt) else 0)} s (uniform)" if uni else
                   f"{fmt(np.min(dt[dt > 0]) if np.any(dt > 0) else 0)} … {fmt(np.max(dt))} s (non-uniform)")
-               + (" · native time grid kept for the models (Exp › gen › grid = 2)" if grid == 2 else
+               + (" · the models use the measured time points" if grid == 2 else
                   f" · resampled to Ts = {fmt(cfg['Exp']['gen']['Ts'])} s for the models"))
     for c in deps:
         x = df[c].to_numpy(dtype=float)
@@ -155,7 +158,8 @@ def view1d(cfg, key):
 def view_field(cfg, key):
     G = cfg[A.RUN_SECTION]
     files = _files(G)
-    name = st.selectbox("Data set", files, key=f"{key}|ffile", format_func=lambda n: n + _role(G, n, 'File'))
+    name = st.selectbox("Data set", files, key=f"{key}|ffile", format_func=lambda n: n + _role(G, n, 'File'),
+                        help=tip("Data set"))
     D = dataset.field(name)
     g = np.asarray(D['geo'], dtype=float)
     X, y = np.asarray(D['X'], dtype=float), np.asarray(D['y'], dtype=float)
@@ -190,7 +194,7 @@ def view_field(cfg, key):
                      info="**Material map.** Each colour region is one material; the POD Galerkin projection "
                           "(protocol 2/3) uses k and ρ·c_p from these maps.")
     with tab[1]:
-        it = st.slider("Time step", 0, len(y) - 1, len(y) - 1, key=f"{key}|fit")
+        it = st.slider("Time step", 0, len(y) - 1, len(y) - 1, key=f"{key}|fit", help=tip("Time step"))
         [F, x, yy] = _grid(np.vstack([X[it], y[it]]), D, z0)
         cols = st.columns(2)
         with cols[0]:
@@ -213,7 +217,8 @@ def view_field(cfg, key):
              "input (per metre depth for 2D data); T max is the hot spot, T mean the average of all nodes.")
     with tab[3]:
         from gui.core.field_explore import profiles, probes
-        it2 = st.slider("Time step of the profiles", 0, len(y) - 1, len(y) - 1, key=f"{key}|pit")
+        it2 = st.slider("Time step of the profiles", 0, len(y) - 1, len(y) - 1, key=f"{key}|pit",
+                        help=tip("Time step of the profiles"))
         [F, x, yy] = _grid(y[it2], D, z0)
         profiles([(f"T at t = {it2 * Ts:.0f} s", F[0] if F.ndim == 3 else F, False)], x, yy, f"{key}|prof")
         tt = t if len(t) == len(y) else np.arange(len(y)) * Ts

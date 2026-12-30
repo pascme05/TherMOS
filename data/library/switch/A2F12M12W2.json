@@ -1,0 +1,182 @@
+{
+  "kind": "switch",
+  "name": "A2F12M12W2",
+  "group": "SiC MOSFET",
+  "order": 23,
+  "quality": "datasheet",
+  "text": "1200 V / 75 A SiC MOSFET in the housing ACEPACK 2.",
+  "source": {
+    "Maker": "STMicroelectronics",
+    "Datasheet": "https://www.st.com/en/power-modules-and-ipm/a2f12m12w2-f1.html",
+    "From": "PyPowerSim, para/Swi/A2F12M12W2.json",
+    "Author": "Pascal Schirmer",
+    "Date": "2026-02-07",
+    "Licence": "MIT, copied into TherMOS by the author of PyPowerSim",
+    "Notes": "PyPowerSim gives 1200 V as the test voltage of the energies. The data sheet DS13840 rev. 3 gives 800 V, which is used here."
+  },
+  "values": {
+    "type": {
+      "value": "MOSFET",
+      "unit": "",
+      "meaning": "Loss model: IGBT = threshold voltage and resistance, MOSFET = resistance, Diode = diode only.",
+      "source": "datasheet"
+    },
+    "package": {"value": "ACEPACK 2", "unit": "", "meaning": "Housing of the part.", "source": "datasheet"},
+    "V_rated": {"value": 1200, "unit": "V", "meaning": "Largest voltage that the switch can block.", "source": "datasheet"},
+    "I_rated": {"value": 75, "unit": "A", "meaning": "Largest continuous current.", "source": "datasheet"},
+    "T_max": {"value": 175, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "datasheet"},
+    "R25": {"value": 0.013, "unit": "Ω", "meaning": "On-resistance of the MOSFET at 25 °C.", "source": "datasheet"},
+    "kR": {
+      "value": 1.28,
+      "unit": "-",
+      "meaning": "Exponent of the on-resistance over temperature. Larger: more loss in a hot chip.",
+      "source": "calculated from the curves"
+    },
+    "VSD": {
+      "value": 2.9,
+      "unit": "V",
+      "meaning": "Voltage in reverse direction during the dead time.",
+      "source": "datasheet"
+    },
+    "t_dead": {"value": 2e-07, "unit": "s", "meaning": "Dead time for each switching event.", "source": "typical"},
+    "Eon": {
+      "value": 0.001488,
+      "unit": "J",
+      "meaning": "Turn-on energy at V_ref, I_ref and T_ref.",
+      "source": "calculated from the curves"
+    },
+    "Eoff": {
+      "value": 0.0003998,
+      "unit": "J",
+      "meaning": "Turn-off energy at V_ref, I_ref and T_ref.",
+      "source": "calculated from the curves"
+    },
+    "Erec": {
+      "value": 0.0003998,
+      "unit": "J",
+      "meaning": "Recovery energy of the diode at V_ref, I_ref and T_ref.",
+      "source": "calculated from the curves"
+    },
+    "V_ref": {
+      "value": 800,
+      "unit": "V",
+      "meaning": "Test voltage of the switching energies.",
+      "source": "datasheet ST DS13840 rev. 3"
+    },
+    "I_ref": {
+      "value": 75.0,
+      "unit": "A",
+      "meaning": "Test current of the switching energies.",
+      "source": "calculated from the curves"
+    },
+    "T_ref": {"value": 25.0, "unit": "°C", "meaning": "Temperature that belongs to the loss values.", "source": "datasheet"},
+    "Kv": {"value": 1.2, "unit": "-", "meaning": "Exponent of Eon and Eoff over the voltage.", "source": "typical"},
+    "Ki": {"value": 1.0, "unit": "-", "meaning": "Exponent of Eon and Eoff over the current.", "source": "typical"},
+    "Kv_rec": {"value": 1.0, "unit": "-", "meaning": "Exponent of Erec over the voltage.", "source": "typical"},
+    "Ki_rec": {"value": 0.5, "unit": "-", "meaning": "Exponent of Erec over the current.", "source": "typical"},
+    "TcE": {
+      "value": -0.000391,
+      "unit": "1/K",
+      "meaning": "Relative change of the switching energies for each kelvin.",
+      "source": "calculated from the curves"
+    },
+    "Rth_jh": {
+      "value": 0.72,
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the junction to the heat sink, for one switch.",
+      "source": "calculated: junction to case, without the interface"
+    },
+    "Z_T": {
+      "value": {"R": [0.72], "tau": [0.0072]},
+      "unit": "K/W, s",
+      "meaning": "Foster network of the transistor (or diode): resistances R and time constants tau.",
+      "source": "datasheet"
+    },
+    "Z_D": {
+      "value": {"R": [0.62], "tau": [0.0062]},
+      "unit": "K/W, s",
+      "meaning": "Foster network of the diode in the same housing: resistances R and time constants tau.",
+      "source": "datasheet"
+    },
+    "Z_to": {"value": "case", "unit": "", "meaning": "Where the Foster networks end: case or ambient.", "source": "datasheet"},
+    "R_ca": {"value": 1.5, "unit": "K/W", "meaning": "Thermal resistance from the case to the coolant.", "source": "estimate"},
+    "C_ca": {"value": 2, "unit": "Ws/K", "meaning": "Heat capacity that belongs to R_ca.", "source": "estimate"},
+    "Q_rr": {"value": 8.96e-07, "unit": "C", "meaning": "Recovery charge of the diode.", "source": "datasheet"},
+    "R_g": {"value": 5.6, "unit": "Ω", "meaning": "Gate resistor of the test.", "source": "datasheet"},
+    "V_g": {"value": 18.0, "unit": "V", "meaning": "Gate voltage of the test.", "source": "datasheet"},
+    "curve_on": {
+      "value": {
+        "I": [0.0, 1.0, 5.0, 10.0, 20.0, 50.0, 150.0],
+        "T": [25.0, 150.0],
+        "V": [[0, 0], [0.0125, 0.0197], [0.0625, 0.098], [0.125, 0.197], [0.25, 0.393], [0.65, 1], [2.08, 3.3]]
+      },
+      "unit": "A, °C, V",
+      "meaning": "Forward voltage V over the current I (rows) and the temperature T (columns).",
+      "source": "datasheet"
+    },
+    "curve_diode": {
+      "value": {
+        "I": [0.0, 1.0, 5.0, 10.0, 20.0, 50.0, 150.0],
+        "T": [25.0, 150.0],
+        "V": [[0, 0], [1.5, 1.5], [1.7, 1.7], [1.9, 1.9], [2.2, 2.2], [2.6, 2.6], [3.8, 3.8]]
+      },
+      "unit": "A, °C, V",
+      "meaning": "Diode voltage V over the current I (rows) and the temperature T (columns).",
+      "source": "datasheet"
+    },
+    "curve_Eon": {
+      "value": {
+        "I": [0.0, 1.0, 5.0, 10.0, 20.0, 50.0, 150.0],
+        "T": [25.0, 150.0],
+        "E": [
+          [0.00045, 0.0004],
+          [0.00045, 0.0004],
+          [0.00045, 0.0004],
+          [0.0005, 0.00045],
+          [0.0007, 0.0006],
+          [0.00115, 0.00108],
+          [0.0025, 0.0023]
+        ]
+      },
+      "unit": "A, °C, J",
+      "meaning": "Turn-on energy E over the current I (rows) and the temperature T (columns).",
+      "source": "datasheet"
+    },
+    "curve_Eoff": {
+      "value": {
+        "I": [0.0, 1.0, 5.0, 10.0, 20.0, 50.0, 150.0],
+        "T": [25.0, 150.0],
+        "E": [
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.0001755, 0.00018],
+          [0.0010725, 0.0011]
+        ]
+      },
+      "unit": "A, °C, J",
+      "meaning": "Turn-off energy E over the current I (rows) and the temperature T (columns).",
+      "source": "datasheet"
+    },
+    "curve_Erec": {
+      "value": {
+        "I": [0.0, 1.0, 5.0, 10.0, 20.0, 50.0, 150.0],
+        "T": [25.0, 150.0],
+        "E": [
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.000117, 0.00012],
+          [0.0001755, 0.00018],
+          [0.0010725, 0.0011]
+        ]
+      },
+      "unit": "A, °C, J",
+      "meaning": "Recovery energy E over the current I (rows) and the temperature T (columns).",
+      "source": "datasheet"
+    }
+  }
+}

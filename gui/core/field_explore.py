@@ -31,6 +31,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from gui.core.style import show, line, fmt, color, INK2, TEMP
+from gui.core.terms import tip
 
 
 #######################################################################################################################
@@ -52,8 +53,8 @@ def zslice(geo, key, z0=0.0, label="z plane (mm)"):
     if len(z) < 2:
         return float(z[0]) if len(z) else 0.0
     i = st.select_slider(label, options=list(range(len(z))), value=_near(z, z0), key=f"{key}|z",
-                         format_func=lambda k: f"{z[k] * 1e3:.3g}", help="Position of the x-y plane shown in the "
-                         "fields and profiles (3D data). Move it through the stack to see the heat flowing down.")
+                         format_func=lambda k: f"{z[k] * 1e3:.3g}", help="Height of the layer that the "
+                         "fields show. Move it to see how the heat flows down.")
     return float(z[i])
 
 
@@ -71,9 +72,9 @@ def profiles(fields, x, y, key, unit='°C', vlabel=('x (mm)', 'y (mm)'), info=No
     iy0, ix0 = np.unravel_index(int(np.nanargmax(F0)), F0.shape)
     c = st.columns([2, 2, 1])
     ix = c[0].select_slider(f"x₀ for T({vlabel[1].split()[0]}) ({vlabel[0].split()[1]})", list(range(len(x))),
-                            value=int(ix0), key=f"{key}|px", format_func=lambda k: f"{x[k] * 1e3:.3g}")
+                            value=int(ix0), key=f"{key}|px", format_func=lambda k: f"{x[k] * 1e3:.3g}", help=tip("x₀"))
     iy = c[1].select_slider(f"{vlabel[1].split()[0]}₀ for T(x) ({vlabel[1].split()[1]})", list(range(len(y))),
-                            value=int(iy0), key=f"{key}|py", format_func=lambda k: f"{y[k] * 1e3:.3g}")
+                            value=int(iy0), key=f"{key}|py", format_func=lambda k: f"{y[k] * 1e3:.3g}", help=tip("y₀"))
     if c[2].button("Hot spot", icon=':material/my_location:', key=f"{key}|phot", width='stretch',
                    help="Place the cross at the hottest point of the first field."):
         st.session_state[f"{key}|px"], st.session_state[f"{key}|py"] = int(ix0), int(iy0)
@@ -118,12 +119,11 @@ def probes(geo, series, t, key, z=None, mark=None, unit='°C'):
     opts = ["Hot spot (max over the run)", "Coolest node", "Mean of all nodes", "Point x/y"]
     c = st.columns([3, 1, 1])
     sel = c[0].multiselect("Probes", opts, default=opts[:1] + opts[2:3], key=f"{key}|pr",
-                           help="Hot spot / coolest node: node with the highest / lowest temperature of the first "
-                                "series over the whole run. Point: the node next to the given position.")
+                           help=tip("Probes"))
     px = c[1].number_input("x (mm)", 0.0, float(g[:, 0].max() * 1e3), float(g[np.argmax(Yhi), 0] * 1e3),
-                           key=f"{key}|prx", disabled="Point x/y" not in sel)
+                           key=f"{key}|prx", disabled="Point x/y" not in sel, help=tip("x (mm)", "probe"))
     py = c[2].number_input("y (mm)", 0.0, float(g[:, 1].max() * 1e3), float(g[np.argmax(Yhi), 1] * 1e3),
-                           key=f"{key}|pry", disabled="Point x/y" not in sel)
+                           key=f"{key}|pry", disabled="Point x/y" not in sel, help=tip("y (mm)", "probe"))
     idx = []
     for s in sel:
         if s.startswith("Hot"):

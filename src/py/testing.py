@@ -36,6 +36,7 @@ V1.0: 07.11.2026, Pascal Schirmer
 # ==============================================================================
 # Internal
 # ==============================================================================
+from src.py.model.compress import unpack
 from src.py.model.mdlReg import mdlReg
 
 # ==============================================================================
@@ -93,7 +94,7 @@ def testing(mdls, data, setup, para, path):
             name = pjoin(path['mdl'], 'mdl_' + m['tag'] + '_' + setup['name'])
             try:
                 if m['tag'] in ('dl', 'pi'):
-                    mdls[m['tag']] = torch.load(name + '.pt', weights_only=False)
+                    mdls[m['tag']] = unpack(torch.load(name + '.pt', weights_only=False))
                 else:
                     with open(name + '.pkl', 'rb') as f:
                         mdls[m['tag']] = pickle.load(f)

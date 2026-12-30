@@ -52,6 +52,7 @@ from gui.simple import start
 from gui.simple.topics import TOPICS, topic_of
 from gui.views import project, inputs, mode, results, docs, tutorials, study
 from gui.views.registry import PAGES
+from gui.core.terms import tip
 
 #######################################################################################################################
 # Page
@@ -97,7 +98,7 @@ def _config():
     c1, c2 = st.columns([3, 2], vertical_alignment='bottom')
     with c1:
         pick = st.selectbox("Saved configs", saved, index=saved.index(st.session_state.cfg_name)
-                            if st.session_state.cfg_name in saved else 0, key=forms.wk('sb|pick'))
+                            if st.session_state.cfg_name in saved else 0, key=forms.wk('sb|pick'), help=tip("Saved configs"))
     with c2:
         if st.button("Load", icon=':material/folder_open:', width='stretch', disabled=not saved):
             forms.set_config(conf.read_config(pick), pick)
@@ -105,7 +106,7 @@ def _config():
             st.rerun()
     c1, c2 = st.columns([3, 2], vertical_alignment='bottom')
     with c1:
-        name = st.text_input("Save as", value=st.session_state.cfg_name, key=forms.wk('sb|name'))
+        name = st.text_input("Save as", value=st.session_state.cfg_name, key=forms.wk('sb|name'), help=tip("Save as"))
     with c2:
         if st.button("Save", icon=':material/save:', width='stretch', type='primary'):
             f = conf.save_config(st.session_state.cfg, name)
@@ -115,7 +116,8 @@ def _config():
     st.download_button("Download JSON", conf.to_json(st.session_state.cfg),
                        file_name=f"{st.session_state.cfg_name}.json", mime='application/json',
                        icon=':material/download:', width='stretch')
-    _import(st.file_uploader("Import config (.json or .xlsx)", type=['json', 'xlsx'], key='sb|up'))
+    _import(st.file_uploader("Import config (.json or .xlsx)", type=['json', 'xlsx'], key='sb|up',
+                             help=tip("Import config (.json or .xlsx)")))
     if st.button("Reset all to defaults", icon=':material/restart_alt:', type='tertiary'):
         forms.set_config(conf.default_config(), 'default')
         st.rerun()
@@ -153,7 +155,7 @@ def _sidebar(P, cur):
         with st.container(key='nav', gap=None):
             if ex:
                 _head("Project")
-                _links([P['home'], P['data'], P['results']])
+                _links([P[k] for k in ('home', 'data', 'tools-library', 'results') if k in P])
                 _head("Operating modes")
                 _links([P[m] for m in A.MODES] + [P['study']])
             else:
@@ -161,8 +163,8 @@ def _sidebar(P, cur):
                 _head("Questions")
                 _links([P[t] for t in TOPICS])
                 _head("Files")
-                _links([P['data'], P['results']])
-            for title, group in (('Theory & Tools' if ex else 'Tools', [P[u] for u in A.TOOLS if u in P]),
+                _links([P[k] for k in ('data', 'tools-library', 'results') if k in P])
+            for title, group in (('Theory & Tools' if ex else 'Tools', [P[u] for u in A.TOOLS if u in P and u != 'tools-library']),
                                  ('Help', [P[k] for k in ('tutorials', 'docs') if k in P])):
                 with st.expander(title, expanded=any(p.url_path == cur.url_path for p in group)):
                     _links(group)
@@ -224,7 +226,12 @@ def _other(P, cur):
         ss[f"goto|{t}"] = {'Results': 'Results', 'Parameters': 'Inputs', 'Inputs': 'Inputs',
                            'Run': 'Inputs'}.get(ss.get(f"view|{m}"), 'Concept')
         return P[t]
-    return P['home'] if cur.url_path == P['study'].url_path else None
+    if cur.url_path != P['study'].url_path:
+        return None
+    if ss.get('_opened'):                                                     # the switch was set to Simple on this page
+        return P['home']
+    ss['expert'] = True                                                       # opened by its address: only in Expert
+    st.rerun()
 
 
 P = _pages()
@@ -232,6 +239,7 @@ PAGES.clear()
 PAGES.update(P)
 cur = st.navigation(list(P.values()), position='hidden')
 to = _other(P, cur)
+st.session_state['_opened'] = True
 if to is not None:
     st.switch_page(to)
 _sidebar(P, cur)

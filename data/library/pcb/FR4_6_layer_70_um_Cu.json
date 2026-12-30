@@ -1,0 +1,29 @@
+{
+  "kind": "pcb",
+  "name": "FR4 6-layer, 70 µm Cu",
+  "group": "FR4",
+  "order": 6,
+  "quality": "typical",
+  "text": "6 copper layers, 1.6 mm thick.",
+  "source": {"From": "Typical design"},
+  "values": {
+    "layers": {
+      "value": [
+        {"layer": "L1 signal (top)", "mat": "Cu", "t": 0.07, "cov": 40.0},
+        {"layer": "prepreg", "mat": "FR4", "t": 0.18, "cov": 100.0},
+        {"layer": "L2 plane (GND)", "mat": "Cu", "t": 0.07, "cov": 90.0},
+        {"layer": "core", "mat": "FR4", "t": 0.308, "cov": 100.0},
+        {"layer": "L3 signal", "mat": "Cu", "t": 0.07, "cov": 40.0},
+        {"layer": "prepreg", "mat": "FR4", "t": 0.205, "cov": 100.0},
+        {"layer": "L4 signal", "mat": "Cu", "t": 0.07, "cov": 40.0},
+        {"layer": "core", "mat": "FR4", "t": 0.308, "cov": 100.0},
+        {"layer": "L5 plane (PWR)", "mat": "Cu", "t": 0.07, "cov": 90.0},
+        {"layer": "prepreg", "mat": "FR4", "t": 0.18, "cov": 100.0},
+        {"layer": "L6 signal (bottom)", "mat": "Cu", "t": 0.07, "cov": 40.0}
+      ],
+      "unit": "mm, %",
+      "meaning": "Layers from top to bottom: material mat, thickness t, copper coverage cov.",
+      "source": "typical design"
+    }
+  }
+}

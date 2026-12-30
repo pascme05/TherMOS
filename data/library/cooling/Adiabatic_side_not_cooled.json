@@ -1,0 +1,17 @@
+{
+  "kind": "cooling",
+  "name": "Adiabatic (side not cooled)",
+  "group": "Heat transfer",
+  "order": 1,
+  "quality": "typical",
+  "text": "No heat leaves this side.",
+  "source": {"From": "Literature", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "h": {
+      "value": 0.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the cooled surface. Larger: colder part.",
+      "source": "literature"
+    }
+  }
+}

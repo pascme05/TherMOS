@@ -31,6 +31,7 @@ import streamlit as st
 from gui.core.style import table, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import sketch
+from gui.core.terms import tip
 from src.py.tools.toolData import MATERIALS
 
 #######################################################################################################################
@@ -90,8 +91,7 @@ def theta(C, G, b, P, h, n, th):
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Numerics", "Spatial discretisation and time integration of the heat equation — why implicit "
-                             "solvers are used and how fine the grid has to be.")
+    cm.page_head("Numerics", "How fine the grid and the time step must be.")
     cm.question("Which time step can I use, which integration method is accurate enough, and how many nodes does a "
                 "thermal model need?")
 
@@ -99,11 +99,11 @@ def page():
                                "(cross-section 1 cm²).", divider=False)
     c = st.columns(5)
     mat = c[0].selectbox("Material", ['Cu', 'Al alloy (6063)', 'Si', 'AlN', 'Al2O3 (96 %)', 'FR4 (in-plane)'],
-                         key=f"{K}|mat")
-    L = cm.num(c[1], "Length L (mm)", 20.0, 'num|L', min_value=1.0) * 1e-3
-    h = cm.num(c[2], "h at x = L (W/m²K)", 5000.0, 'num|h', min_value=1.0)
-    P = cm.num(c[3], "Power P (W)", 10.0, 'num|P', min_value=0.0)
-    N = cm.num(c[4], "Nodes N", 21, 'num|N', format='%d', min_value=3, max_value=201)
+                         key=f"{K}|mat", help=tip("Material"))
+    L = cm.num(c[1], "Length L (mm)", 20.0, 'num|L', min_value=1.0, help=tip("Length L (mm)", "rod")) * 1e-3
+    h = cm.num(c[2], "h at x = L (W/m²K)", 5000.0, 'num|h', min_value=1.0, help=tip("h at x = L (W/m²K)", "rod"))
+    P = cm.num(c[3], "Power P (W)", 10.0, 'num|P', min_value=0.0, help=tip("Power P (W)", "rod"))
+    N = cm.num(c[4], "Nodes N", 21, 'num|N', format='%d', min_value=3, max_value=201, help=tip("Nodes N"))
     k, rho, cp = MATERIALS[mat][0:3]
     sketch.show(sketch.rod(N, L * 1e3, mat, h, P), "The heat equation ρc·∂T/∂t = k·∂²T/∂x² is discretised "
                 "with finite volumes: every node i owns the volume around it (shaded half volumes at the ends), which "
@@ -118,7 +118,7 @@ def page():
                                       "exact modal solution.")
     c = st.columns([2, 1])
     f = c[0].select_slider("Time step h / h_crit (explicit Euler)", [0.25, 0.5, 0.9, 0.99, 1.01, 1.2, 2, 5, 20, 100],
-                           value=0.9, key=f"{K}|f", help="h_crit = 2/λ_max is the stability limit of explicit Euler.")
+                           value=0.9, key=f"{K}|f", help=tip("Time step h / h_crit (explicit Euler)"))
     hstep = f * hCrit
     n = int(min(np.ceil(tEnd / hstep), 4000))
     t = np.arange(n + 1) * hstep
@@ -131,8 +131,8 @@ def page():
         rows.append({'method': name, 'θ': th, 'stable': 'yes' if np.isfinite(e) else 'no (diverges)',
                      'max error at x = 0 (K)': e, 'error (% of rise)': 100 * e / max(ref[-1, 0], 1e-12)})
         figs.append(line(t, y[:, 0], name, i, dash='dot'))
-    c[1].metric("h_crit = 2/λ_max", f"{fmt(hCrit)} s")
-    c[1].metric("Steps to steady state", f"{n}", f"h = {fmt(hstep)} s", delta_color='off')
+    c[1].metric("h_crit = 2/λ_max", f"{fmt(hCrit)} s", help=tip("h_crit = 2/λ_max"))
+    c[1].metric("Steps to steady state", f"{n}", f"h = {fmt(hstep)} s", delta_color='off', help=tip("Steps to steady state"))
     fig = go.Figure(figs)
     fig.update_layout(xaxis_title='t (s)', yaxis_title='θ(x = 0) (K)',
                       yaxis_range=[-0.1 * ref.max(), 1.3 * ref.max()])
@@ -174,7 +174,11 @@ def page():
     ], sym=[('θ', 'temperature rise at the nodes', 'K'), ('C, G', 'capacitance vector, conductance matrix',
                                                           'Ws/K, W/K'),
             ('h', 'time step', 's'), ('λ', 'eigenvalues of C⁻¹G (1/time constants)', '1/s'),
-            ('ϑ', 'implicitness of the θ-method', '–'), ('Δx', 'node distance', 'm')])
+            ('ϑ', 'implicitness of the θ-method', '–'), ('Δx', 'node distance', 'm'),
+            ('b, P', 'input vector, losses', '–, W'),
+            ('ρ, c, k', 'density, specific heat capacity, conductivity', 'kg/m³, J/(kg K), W/(m K)'),
+            ('e', 'error in time or in space', 'K'),
+            ('𝒪(hⁿ)', 'order: the error falls with the power n of the step', '–')])
     cm.refs(['Incropera2007'])
     ok = [r['method'] for r in rows if r['stable'] == 'yes']
     cm.interpret([

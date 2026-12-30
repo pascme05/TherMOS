@@ -1,0 +1,17 @@
+{
+  "kind": "cooling",
+  "name": "none (cooling directly on the board)",
+  "group": "Layers below a board",
+  "order": 8,
+  "quality": "typical",
+  "text": "The cooling acts directly on the board.",
+  "source": {"From": "Typical design", "Literature": "Incropera 2007; Wintrich 2015"},
+  "values": {
+    "layers": {
+      "value": [],
+      "unit": "mm",
+      "meaning": "Layers below the board from top to bottom: material mat and thickness t.",
+      "source": "typical design"
+    }
+  }
+}

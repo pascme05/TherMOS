@@ -24,6 +24,7 @@ the numeric columns over the first column). Add dedicated charts per operating m
 #######################################################################################################################
 from gui.core import files
 from gui.core.style import show, line, downsample, table
+from gui.core.terms import tip
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -52,7 +53,7 @@ def sheet(df, key):
     num = [c for c in df.columns[1:] if pd.api.types.is_numeric_dtype(df[c])]
     x = df.columns[0]
     if num and len(df) > 5 and pd.api.types.is_numeric_dtype(df[x]):
-        pick = st.multiselect("Columns", num, default=num[:min(4, len(num))], key=f"{key}|cols")
+        pick = st.multiselect("Columns", num, default=num[:min(4, len(num))], key=f"{key}|cols", help=tip("Columns"))
         if pick:
             s = downsample(len(df))
             fig = go.Figure([line(df[x].iloc[::s], df[c].iloc[::s], str(c), i) for i, c in enumerate(pick)])

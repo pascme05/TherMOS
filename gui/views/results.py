@@ -27,6 +27,7 @@ from gui.core import files, forms, present
 from gui.core import viz_results as vr
 from gui.core.config import MODE_TITLES, to_json
 from gui.core.style import table
+from gui.core.terms import tip
 
 import os
 import time
@@ -49,7 +50,8 @@ def page():
     cur = os.path.basename(A.results_root(forms.cfg()))
     with present.box("Stored runs", f"Folder {A.RESULTS_DIR}/ of the toolkit.", 'folder_data'):
         proj = projects[0] if projects == [''] else \
-            st.selectbox("Project", projects, index=projects.index(cur) if cur in projects else 0, key='rb|proj')
+            st.selectbox("Project", projects, index=projects.index(cur) if cur in projects else 0, key='rb|proj',
+                         help=tip("Project"))
         runs = files.list_runs(proj)
         if not runs:
             st.info("No results folders in this project.")

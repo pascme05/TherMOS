@@ -23,9 +23,10 @@ Documentation page: renders docs/GUI.md (one tab per chapter) and a searchable r
 from gui import adapter as A
 from gui.core import forms
 from gui.core.config import ROOT
-from gui.core.help import HELP, BASIC, key as help_key
+from gui.core.help import BASIC, key as help_key
 from gui.core import present
 from gui.core.style import table
+from gui.core.terms import tip
 
 import os
 import re
@@ -51,16 +52,16 @@ def page():
     for tab, c in zip(tabs, chapters):
         with tab, present.panel(c.split('\n', 1)[0].strip(), "Chapter of the user guide.", 'menu_book'):
             st.markdown(c.split('\n', 1)[1] if '\n' in c else '')
-    with tabs[-1], present.panel("Parameter reference", "Every parameter with its options and meaning.", 'manage_search'):
-        q = st.text_input("Search", placeholder="name, variable or text", key='doc|q')
+    with tabs[-1], present.panel("Parameter reference", "Every setting with its meaning. The numbers after the options stand in the setup file.", 'manage_search'):
+        q = st.text_input("Search", placeholder="name, variable or text", key='doc|q', help=tip("Search"))
         rows = []
         for sec, ps in forms.schema().items():
             for p in ps:
                 k = help_key(sec, p)
                 rows.append({'key': k, 'name': p['name'], 'unit': '%' if p['percent'] else (p['unit'] or ''),
                              'level': 'basic' if not BASIC or k in BASIC else 'expert',
-                             'options': '; '.join(f"{a}) {b}" for a, b in p['options'].items()) if p['options']
-                             else '', 'help': HELP.get(k) or p['desc'] or ''})
+                             'options': '; '.join(f"{b} = {a}" for a, b in p['options'].items()) if p['options']
+                             else '', 'help': p['desc'] or ''})
         df = pd.DataFrame(rows)
         if q:
             df = df[df.apply(lambda r: q.lower() in ' '.join(map(str, r.values)).lower(), axis=1)]

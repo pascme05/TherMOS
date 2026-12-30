@@ -34,6 +34,7 @@ import streamlit as st
 from gui.core.style import table, SERIES, STATUS, INK, INK2, MUTED, SEQ, show, line, fmt, _rgba
 from gui.views.tools import _common as cm
 from gui.views.tools import pkg_art
+from gui.core.terms import tip
 from src.py.tools import handCalc as hc
 from src.py.tools import thermStack as ts
 from src.py.tools import toolData as td
@@ -168,8 +169,7 @@ def _side_ui(key, pk_name, which, chip, inner, outer, h, label):
     mode = st.radio("Inside model", ['foster', 'layers'], horizontal=True, key=f"{key}|mode",
                     format_func={'foster': "Datasheet Foster network Z_th,jc",
                                  'layers': "Layers inside the package (chip, attach, leadframe / substrate)"}.get,
-                    help="Datasheets give Z_th,jc as a Foster network (R_i, τ_i) from the junction to the case (the "
-                         "cooling area). If it is not available, build the inside from its layers.",
+                    help=tip("Inside model"),
                     label_visibility='collapsed')
     Rf, tf, A0 = _typical_foster(pk_name, which)
     if mode == 'foster':
@@ -185,9 +185,7 @@ def _side_ui(key, pk_name, which, chip, inner, outer, h, label):
         fd = fd[(fd['R_i [K/W]'] > 0) & (fd['τ_i [s]'] > 0)]
         with c2:
             A_case = cm.num(st, "Cooling area of the case A_case [mm²]", A0, f"{key}|Ac", min_value=0.01,
-                            help="Area through which the heat leaves the package (exposed pad, tab or baseplate "
-                                 "under the chip). The outside layers start with this footprint; the default is the "
-                                 "heated area at the case of the preset.")
+                            help=tip("Cooling area of the case A_case [mm²]"))
             st.caption(f"R_th,jc = Σ R_i = **{fd['R_i [K/W]'].sum():.3g} K/W**. Prefilled with the typical Z_th,jc of "
                        f"the preset (derived from its inside layers) — replace it with the datasheet values.")
         if fd.empty:
@@ -198,11 +196,10 @@ def _side_ui(key, pk_name, which, chip, inner, outer, h, label):
         c = st.columns(3)
         mats = list(td.MATERIALS)
         cmat = c[0].selectbox("Chip material", mats, index=mats.index(chip['material']), key=f"{key}|cm",
-                              help="Semiconductor of the heat source (GaN-on-Si: Si substrate).")
-        ct = cm.num(c[1], "Chip thickness [mm]", chip['t'], f"{key}|ct", min_value=1e-4)
+                              help=tip("Chip material"))
+        ct = cm.num(c[1], "Chip thickness [mm]", chip['t'], f"{key}|ct", min_value=1e-4, help=tip("Chip thickness [mm]"))
         cA = cm.num(c[2], "Active chip area A_chip [mm²]", chip['A'], f"{key}|cA", min_value=0.01,
-                    help="Heat source area (active area of the die, datasheet or die size); the heat is generated "
-                         "on its top surface (junction).")
+                    help=tip("Active chip area A_chip [mm²]"))
         inner_l = _editor(inner, f"{key}|in")
         inn = {'mode': 'layers', 'chip': {'material': cmat, 't': ct, 'A': cA}, 'layers': inner_l}
         A_case = None
@@ -214,18 +211,16 @@ def _side_ui(key, pk_name, which, chip, inner, outer, h, label):
     outer_l = _editor(outer, f"{key}|out")
     c = st.columns([2.2, 1.3, 1.3])
     cool = c[0].selectbox("Cooling of the last layer", list(td.COOLING), key=f"{key}|cool",
-                          help="Heat transfer coefficient on the outer face of the last outside layer (with fins / "
-                               "pin-fins as an effective value). Typical: " + "; ".join(
-                              f"{k} {v}" for k, v in td.COOLING_RANGE.items()))
+                          help="Heat transfer to the coolant at the last layer. The value includes the effect of "
+                               "fins.\n\n" + "\n".join(f"- {k}: {v}" for k, v in td.COOLING_RANGE.items()))
     h0 = h if td.COOLING[cool] is None else td.COOLING[cool]
     use_rsa = c[2].toggle("Given cooler R_th", value=False, key=f"{key}|rsa_on",
-                          help="Use the thermal resistance of the heat sink / cold plate from its datasheet "
-                               "(surface → coolant) instead of h on the area of the last layer.")
+                          help=tip("Given cooler R_th"))
     if use_rsa:
-        R_sa = cm.num(c[1], "R_th,sa [K/W]", 0.5, f"{key}|rsa", min_value=1e-6)
+        R_sa = cm.num(c[1], "R_th,sa [K/W]", 0.5, f"{key}|rsa", min_value=1e-6, help=tip("R_th,sa [K/W]"))
         hh = 0.0
     else:
-        hh = cm.num(c[1], "h [W/m²K]", h0, f"{key}|{cool}|h", min_value=0.0)
+        hh = cm.num(c[1], "h [W/m²K]", h0, f"{key}|{cool}|h", min_value=0.0, help=tip("h [W/m²K]"))
         R_sa = None
     spec = {'inner': inn, 'outer': outer_l, 'h': hh, 'R_sa': R_sa}
     if A_case is not None:
@@ -306,13 +301,12 @@ def stack_designer():
     cm.section(1, "Package and operating point")
     c1, c2 = st.columns([3, 2])
     with c1:
-        pk_name = st.selectbox("Package / module", list(td.PACKAGES), key=f"{K}|pk")
+        pk_name = st.selectbox("Package / module", list(td.PACKAGES), key=f"{K}|pk", help=tip("Package / module"))
         pk = td.PACKAGES[pk_name]
         st.caption(pk['note'])
         c = st.columns(2)
-        P = cm.num(c[0], "Power loss P [W]", 50.0, "th|P", min_value=0.0, help="Losses of the chip (Power losses › "
-                                                                               "Loss calculator gives them).")
-        Tc = cm.num(c[1], "Coolant / ambient [°C]", 40.0, "th|Tc", help="Reference temperature of all paths.")
+        P = cm.num(c[0], "Power loss P [W]", 50.0, "th|P", min_value=0.0, help=tip("Power loss P [W]"))
+        Tc = cm.num(c[1], "Coolant / ambient [°C]", 40.0, "th|Tc", help=tip("Coolant / ambient [°C]"))
     with c2:
         st.markdown(pkg_art.svg(pk['kind']), unsafe_allow_html=True)
 
@@ -325,7 +319,7 @@ def stack_designer():
     bd_name = 'Keep the board of the package preset'
     if has_board:
         bd_name = st.selectbox("Board technology", list(td.BOARDS), key=f"{K}|bd",
-                               help="Replaces the board layers of the outside stack.")
+                               help=tip("Board technology"))
     outer = _with_board(pk['outer'], td.BOARDS[bd_name])
     with cm.group():
         main = _side_ui(f"{K}|{pk_name}|{bd_name}|m", pk_name, 'main', pk['chip'], pk['inner'], outer, pk['h'],
@@ -339,12 +333,11 @@ def stack_designer():
     xd = dict(EXTRA_DEF, **pk.get('extra', {}))
     c = st.columns(3)
     dsc = c[0].toggle("Double-side cooling", value='second' in pk, key=f"{K}|{pk_name}|dsc",
-                      help="Adds a second cooled side above the chip (inside + outside + cooling).")
+                      help=tip("Double-side cooling"))
     top_on = c[1].toggle("Path through the plastic housing", value=False, key=f"{K}|{pk_name}|top",
-                         help="R_th,j-top of the datasheet (junction → top of the mold) and the convection of the "
-                              "housing surface.")
+                         help=tip("Path through the plastic housing"))
     pin_on = c[2].toggle("Path through the pins / board", value=False, key=f"{K}|{pk_name}|pin",
-                         help="R_th,j-pins (junction → solder point of the leads) and the board to the ambient.")
+                         help=tip("Path through the pins / board"))
     second, extra = None, []
     if dsc:
         sec = pk.get('second') or {'inner': pk['inner'], 'outer': pk['outer'], 'h': pk['h']}
@@ -356,31 +349,28 @@ def stack_designer():
             c = st.columns(5)
             if top_on:
                 Rjt = cm.num(c[0], "R_th,j-top [K/W]", xd['R_jtop'], f"th|{pk_name}|rjt", min_value=1e-6,
-                             help="Junction → top surface of the plastic housing (datasheet Ψ_jt / R_th,j-top; "
-                                  "the default is an estimate).")
-                At = cm.num(c[1], "Top area [mm²]", xd['A_top'], f"th|{pk_name}|at", min_value=0.01)
+                             help=tip("R_th,j-top [K/W]"))
+                At = cm.num(c[1], "Top area [mm²]", xd['A_top'], f"th|{pk_name}|at", min_value=0.01,
+                            help=tip("Top area [mm²]"))
                 ht = cm.num(c[2], "h top [W/m²K]", xd['h_top'], f"th|{pk_name}|ht", min_value=1e-3,
-                            help="Natural convection 5–25, forced air 25–250.")
+                            help=tip("h top [W/m²K]"))
                 extra.append({'name': 'housing (top)', 'R': Rjt + 1 / (ht * At * 1e-6)})
             if pin_on:
                 Rjp = cm.num(c[3], "R_th,j-pins [K/W]", xd['R_jpins'], f"th|{pk_name}|rjp", min_value=1e-6,
-                             help="Junction → solder point of the pins (datasheet R_th,j-sp; the default is an "
-                                  "estimate).")
+                             help=tip("R_th,j-pins [K/W]"))
                 Rpa = cm.num(c[4], "R_th pins → ambient [K/W]", xd['R_pins_amb'], f"th|{pk_name}|rpa",
-                             min_value=1e-6, help="Board copper and its convection from the solder points.")
+                             min_value=1e-6, help=tip("R_th pins → ambient [K/W]"))
                 extra.append({'name': 'pins / board', 'R': Rjp + Rpa})
     spread, lee, Nf = 'angle', True, 5
     if ex:
         c = st.columns([2, 2, 1])
         spread = c[0].radio("Heat spreading in the layers", ['angle', 'ratio'], horizontal=True, key=f"{K}|sp",
                             format_func={'angle': 'fixed angle (column)', 'ratio': 'conductivity ratio'}.get,
-                            help="fixed angle: θ from the column 'angle [°]' (45° rule). conductivity ratio: θ = "
-                                 "arctan(k_i / k_i+1), 10–80°.")
+                            help=tip("Heat spreading in the layers"))
         lee = c[1].toggle("Lee spreading in the cooled plate", value=True, key=f"{K}|lee",
-                          help="The last outside layer is a plate cooled by h: its spreading resistance follows Lee "
-                               "et al. (1995) on the full plate area.")
+                          help=tip("Lee spreading in the cooled plate"))
         Nf = int(cm.num(c[2], "Foster terms", 5, "th|N", min_value=1, max_value=8, format='%d',
-                        help="Terms of the exported Foster network (the model workbook holds up to 5)."))
+                        help=tip("Foster terms")))
     cm.hidden(0 if ex else 3, "model settings (spreading rule, Lee spreading, Foster terms)")
     try:
         res = ts.stackModel(main, td.MATERIALS, second, extra, P=P, T_cool=Tc, N_fit=Nf, spread=spread,
@@ -455,14 +445,13 @@ def stack_designer():
                        f"(above 2 % of R_th). Σ R_i = {f['R'].sum():.4g} K/W.")
             cm.export(ft.rename(columns={'R_i [K/W]': 'Rth [K/W]', 'C_i [Ws/K]': 'Cth [Ws/K]'})[
                           ['term', 'Rth [K/W]', 'Cth [Ws/K]']], "foster_network", label="Foster Z_th,ja (CSV)",
-                      note="Paste Rth/Cth into the model workbook, sheet Mdl, block 'Thermal Model (Foster)', rows "
-                           "Node 1–5 (Thermal Model 3 in Reliability › Thermal).")
+                      note="Use R_i and C_i as an RC network in your own simulation.")
             Rj, tj = (sm['zjc'][0], sm['zjc'][1]) if sm['mode'] == 'foster' else ts.foster_fit(*sm['zjc'], N=4)
             cm.export(pd.DataFrame({'term': np.arange(1, len(Rj) + 1), 'Rth [K/W]': Rj, 'tau [s]': tj}),
                       "foster_zthjc", label="Foster Z_th,jc (CSV)", key=f"{K}|dljc")
             prow = pd.DataFrame([{'Rth[K/W]': res['R_ja'], 'Cth[Ws/K]': tau_eq / res['R_ja']}])
             cm.export(prow, "parts_rth_cth", label="Lumped R_th/C_th (CSV)",
-                      note="Single RC for the Parts sheet of the architecture workbook (Thermal Model 2).")
+                      note="One RC pair for a quick estimate.")
             cm.export_json({'package': pk_name, 'board': bd_name, 'main': main, 'second': second, 'extra': extra},
                            "thermal_stack", label="Stack (JSON)")
     with tabs[1]:
@@ -559,7 +548,10 @@ def stack_designer():
             ('R_i, C_i, τ_i', "Foster terms: resistance, capacity, time constant", 'K/W, J/K, s'),
             ('R_jc, R_ca', "junction → case (inside), case → coolant (outside)", 'K/W'),
             ('a, b, A_p', "radii of the heat source and the plate (equal-area circles), plate area", 'm, m²'),
-            ('ε, τ, Bi, λ_c', "a/b, t/b, h b/k, π + 1/(√π ε) (Lee et al.)", '-')], expanded=True)
+            ('ε, τ, Bi, λ_c', "a/b, t/b, h b/k, π + 1/(√π ε) (Lee et al.)", '-'),
+            ('Z_th,jc, Z_th,ja', 'thermal impedance from the junction to the case and to the coolant', 'K/W'),
+            ('s', 'Laplace variable', '1/s'),
+            ('ψ, Φ_c', 'spreading resistance without unit, effect of plate thickness and cooling', '–')], expanded=True)
         mats = pd.DataFrame([{'material': k, 'k [W/mK]': v[0], 'ρ [kg/m³]': v[1], 'c_p [J/kgK]': v[2],
                               'group': v[3], 'note': v[4]} for k, v in td.MATERIALS.items()])
         st.markdown("**Material library** (TIM, pad and potting values are estimates — use your datasheet)")
@@ -624,10 +616,11 @@ def transient():
         return
     f = res['fit']
     c = st.columns(5)
-    kind = c[0].selectbox("Power profile", ['Pulse train', 'Step', 'Own CSV (t [s], P [W])'], key=f"{K}|tr|k")
-    P = cm.num(c[1], "Power in the pulse [W]", 50.0, "tr|P", min_value=0.0)
-    ton = cm.num(c[2], "On-time t_on [s]", 2.0, "tr|on", min_value=1e-6)
-    per = cm.num(c[3], "Period [s]", 6.0, "tr|per", min_value=1e-6)
+    kind = c[0].selectbox("Power profile", ['Pulse train', 'Step', 'Own CSV (t [s], P [W])'], key=f"{K}|tr|k",
+                          help=tip("Power profile"))
+    P = cm.num(c[1], "Power in the pulse [W]", 50.0, "tr|P", min_value=0.0, help=tip("Power in the pulse [W]"))
+    ton = cm.num(c[2], "On-time t_on [s]", 2.0, "tr|on", min_value=1e-6, help=tip("On-time t_on [s]"))
+    per = cm.num(c[3], "Period [s]", 6.0, "tr|per", min_value=1e-6, help=tip("Period [s]"))
     Tc = cm.chain().get('thermal', {}).get('T_cool', 40.0)                     # coolant of the stack designer
     tmax = max(10 * per, 5 * float(np.max(f['tau'])))
     t = np.linspace(0, tmax, 4000)
@@ -664,8 +657,7 @@ def transient():
     cm.interpret([
         f"For the chosen profile the junction swings by {Tmax - Tmin:.1f} K between {Tmin:.1f} °C and {Tmax:.1f} °C "
         f"once the pulse train has settled. This swing ΔT_j, together with T_j,min and the on-time t_on = {ton:g} s, "
-        f"is the load of the power cycling models (LESIT, CIPS08) and can be used directly in Reliability › Lifetime "
-        f"calculator or Testing › Quick test design.",
+        f"is the load of the power cycling models (LESIT, CIPS08).",
         f"A longer on-time at the same power heats more of the slow Foster terms (substrate, baseplate, cooler) and "
         f"therefore increases ΔT_j, whereas pulses much shorter than the smallest time constant ({fmt(f['tau'][0])} s) "
         f"are filtered by the chip and hardly change its temperature. It should be noted that the swing, not the "
@@ -685,33 +677,31 @@ def die_attach():
     cm.section(1, "Die and attach layer")
     with cm.group():
         c = st.columns(5)
-        a = cm.num(c[0], "Die edge a [mm]", 10.0, "da|a", min_value=0.1, help="Edge of a square die, e.g. 10 mm "
-                                                                            "for a 200 A IGBT.")
+        a = cm.num(c[0], "Die edge a [mm]", 10.0, "da|a", min_value=0.1, help=tip("Die edge a [mm]"))
         tdie = cm.num(c[1], "Die thickness t_d [µm]", 120.0, "da|td", min_value=10.0,
-                    help="IGBT / diode 70–150 µm, SiC MOSFET 180–350 µm.")
+                    help=tip("Die thickness t_d [µm]"))
         kd = cm.num(c[2], "Die conductivity k_d [W/(m K)]", 130.0, "da|kd", min_value=1.0,
-                    help="Si ≈ 130–150 at 25 °C (≈ 100 at 125 °C), SiC ≈ 300–370 W/(m K).")
+                    help=tip("Die conductivity k_d [W/(m K)]"))
         mat = c[3].selectbox("Attach material", list(ATTACH_MAT), key=f"{K}|da|mat",
-                             help="Prefills conductivity and thickness of the attach.")
-        P = cm.num(c[4], "Power per die P [W]", 150.0, "da|P", min_value=0.0)
+                             help=tip("Attach material"))
+        P = cm.num(c[4], "Power per die P [W]", 150.0, "da|P", min_value=0.0, help=tip("Power per die P [W]"))
         k0, rc_a, t0 = ATTACH_MAT[mat]
         c = st.columns(5)
         t = cm.num(c[0], "Attach thickness t [µm]", t0, f"da|t|{mat}", min_value=1.0,
-                   help="Solder 50–100 µm, silver sinter 20–50 µm.")
-        k = cm.num(c[1], "Attach conductivity k [W/(m K)]", k0, f"da|k|{mat}", min_value=0.01)
+                   help=tip("Attach thickness t [µm]"))
+        k = cm.num(c[1], "Attach conductivity k [W/(m K)]", k0, f"da|k|{mat}", min_value=0.01,
+                   help=tip("Attach conductivity k [W/(m K)]"))
         v = cm.num(c[2], "Total void fraction φ [%]", 8.0, "da|v", min_value=0.0, max_value=95.0,
-                   help="Share of the die area without solder (X-ray).") / 100
+                   help=tip("Total void fraction φ [%]")) / 100
         dmax = cm.num(c[3], "Largest void diameter d_max [mm]", 1.5, "da|dmax", min_value=0.0,
-                      help="Diameter of the largest single void (X-ray).")
+                      help=tip("Largest void diameter d_max [mm]"))
         cv = cm.num(c[4], "Spread of the void sizes (CV)", 0.8, "da|cv", min_value=0.05, max_value=3.0,
-                    help="Coefficient of variation of the void diameters (lognormal): small = similar voids, large "
-                         "= a few big and many small ones.")
+                    help=tip("Spread of the void sizes (CV)"))
         c = st.columns(3)
         lim_t = cm.num(c[0], "X-ray limit total [%]", 10.0, "da|lt", min_value=0.0,
-                       help="Typical customer / internal limit for power dies 5–15 % (MIL-STD-883 TM 2012: 50 % "
-                            "for small hybrids, much stricter for power).") / 100
+                       help=tip("X-ray limit total [%]")) / 100
         lim_s = cm.num(c[1], "X-ray limit single void [% of die]", 2.0, "da|ls", min_value=0.0,
-                       help="Largest single void in % of the die area, typically 1–5 %.") / 100
+                       help=tip("X-ray limit single void [% of die]")) / 100
     A = (a * 1e-3) ** 2
     R0 = t * 1e-6 / (k * A)
     Rv = R0 / (1 - v)
@@ -810,7 +800,10 @@ def die_attach():
                   ('A', "die area a²", 'm²'), ('φ', "total void fraction of the area", '-'),
                   ('r_v', "radius of a void (d/2)", 'm'), ('q″', "heat flux through the die P/A", 'W/m²'),
                   ('ρc', "volumetric heat capacity", 'J/(m³ K)'),
-                  ('R, C, τ', "resistance, capacitance and time constant of a layer", 'K/W, J/K, s')])
+                  ('R, C, τ', "resistance, capacitance and time constant of a layer", 'K/W, J/K, s'),
+                  ('P', 'loss of the chip', 'W'),
+                  ('ΔT_spot', 'extra temperature above the void', 'K'),
+                  ('Z(t)', 'thermal impedance of one layer', 'K/W')])
     cm.interpret([
         f"Spread over the die, {100 * v:.1f} % voids raise the attach resistance from {1e3 * R0:.2f} to "
         f"{1e3 * Rv:.2f} mK/W, i.e. only +{P * (Rv - R0):.2f} K at {P:g} W. The largest void of {dmax:g} mm is "
@@ -830,8 +823,7 @@ def die_attach():
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("Thermal", "Thermal stack of power semiconductors: packages, boards, interface materials and "
-                            "cooling in one 1D model with heat spreading, Foster networks and junction temperature.")
+    cm.page_head("Thermal stack", "Thermal resistance and junction temperature from the chip to the coolant.")
     tabs = cm.tabs(["Stack designer", "Transient T_j", "Die attach & voids"])
     with tabs[0]:
         stack_designer()

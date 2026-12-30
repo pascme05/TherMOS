@@ -31,6 +31,7 @@ from gui.core.style import table, SERIES, show, line, fmt
 from gui.views.tools import _common as cm
 from gui.views.tools import sketch
 from gui.views.tools.numerics import rod
+from gui.core.terms import tip
 from src.py.tools.toolData import MATERIALS
 
 #######################################################################################################################
@@ -68,8 +69,7 @@ def _sim(C, G, B, P, h):
 # Page
 #######################################################################################################################
 def page():
-    cm.page_head("MOR & POD", "Model order reduction: from N node temperatures to a few states — the idea behind all "
-                              "modes of TherMOS.")
+    cm.page_head("MOR & POD", "How a large thermal model becomes a small one.")
     cm.question("How can a thermal model with thousands of nodes be replaced by a handful of states, and how many "
                 "are needed?")
     cm.section(1, "Reduction families in TherMOS", "Every mode of TherMOS is one way of building the reduced model.",
@@ -81,10 +81,11 @@ def page():
                                                        "keeps the slowest eigenmodes of the model; both are tested "
                                                        "on a different load.")
     c = st.columns(4)
-    mat = c[0].selectbox("Material", ['Cu', 'Al alloy (6063)', 'Si', 'AlN'], key=f"{K}|mat")
-    N = cm.num(c[1], "Nodes N", 101, 'mor|N', format='%d', min_value=11, max_value=401)
-    train = c[2].selectbox("Training load", ['step', 'pulse train', 'random'], key=f"{K}|tr")
-    test = c[3].selectbox("Test load", ['pulse train', 'step', 'random', 'fast pulses'], key=f"{K}|te")
+    mat = c[0].selectbox("Material", ['Cu', 'Al alloy (6063)', 'Si', 'AlN'], key=f"{K}|mat", help=tip("Material"))
+    N = cm.num(c[1], "Nodes N", 101, 'mor|N', format='%d', min_value=11, max_value=401, help=tip("Nodes N"))
+    train = c[2].selectbox("Training load", ['step', 'pulse train', 'random'], key=f"{K}|tr", help=tip("Training load"))
+    test = c[3].selectbox("Test load", ['pulse train', 'step', 'random', 'fast pulses'], key=f"{K}|te",
+                          help=tip("Test load"))
     k, rho, cp = MATERIALS[mat][0:3]
     L = 0.02
     sketch.show(sketch.rod(N, L * 1e3, mat, 5000.0, 10.0))
@@ -139,7 +140,7 @@ def page():
         fig.update_layout(xaxis_title='number of modes K', yaxis=dict(type='log', title='max. error on test (K)'))
         show(fig, key=f"{K}|err")
     with tabs[1]:
-        n = st.slider("Modes shown", 1, 6, 3, key=f"{K}|nm")
+        n = st.slider("Modes shown", 1, 6, 3, key=f"{K}|nm", help=tip("Modes shown"))
         fig = go.Figure([line(x * 1e3, U[:, i] * np.sign(U[0, i]), f"POD {i + 1}", i) for i in range(n)] +
                         [line(x * 1e3, Vm[:, i] / np.abs(Vm[:, i]).max() * np.abs(U[:, i]).max() * np.sign(Vm[0, i]),
                               f"eigen {i + 1}", i, dash='dot', width=1) for i in range(n)])
@@ -150,7 +151,7 @@ def page():
         fig.update_layout(xaxis_title='mode i', yaxis=dict(type='log', title='energy σ_i² / Σσ²'))
         show(fig, key=f"{K}|sv")
     with tabs[3]:
-        Kr = st.slider("K", 1, 12, 3, key=f"{K}|Kr")
+        Kr = st.slider("K", 1, 12, 3, key=f"{K}|Kr", help=tip("K"))
         Phi = U[:, 0:Kr]
         Xr = _sim(Phi.T @ (C[:, None] * Phi), Phi.T @ G @ Phi, Phi.T @ b, Pte, h) @ Phi.T
         fig = go.Figure([line(t, Xte[:, 0], 'full model, x = 0', 0, width=3), line(t, Xr[:, 0], f'POD K = {Kr}', 1,
@@ -169,7 +170,10 @@ def page():
          "Slowest physical modes, independent of the load."),
     ], sym=[('θ', 'nodal temperature rise', 'K'), ('Φ', 'reduction basis', '–'), ('a', 'reduced states', 'K'),
             ('U, Σ', 'singular vectors and values of the snapshot matrix Θ', '–, K'),
-            ('λ_i, v_i', 'eigenvalues (1/τ_i) and eigenvectors', '1/s, –')])
+            ('λ_i, v_i', 'eigenvalues (1/τ_i) and eigenvectors', '1/s, –'),
+            ('C, G, b', 'capacitance matrix, conductance matrix and input vector of the full model', 'Ws/K, W/K, –'),
+            ('P', 'losses', 'W'),
+            ('Θ, V', 'snapshot matrix, time courses of the modes', 'K, –')])
     cm.interpret([
         f"The POD needs **{K99} modes** for 99.99 % of the snapshot energy of the {train} load; with K = 3 the "
         f"error on the {test} load is {fmt(err['POD-Galerkin'][2])} K ({100 * err['POD-Galerkin'][2] / rise:.2f} % "

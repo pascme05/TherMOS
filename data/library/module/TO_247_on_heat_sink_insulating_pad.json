@@ -1,0 +1,93 @@
+{
+  "kind": "module",
+  "name": "TO-247 on heat sink (insulating pad)",
+  "group": "Discrete package",
+  "order": 1,
+  "quality": "typical",
+  "text": "Discrete through-hole package screwed to an extruded heat sink with an insulating gap pad; the h of the heat sink includes the fin area (forced air). Case = back side of the Cu leadframe.",
+  "source": {"From": "Typical design", "Literature": "Wintrich 2015; JESD51-14; Lee 1995"},
+  "values": {
+    "picture": {"value": "tht", "unit": "", "meaning": "Picture that the page Thermal stack shows.", "source": "GUI"},
+    "chip": {
+      "value": {"material": "Si", "t": 0.2, "A": 25.0},
+      "unit": "mm, mm²",
+      "meaning": "Chip: material, thickness t and area A. The heat enters at its top.",
+      "source": "typical design"
+    },
+    "inner": {
+      "value": [
+        {
+          "layer": "Die attach",
+          "role": "attach",
+          "material": "High-Pb solder",
+          "t [mm]": 0.05,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 35.0,
+          "rho [kg/m³]": 11000,
+          "cp [J/kgK]": 150
+        },
+        {
+          "layer": "Cu leadframe",
+          "role": "package",
+          "material": "Cu",
+          "t [mm]": 2.0,
+          "w [mm]": 15,
+          "l [mm]": 20,
+          "angle [°]": 45.0,
+          "k [W/mK]": 390.0,
+          "rho [kg/m³]": 8960,
+          "cp [J/kgK]": 385
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Inside the housing, from the chip to the case. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "outer": {
+      "value": [
+        {
+          "layer": "Insulating pad",
+          "role": "iso",
+          "material": "Gap pad",
+          "t [mm]": 0.25,
+          "w [mm]": 0.0,
+          "l [mm]": 0.0,
+          "angle [°]": 45.0,
+          "k [W/mK]": 3.0,
+          "rho [kg/m³]": 3000,
+          "cp [J/kgK]": 1000
+        },
+        {
+          "layer": "Heat sink base",
+          "role": "cooler",
+          "material": "Al alloy (6063)",
+          "t [mm]": 5.0,
+          "w [mm]": 100,
+          "l [mm]": 100,
+          "angle [°]": 45.0,
+          "k [W/mK]": 200.0,
+          "rho [kg/m³]": 2700,
+          "cp [J/kgK]": 900
+        }
+      ],
+      "unit": "mm, W/(m K)",
+      "meaning": "Outside the housing, from the case to the coolant. Layers with material, thickness t, width w, length l, spreading angle and material values.",
+      "source": "typical design"
+    },
+    "h": {
+      "value": 2000.0,
+      "unit": "W/(m² K)",
+      "meaning": "Heat transfer coefficient at the last layer. Larger: colder chip.",
+      "source": "typical design"
+    },
+    "extra": {
+      "value": {"R_jtop": 28.0, "A_top": 300.0, "h_top": 10.0, "R_jpins": 10.0, "R_pins_amb": 30.0},
+      "unit": "K/W, mm²",
+      "meaning": "Extra heat paths: R_jtop to the top of the housing, R_jpins to the pins.",
+      "source": "typical design"
+    },
+    "T_max": {"value": 175.0, "unit": "°C", "meaning": "Highest permitted junction temperature.", "source": "typical"}
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "kind": "switch",
+  "name": "Si IGBT module 1200 V / 200 A",
+  "group": "Si IGBT",
+  "order": 1,
+  "quality": "typical",
+  "text": "Typical 1200 V trench-field-stop IGBT module (e.g. a 2-pack 200 A module, as in PyPowerSim 2MBI200XBE120)",
+  "source": {"From": "Typical part of this class", "Literature": "Wintrich 2015; Bierhoff 2004; Graovac 2009"},
+  "values": {
+    "type": {
+      "value": "IGBT",
+      "unit": "",
+      "meaning": "Loss model: IGBT = threshold voltage and resistance, MOSFET = resistance, Diode = diode only.",
+      "source": "typical"
+    },
+    "V_rated": {"value": 1200, "unit": "V", "meaning": "Largest voltage that the switch can block.", "source": "typical"},
+    "I_rated": {"value": 200, "unit": "A", "meaning": "Largest continuous current.", "source": "typical"},
+    "V0": {"value": 0.8, "unit": "V", "meaning": "Threshold voltage of the IGBT at T_ref.", "source": "typical"},
+    "r": {"value": 0.0047, "unit": "Ω", "meaning": "Resistance of the IGBT at T_ref.", "source": "typical"},
+    "dV0": {
+      "value": -0.0015,
+      "unit": "V/K",
+      "meaning": "Change of V0 for each kelvin. Negative: V0 falls when the chip gets hotter.",
+      "source": "typical"
+    },
+    "dr": {"value": 1e-05, "unit": "Ω/K", "meaning": "Change of r for each kelvin.", "source": "typical"},
+    "VF0": {"value": 0.9, "unit": "V", "meaning": "Threshold voltage of the diode at T_ref.", "source": "typical"},
+    "rF": {"value": 0.0035, "unit": "Ω", "meaning": "Resistance of the diode at T_ref.", "source": "typical"},
+    "dVF0": {"value": -0.002, "unit": "V/K", "meaning": "Change of VF0 for each kelvin.", "source": "typical"},
+    "drF": {"value": 8e-06, "unit": "Ω/K", "meaning": "Change of rF for each kelvin.", "source": "typical"},
+    "R25": {"value": 0.0, "unit": "Ω", "meaning": "On-resistance of the MOSFET at 25 °C.", "source": "typical"},
+    "kR": {
+      "value": 0.0,
+      "unit": "-",
+      "meaning": "Exponent of the on-resistance over temperature. Larger: more loss in a hot chip.",
+      "source": "typical"
+    },
+    "VSD": {"value": 0.0, "unit": "V", "meaning": "Voltage in reverse direction during the dead time.", "source": "typical"},
+    "t_dead": {"value": 1e-06, "unit": "s", "meaning": "Dead time for each switching event.", "source": "typical"},
+    "Eon": {"value": 0.0264, "unit": "J", "meaning": "Turn-on energy at V_ref, I_ref and T_ref.", "source": "typical"},
+    "Eoff": {"value": 0.0177, "unit": "J", "meaning": "Turn-off energy at V_ref, I_ref and T_ref.", "source": "typical"},
+    "Erec": {
+      "value": 0.0078,
+      "unit": "J",
+      "meaning": "Recovery energy of the diode at V_ref, I_ref and T_ref.",
+      "source": "typical"
+    },
+    "V_ref": {"value": 600, "unit": "V", "meaning": "Test voltage of the switching energies.", "source": "typical"},
+    "I_ref": {"value": 200, "unit": "A", "meaning": "Test current of the switching energies.", "source": "typical"},
+    "T_ref": {"value": 150, "unit": "°C", "meaning": "Temperature that belongs to the loss values.", "source": "typical"},
+    "Kv": {"value": 1.3, "unit": "-", "meaning": "Exponent of Eon and Eoff over the voltage.", "source": "typical"},
+    "Ki": {"value": 1.0, "unit": "-", "meaning": "Exponent of Eon and Eoff over the current.", "source": "typical"},
+    "Kv_rec": {"value": 0.6, "unit": "-", "meaning": "Exponent of Erec over the voltage.", "source": "typical"},
+    "Ki_rec": {"value": 0.6, "unit": "-", "meaning": "Exponent of Erec over the current.", "source": "typical"},
+    "TcE": {
+      "value": 0.003,
+      "unit": "1/K",
+      "meaning": "Relative change of the switching energies for each kelvin.",
+      "source": "typical"
+    },
+    "Rth_jh": {
+      "value": 0.25,
+      "unit": "K/W",
+      "meaning": "Thermal resistance from the junction to the heat sink, for one switch.",
+      "source": "typical"
+    }
+  }
+}

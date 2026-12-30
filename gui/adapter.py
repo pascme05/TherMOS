@@ -100,73 +100,83 @@ RUN = {'user': 'Pascal Schirmer', 'name': 'default', 'config': '/default/default
        'trID': [], 'teID': [], 'vlID': [], 'rTr': 0.7, 'rVl': 0.2,
        'inp': ['P1', 'P2', 'P3'], 'out': ['T1', 'T2', 'T3'], 'ref': ['R1', 'R2', 'R3'], 'dep': '', 'plotLog': 2,
        'selRC': 1, 'selSS': 1, 'selSF': 2, 'selPO': 1, 'selPS': 1, 'selML': 1, 'selDL': 1, 'selPI': 3,
-       'featRoll': 0, 'EWMA': [5, 50], 'EWMS': [5, 50], 'legacy': 0, 'archDL': None, 'archPI': None, 'physPI': None}
-# (var, kind, label, help): kind 'text', 'toggle', 'int', 'select:a|b|c', 'expert:<kind>'; the data settings
+       'featRoll': 0, 'EWMA': [5, 50], 'EWMS': [5, 50], 'legacy': 0, 'small': 0, 'smallErr': 1.0, 'smallEp': 5, 'archDL': None, 'archPI': None, 'physPI': None}
+# (var, kind, label, help): kind 'text', 'toggle', 'int', 'select' (words in RUN_OPTIONS), 'expert:<kind>'; the data settings
 # (files, sheets, IDs, ratios, channels) have their own form on the Setup page (gui/views/project.py)
 RUN_FIELDS = [
-    ('name', 'text', "Simulation name", "Name of the simulation; figures and models are stored under results/<name>/ "
-                                        "and mdl/mdl_<model>_<name>.pkl."),
-    ('user', 'text', "User", "Name of the user (only printed)."),
-    ('plotOut', 'select:0|1|2', "Plot model output", "0: no output figures, 1: all outputs in one figure, "
-                                                     "2: one figure per output."),
-    ('plotLog', 'select:0|1|2', "Log time axis", "0: linear time axis, 1: logarithmic time axis, 2: auto (log for "
-                                                 "non-uniform time grids over more than 2 decades, e.g. Zth curves)."),
-    ('legacy', 'select:0|1', "Numerics", "0: corrected numerics of the Python port (default), 1: behaviour of the "
-                                         "MATLAB version (see docu/pythonPort.md)."),
-    ('save', 'toggle', "Save output data", "Write result_*.pkl into results/<name>/."),
-    ('plotMdl', 'toggle', "Plot model structure", "Figures of the model itself (modes, poles, Foster pairs, ...)."),
-    ('train', 'toggle', "Train the model", "Off: the model mdl/mdl_<model>_<name>.pkl of an earlier run is loaded."),
-    ('test', 'toggle', "Test the model", "Predict the testing data and calculate the error metrics."),
-    ('featRank', 'expert:toggle', "Feature ranking", "Box plot, correlation and mutual information of the inputs."),
-    ('featRoll', 'expert:toggle', "Rolling features (ML/DL)", "Adds EWMA/EWMS features of the inputs (ML, DL)."),
+    ('name', 'text', "Simulation name", "Name of the run. The toolkit writes the figures to results/<name>/ and the model to "
+                                        "mdl/. A second run with the same name replaces the first one."),
+    ('user', 'text', "User", "Your name. The toolkit prints it in the log."),
+    ('plotOut', 'select', "Figures of the temperatures", "How many figures show the predicted temperatures."),
+    ('plotLog', 'select', "Time axis", "Scale of the time axis in the figures."),
+    ('legacy', 'select', "Numerics", "Which numerics the toolkit uses. Keep *Corrected* for new work. docu/pythonPort.md lists "
+                                     "all differences."),
+    ('save', 'toggle', "Save the results", "Writes the results to results/<name>/. The page *Results* needs these files."),
+    ('plotMdl', 'toggle', "Figures of the model", "Shows the model itself, for example the RC pairs or the patterns."),
+    ('train', 'toggle', "Train the model", "On: the toolkit fits a new model. Off: it loads the model of an earlier run with "
+                                           "this name."),
+    ('test', 'toggle', "Test the model", "Predicts the test data and calculates the error."),
+    ('featRank', 'expert:toggle', "Rank the inputs", "Shows which input has the largest effect on the temperature."),
+    ('featRoll', 'expert:toggle', "Moving averages as inputs", "Adds moving averages of the inputs. They give ML and DL models "
+                                                               "a memory of slow heating."),
 ]
+RUN_OPTIONS = {                                                       # variable -> {value: (word, meaning)}
+    'plotOut': {0: ("None", "no figure"), 1: ("One for all", "all temperatures in one figure"),
+                2: ("One for each", "one figure for each temperature")},
+    'plotLog': {0: ("Linear", "equal distance for equal times"), 1: ("Logarithmic", "equal distance for each decade"),
+                2: ("Automatic", "logarithmic for log-spaced times over more than 2 decades")},
+    'legacy': {0: ("Corrected", "the Python version without the known errors of the MATLAB version"),
+               1: ("As in MATLAB", "gives the same results as the MATLAB version")},
+}
 DATA_FIELDS = ('format', 'datDim', 'datSep', 'trFile', 'teFile', 'vlFile', 'trSheet', 'teSheet', 'vlSheet', 'trID',
                'teID', 'vlID', 'rTr', 'rVl', 'inp', 'out', 'ref', 'dep')
 
 #######################################################################################################################
 # Operating modes
 #######################################################################################################################
-# mode -> title, config section of its parameters, extra sections, icon, description, model variant (run setting,
+# mode -> title, config section of its parameters, extra sections, icon, what it is, when to use it, model variant (run setting,
 # options) 'pick',
 # Mdl categories shown in its Parameters view, default setup script (run settings + config of the mode)
 MODES = {
     'RC': dict(title='RC network (Foster)', section='Mdl', extra=['Exp', 'Par'], icon=':material/electrical_services:',
-               text="Thermal RC network: K Foster pairs (Rth, τ) per output fitted to the measured temperature "
-                    "response. Fast, physical, but only for the operating point it was fitted on.",
+               text="One chain of RC pairs for each temperature.",
+               use="Good for step responses at one operating point. The fit takes seconds. You can read each resistance "
+                   "and each time constant.",
                cats=['gen', 'rc'], script='setup/tutorial/tutorial_RC.py'),
     'SS': dict(title='State space', section='Mdl', extra=['Exp', 'Par'], icon=':material/linear_scale:',
-               text="Linear state-space model x' = A·x + B·u, T = C·x + D·u identified from the data (subspace "
-                    "N4SID/MOESP + output-error fit). Multi-input multi-output, cross-coupling included.",
+               text="One linear model for all temperatures.",
+               use="Good for several parts that heat each other. The fit takes seconds. The numbers of the model have no "
+                   "physical meaning.",
                cats=['gen', 'ss'], script='setup/tutorial/tutorial_SS.py'),
     'SF': dict(title='Nodal network (SF)', section='Mdl', extra=['Exp', 'Par'], icon=':material/hub:',
-               text="Thermal network of M coupled heat sources C·dT/dt = P - G·T. Coupled Cauer network: one RC "
-                    "ladder per source plus coupling resistances between the sources, fitted to any profiles "
-                    "(default). Nodal Foster: the MATLAB method, needs one single-source experiment per source.",
+               text="A network with one RC ladder for each heat source.",
+               use="Good for chips that heat each other, with any load. You can read all resistances, also those between "
+                   "the chips.",
                pick=('selSF', {2: 'Coupled Cauer network', 1: 'Nodal Foster (single-source experiments)'}),
                cats=['gen', 'rc', 'sf'], script='startRth.py'),
     'PO': dict(title='POD-Galerkin (2D)', section='Mdl', extra=['Dat', 'Exp'], icon=':material/grid_on:',
-               text="Proper orthogonal decomposition of 2D temperature fields: K spatial modes from the snapshots, "
-                    "heat equation projected onto them (Galerkin) and calibrated with the training data.",
+               text="A few typical temperature patterns with the heat equation.",
+               use="Good for full 2D temperature maps. The data must contain the material values and all heat sinks.",
                cats=['gen', 'pod'], script='setup/tutorial/tutorial_PO.py'),
     'PS': dict(title='POD state space (2D/3D)', section='Mdl', extra=['Dat', 'Exp'], icon=':material/view_in_ar:',
-               text="POD modes as states of an identified state-space model: the modal coordinates are fitted with "
-                    "the SS identification. Works for 2D and 3D fields.",
+               text="A few typical temperature patterns with a linear model.",
+               use="Good for 2D and 3D temperature maps. It needs no material values.",
                pick=('selPS', {1: '2D field', 2: '3D field'}), cats=['gen', 'pod', 'ss'], script='start3D.py'),
     'ML': dict(title='Machine learning', section='Mdl', extra=['Exp', 'Par'], icon=':material/scatter_plot:',
-               text="Regression of the temperatures from the (rolling) input features: linear, tree, SVR, GPR, "
-                    "ensemble or MLP. No dynamics unless rolling features are used.",
+               text="A curve from the losses to the temperature.",
+               use="Good for a quick comparison. The model has no memory. Switch on *Moving averages as inputs* for slow "
+                   "heating.",
                pick=('selML', {1: 'Linear regression', 2: 'Regression tree', 3: 'Support vector regression',
                               4: 'Gaussian process', 5: 'Ensemble', 6: 'Neural network (MLP)'}),
                cats=['gen', 'knn', 'dt', 'svm', 'gpr', 'en', 'nn'], script='setup/tutorial/tutorial_ML.py'),
     'DL': dict(title='Deep learning', section='Mdl', extra=['Exp', 'Par'], icon=':material/neurology:',
-               text="Sequence networks (CNN, LSTM, CNN+LSTM) on windows of the inputs, seq2seq or seq2point. "
-                    "Training on CPU can take long.",
+               text="A neural network that learns from past samples.",
+               use="Good for long records with many operating points. The training takes minutes to hours.",
                pick=('selDL', {1: 'CNN', 2: 'LSTM', 3: 'CNN + LSTM'}), cats=['gen', 'dl'],
                script='setup/tutorial/tutorial_DL.py'),
     'PI': dict(title='Physics-informed DL', section='Mdl', extra=['Exp', 'Par'], icon=':material/science:',
-               text="Sequence network (CNN, LSTM, CNN+LSTM or own architecture) that predicts the states of a "
-                    "thermal network (Foster terms or Cauer nodes, one or several outputs); the loss adds the "
-                    "physics residual (α·data + β·physics + γ·initial condition).",
+               text="A neural network that also follows the heat balance.",
+               use="Good if you have few measured records. The physics helps outside the training data.",
                pick=('selPI', {1: 'CNN', 2: 'LSTM', 3: 'CNN + LSTM'}), cats=['gen', 'dl'],
                script='setup/tutorial/tutorial_PI.py'),
 }
@@ -175,6 +185,7 @@ MODES = {
 # Theory & Tools (gui/views/tools/<module>.py with page()): url -> (module, title, icon)
 #######################################################################################################################
 TOOLS = {
+    'tools-library': ('library', 'Library', ':material/inventory_2:'),
     'tools-losses': ('losses', 'Power losses', ':material/bolt:'),
     'tools-thermal': ('thermal', 'Thermal stack', ':material/thermostat:'),
     'tools-hand': ('handcalc', 'Hand calculator', ':material/calculate:'),
@@ -357,7 +368,7 @@ def compact(data, mode):
     """Part of the results stored with a run (gui_run.pkl): metrics, thinned predictions, small model data."""
     if not isinstance(data, dict):
         return data
-    out = {'results': copy.deepcopy(data.get('results')), 'pred': {}, 'grt': {}, 'mdls': {}}
+    out = {'results': copy.deepcopy(data.get('results')), 'pred': {}, 'grt': {}, 'mdls': {}, 'small': data.get('small') or {}}
     for tag, p in (data.get('pred') or {}).items():
         g = data['grt'][tag]
         y = np.asarray(g['y'])

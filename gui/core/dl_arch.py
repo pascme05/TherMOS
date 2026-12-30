@@ -37,6 +37,7 @@ from gui.core.style import table, fmt
 from gui.core.theory_dl import arch_dot, summary, _net, _feat_names
 from gui.core.theory_lumped import _get
 from gui.views.tools import _common as cm
+from gui.core.terms import tip
 from src.py.model.DL.dlNet import ARCHS, BUILTIN, LAYER_TYPES, ACTS, POOLS
 
 #######################################################################################################################
@@ -167,7 +168,7 @@ def view(m):
                    f"{' …' if len(names) > 8 else ''}) in windows of W = {W} samples → the {nS} states x of the "
                    f"physics network (view *Physics*), seq2seq; the outputs are T̂ = T_ref + O·x"
                    + (". ΔT0: measured temperature rise at the start of the window (Physics › settings › x0)."
-                      if x0 else ".") + " W: Parameters › dl.")
+                      if x0 else ".") + " Set W under *Parameters*.")
         F, Mo = len(names), nS
     else:
         Mo = M
@@ -175,12 +176,12 @@ def view(m):
                    f"{' …' if F > 8 else ''}) in windows of W = {W} samples → {M} outputs "
                    f"({', '.join(map(str, outs[0:8]))}{' …' if M > 8 else ''}), "
                    + ("seq2point (target sample s = %d)" % seq if seq > 0 else "seq2seq (one output per sample)")
-                   + ". W and s: Parameters › dl.")
+                   + ". Set W and s under *Parameters*.")
     cm.section(1, "Architecture", "Use the network of the model variant or build your own.")
     c = st.columns([2, 3], vertical_alignment='center')
     on = c[0].toggle("User-defined architecture", value=cur is not None, key=f"{K}|on",
-                     help=f"Off: the built-in network of the model variant (Parameters › Model variant). On: the "
-                          f"layers below replace it (setup['{varch}']); it is saved with the configuration.")
+                     help="Off: the standard network of the model variant. On: the layers in the table "
+                        "below replace it.")
     if not on:
         if cur is not None:
             G[varch] = None
@@ -209,7 +210,7 @@ def editor(F, M, seq, W, varch='archDL'):
     with cm.group():
         c = st.columns([3, 1, 4], vertical_alignment='bottom')
         p = c[0].selectbox("Start from a preset", list(pre), key=f"{K}|preset",
-                           help="Standard architectures for thermal time series; ★: your library.")
+                           help=tip("Start from a preset"))
         if c[1].button("Load", icon=':material/download:', key=f"{K}|load", width='stretch'):
             new = {k: v for k, v in copy.deepcopy(pre[p]).items() if k != 'note'}
             forms.cfg()['Run'][varch] = copy.deepcopy(new)
@@ -242,12 +243,10 @@ def editor(F, M, seq, W, varch='archDL'):
                                                   help="Dropout rate during training.")})
         c = st.columns([2, 2, 2], vertical_alignment='bottom')
         htxt = c[0].text_input("Head: hidden dense units", ', '.join(str(u) for u in base.get('head') or []),
-                               key=f"{K}|head|{ver}", help="Comma-separated neurons of the dense layers after the "
-                               "body (ReLU); a linear layer to the outputs is always added. Empty: linear output.")
+                               key=f"{K}|head|{ver}", help=tip("Head: hidden dense units"))
         pool = c[1].selectbox("Pooling (seq2point)", POOLS, index=POOLS.index(base.get('pool') or 'auto'),
                               key=f"{K}|pool|{ver}", disabled=seq == 0,
-                              help="Reduction of the window to one vector: auto = last step after a recurrent "
-                                   "layer, mean otherwise. seq2seq (s = 0) keeps every time step.")
+                              help=tip("Pooling (seq2point)"))
         try:
             head = [int(float(v)) for v in htxt.replace(';', ',').split(',') if v.strip()]
         except ValueError:
@@ -257,7 +256,7 @@ def editor(F, M, seq, W, varch='archDL'):
         if not arch['body']:
             st.warning("No layer: the network is a linear map per time step (head only).", icon=':material/warning:')
         with c[2].popover("Save to library", icon=':material/bookmark_add:', width='stretch'):
-            nm = st.text_input("Name", "my network", key=f"{K}|libname")
+            nm = st.text_input("Name", "my network", key=f"{K}|libname", help=tip("Name"))
             if st.button("Save", icon=':material/save:', key=f"{K}|libsave") and nm.strip():
                 lib_save(nm.strip(), arch)
                 st.toast(f"Architecture '{nm.strip()}' saved to config/gui/dl_arch_lib.json", icon=':material/check:')
@@ -314,7 +313,7 @@ def show_net(sel, arch, F, M, seq, W, names, outs, pinn=False):
                  "then not causal (it cannot run on-line).")
     if pinn:
         p.append("PINN: the last layer gives the states x of the physics network, scaled with the temperature scale "
-                 "ΔT of the training data. For the whole-profile prediction (Physics › settings › pred = 1) a causal "
+                 "ΔT of the training data. For the whole-profile prediction (*In one pass*) a causal "
                  "network is best: LSTM/GRU (no bidirectional layers) carry the thermal state over the full profile; "
                  "convolutions only see their receptive field, attention layers fall back to window-wise "
                  "prediction.")

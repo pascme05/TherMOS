@@ -23,8 +23,9 @@ of the results folder and the console log.
 # Import libs
 #######################################################################################################################
 from gui import look
-from gui.core import facts, files, present
+from gui.core import facts, files, present, viz_small
 from gui.core.style import fmt, table
+from gui.core.terms import tip
 
 import os
 
@@ -76,7 +77,7 @@ def generic(data, setup, key):
         table(pd.DataFrame(rows), hide_index=True, height=min(420, 38 + 35 * len(rows)))
     tabs = frames(data)
     if tabs:
-        pick = st.selectbox("Table", list(tabs), key=f"{key}|tab")
+        pick = st.selectbox("Table", list(tabs), key=f"{key}|tab", help=tip("Table"))
         table(tabs[pick], height=360)
     if not rows and not tabs:
         st.info("The run returned no scalar results or tables — see *Figures & files*.")
@@ -103,7 +104,8 @@ def gallery(run, key='gal'):
         mode = st.segmented_control("View", ['Grid', 'Single'], default='Grid', key=f"{key}|view",
                                     label_visibility='collapsed')
         if mode == 'Single':
-            i = st.selectbox("Figure", range(len(items)), format_func=lambda i: items[i][0], key=f"{key}|one")
+            i = st.selectbox("Figure", range(len(items)), format_func=lambda i: items[i][0], key=f"{key}|one",
+                             help=tip("Figure"))
             st.image(items[i][1], caption=items[i][0], width='stretch')
         else:
             cols = st.columns(2)
@@ -161,6 +163,9 @@ def run_view(run, key='res'):
     if data is not None and not T:
         T = {'Data': ("What did the run return?", "Key figures and tables.", 'table', generic, lambda F: None)}
     heads = {k: v[:3] for k, v in T.items()}
+    small = F is not None and run['mode'] in viz_small.MODES and bool(F['model'])
+    if small:
+        heads['Smaller model'] = viz_small.HEAD
     heads['Figures & files'] = ("Which figures and files were written?", "Figures of the toolkit and downloads.", 'folder')
     heads['Log'] = ("What did the toolkit print?", "Console output of the run.", 'terminal')
     row = present.panel_tabs(heads, skip=('Figures & files', 'Log', 'Data'))
@@ -172,6 +177,9 @@ def run_view(run, key='res'):
                 st.warning(f"Interactive charts are not available for this run ({type(e).__name__}: {e}). The figures of the "
                            f"toolkit are in the tab *Figures & files*.")
             present.interpretation(v[4](F))
+    if small:
+        with row[-3]:
+            viz_small.view(run, F, f"{key}|{run['mode']}|small")
     with row[-2]:
         gallery(run, key=f"{key}|g")
     with row[-1]:

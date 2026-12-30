@@ -91,6 +91,9 @@ setup['save'] = 0                                                               
 # ------------------------------------------
 setup['train'] = 1                                                                                                       # (0): no model training, (1): model training
 setup['test'] = 1                                                                                                        # (0): no model testing, (1): model testing
+setup['small'] = 0                                                                                                       # (0): model stays as trained, (1): a smaller model is searched after the training and stored as <name>_small
+setup['smallErr'] = 1.0                                                                                                  # permitted error of the smaller model: RMSE of the validation data in K
+setup['smallEp'] = 5                                                                                                     # epochs of the short training of each smaller network (only DL and PI)
 
 # ==============================================================================
 # Data

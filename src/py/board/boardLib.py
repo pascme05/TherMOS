@@ -45,7 +45,8 @@ V1.2: 07.11.2026, Pascal Schirmer
 # ==============================================================================
 # Internal
 # ==============================================================================
-from src.py.tools.toolData import MATERIALS, COOLING, via_k
+from src.py.tools import partLib as pl
+from src.py.tools.toolData import MATERIALS, via_k
 
 # ==============================================================================
 # External
@@ -65,29 +66,6 @@ VIA_FILL = {'open (air)': 0.026, 'plugged (epoxy)': 0.3, 'filled (Cu paste)': 15
 #######################################################################################################################
 # Additional Functions
 #######################################################################################################################
-def _lay(name, mat, t, cov=100.0, kz=None):
-    out = {'layer': name, 'mat': mat, 't': t, 'cov': cov}
-    if kz is not None:
-        out['kz'] = kz
-    return out
-
-
-def _fr4(name, t, kz=None):
-    return _lay(name, 'FR4', t, kz=kz)
-
-
-def _six(tCu):
-    """6-layer FR4 board of 1.6 mm: signal / plane / signal / signal / plane / signal (coverage 40 / 90 %)."""
-    tc = tCu * 1e-3
-    f = (1.6 - 6 * tc) / 1.38
-    return [_lay('L1 signal (top)', 'Cu', tc, 40.0), _fr4('prepreg', round(0.21 * f, 3)),
-            _lay('L2 plane (GND)', 'Cu', tc, 90.0), _fr4('core', round(0.36 * f, 3)),
-            _lay('L3 signal', 'Cu', tc, 40.0), _fr4('prepreg', round(0.24 * f, 3)),
-            _lay('L4 signal', 'Cu', tc, 40.0), _fr4('core', round(0.36 * f, 3)),
-            _lay('L5 plane (PWR)', 'Cu', tc, 90.0), _fr4('prepreg', round(0.21 * f, 3)),
-            _lay('L6 signal (bottom)', 'Cu', tc, 40.0)]
-
-
 def _num(v):
     """Float or None for empty table cells."""
     try:
@@ -130,67 +108,21 @@ def viaK(vias, kz):
 #######################################################################################################################
 # Board technologies (top → bottom)
 #######################################################################################################################
-_VIA = round(via_k(1.0, 0.3, 25), 2)
-BOARDS = {
-    'FR4 2-layer, 35 µm Cu': [_lay('Cu top', 'Cu', 0.035), _fr4('FR4 core', 1.5), _lay('Cu bottom', 'Cu', 0.035)],
-    'FR4 2-layer, 70 µm Cu': [_lay('Cu top', 'Cu', 0.070), _fr4('FR4 core', 1.5), _lay('Cu bottom', 'Cu', 0.070)],
-    'FR4 4-layer, 35 µm Cu planes': [_lay('Cu top', 'Cu', 0.035), _fr4('FR4 prepreg', 0.36),
-                                     _lay('Cu inner 1', 'Cu', 0.035), _fr4('FR4 core', 0.71),
-                                     _lay('Cu inner 2', 'Cu', 0.035), _fr4('FR4 prepreg', 0.36),
-                                     _lay('Cu bottom', 'Cu', 0.035)],
-    'FR4 4-layer, 70 µm Cu planes': [_lay('Cu top', 'Cu', 0.070), _fr4('FR4 prepreg', 0.36),
-                                     _lay('Cu inner 1', 'Cu', 0.070), _fr4('FR4 core', 0.57),
-                                     _lay('Cu inner 2', 'Cu', 0.070), _fr4('FR4 prepreg', 0.36),
-                                     _lay('Cu bottom', 'Cu', 0.070)],
-    'FR4 6-layer, 35 µm Cu': _six(35),
-    'FR4 6-layer, 70 µm Cu': _six(70),
-    'FR4 2-layer with thermal vias': [_lay('Cu top', 'Cu', 0.070), _fr4('FR4 with vias', 1.5, kz=_VIA),
-                                      _lay('Cu bottom', 'Cu', 0.070)],
-    'IMS, Al base, 100 µm dielectric': [_lay('Cu foil', 'Cu', 0.070), _lay('Dielectric', 'IMS dielectric', 0.100),
-                                        _lay('Al base', 'Al alloy (6063)', 1.5)],
-    'DBC Al₂O₃ (0.38 mm)': [_lay('Cu top', 'Cu', 0.3), _lay('Al₂O₃', 'Al2O3 (96 %)', 0.38), _lay('Cu bottom', 'Cu', 0.3)],
-    'DBC AlN (0.63 mm)': [_lay('Cu top', 'Cu', 0.3), _lay('AlN', 'AlN', 0.63), _lay('Cu bottom', 'Cu', 0.3)],
-    'AMB Si₃N₄ (0.32 mm)': [_lay('Cu top', 'Cu', 0.3), _lay('Si₃N₄', 'Si3N4', 0.32), _lay('Cu bottom', 'Cu', 0.3)],
-    'DBC Al₂O₃ on 3 mm Cu baseplate': [_lay('Cu top', 'Cu', 0.3), _lay('Al₂O₃', 'Al2O3 (96 %)', 0.38),
-                                       _lay('Cu bottom', 'Cu', 0.3), _lay('Solder', 'SAC305 solder', 0.1),
-                                       _lay('Cu baseplate', 'Cu', 3.0)],
-}
+BOARDS = pl.follow(lambda: pl.boards('layers'))                         # files in data/library/pcb
 
 #######################################################################################################################
 # Chip technologies
 #######################################################################################################################
-CHIPS = {
-    'Si IGBT': dict(mat='Si', t=0.12, w=10.0, l=10.0, attach='SAC305 solder', t_att=0.10, P=60.0, Tjmax=175.0,
-                    alpha=0.003, note="1200 V trench-field-stop IGBT die, soldered"),
-    'Si diode': dict(mat='Si', t=0.15, w=6.0, l=8.0, attach='SAC305 solder', t_att=0.10, P=20.0, Tjmax=175.0,
-                     alpha=0.002, note="free-wheeling diode die, soldered"),
-    'Si MOSFET': dict(mat='Si', t=0.20, w=5.0, l=6.0, attach='SAC305 solder', t_att=0.08, P=5.0, Tjmax=175.0,
-                      alpha=0.007, note="low-voltage trench MOSFET (SuperSO8-like footprint)"),
-    'SiC MOSFET': dict(mat='SiC (4H)', t=0.18, w=4.0, l=5.0, attach='Sintered Ag', t_att=0.05, P=25.0, Tjmax=175.0,
-                       alpha=0.003, note="1200 V SiC MOSFET die, silver sintered"),
-    'GaN HEMT': dict(mat='Si', t=0.20, w=3.0, l=5.0, attach='SAC305 solder', t_att=0.05, P=6.0, Tjmax=150.0,
-                     alpha=0.008, note="GaN-on-Si HEMT, the heat flows through the Si substrate"),
-    'Controller IC': dict(mat='Si', t=0.30, w=5.0, l=5.0, attach='SAC305 solder', t_att=0.05, P=0.5, Tjmax=125.0,
-                          alpha=0.001, note="gate driver / controller in a QFN package (estimate)"),
-}
+CHIPS = pl.follow(pl.chips)                                            # files in data/library/chip
 
 #######################################################################################################################
 # Layers below the board (top → bottom): interface material and heat sink / housing; the cooling h acts on the
 # bottom of the last layer
-BELOW = {
-    'none (cooling directly on the board)': [],
-    'Gap filler 2 mm + Al heat sink 5 mm': [_lay('Gap filler', 'Gap filler (dispensed)', 2.0),
-                                            _lay('Heat sink base', 'Al alloy (6063)', 5.0)],
-    'Gap pad 1 mm + Al housing 3 mm': [_lay('Gap pad', 'Gap pad', 1.0), _lay('Housing', 'Al die-cast (A380)', 3.0)],
-    'Thermal grease 50 µm + Al heat sink 5 mm': [_lay('Grease', 'Thermal grease', 0.05),
-                                                 _lay('Heat sink base', 'Al alloy (6063)', 5.0)],
-    'Insulating foil 0.2 mm + Cu cold plate 3 mm': [_lay('Insulating foil', 'Insulating foil', 0.2),
-                                                    _lay('Cold plate', 'Cu', 3.0)],
-}
+BELOW = pl.follow(lambda: pl.coolings('layers'))                         # files in data/library/cooling
 
 # Cooling (h on the bottom of the board or of the last layer below it, W/m²K)
 #######################################################################################################################
-COOL = {k: v for k, v in COOLING.items() if v is not None and v > 0}
+COOL = pl.follow(lambda: {k: v for k, v in pl.coolings('h').items() if v > 0})
 H_TOP = 10.0                                                                                     # natural convection top
 
 

@@ -43,10 +43,9 @@ KEY = 'tl'                                                                     #
 #######################################################################################################################
 def page_head(title, text):
     st.session_state['_tools_page'] = True                                     # chart help below the chart (style.show)
-    st.title(title)
-    st.caption(text + " The tools are self-contained calculators: they do not change the configuration or the "
-                      "workbooks. Results can be exported and copied into the input workbooks of the modes. Typical "
-                      "values are taken from the literature and must be checked for the specific part.")
+    st.title(title, help="This page is a calculator of its own. It does not change your configuration.\n\nThe typical "
+                         "values come from the literature. Check them for your part.")
+    st.caption(text)
 
 
 def question(q, text=None, art=None):
@@ -200,7 +199,7 @@ def export_json(obj, name, label="Download JSON", key=None):
 
 
 def chain():
-    """Hand-over between the tools (losses → thermal → lifetime → test) in the session."""
+    """Hand-over between the tools (losses → thermal stack → networks) in the session."""
     return st.session_state.setdefault(f"{KEY}|chain", {})
 
 

@@ -72,7 +72,8 @@ def variant(m):
     cur = int(G.get(var) or list(opts)[0])
     cur = cur if cur in opts else list(opts)[0]
     G[var] = st.segmented_control("Model variant", list(opts), default=cur, format_func=opts.get, key=forms.wk(f"g|{var}"),
-                                  help=f"setup['{var}'] of the start script.") or cur
+                                  help=f"Kind of model. Each variant has its own settings below. Name in the setup file: "
+                                       f"`{var}`") or cur
 
 
 def load_example(m):
@@ -82,8 +83,8 @@ def load_example(m):
     from gui.core import config as conf
     if name not in conf.list_configs():
         return
-    if st.button(f"Load example ({name})", icon=':material/school:', key=f"ex|{m}", type='tertiary',
-                 help=f"Replaces the configuration with the settings of {script} (data, run settings, parameters)."):
+    if st.button("Load the example", icon=':material/school:', key=f"ex|{m}", type='tertiary',
+                 help=f"Loads the data and all settings of {script}. They replace the present settings."):
         forms.set_config(conf.read_config(name), name)
         st.toast(f"Example '{name}' loaded", icon=':material/check:')
         st.rerun()
@@ -91,13 +92,13 @@ def load_example(m):
 
 def parameters(m):
     d = A.MODES[m]
-    with present.box("Model", "Variant of the model and a ready example.", d['icon'][10:-1]):
-        c1, c2, c3 = st.columns([4, 2, 1.4], vertical_alignment='bottom')
+    with present.box("When to use this model", "Start from the example, or change the settings below.", d['icon'][10:-1]):
+        c1, c2 = st.columns([4, 1.5], vertical_alignment='center')
         with c1:
+            st.markdown(d['use'])
             variant(m)
         with c2:
             load_example(m)
-        with c3:
             forms.reset_section(d['section'])
         if m == 'PI':
             st.caption("The physics, the loss weights and the loss sources are in the view **Physics**. Here: general settings "
@@ -111,7 +112,7 @@ def parameters(m):
             forms.section(sec)
 
 
-SECTION_TITLES = {'Exp': 'Experiment', 'Dat': 'Data', 'Par': 'Pre-processing', 'Mdl': 'Model'}
+SECTION_TITLES = {'Exp': 'Time and start values', 'Dat': 'Positions', 'Par': 'Scaling and losses', 'Mdl': 'Model'}
 
 
 #######################################################################################################################
@@ -158,15 +159,15 @@ def _checks(m):
     dim = int(G.get('datDim', 1))
     dOut = int(forms.value('Dat', 'gen', 'dOut') or 1)
     if not (dOut == dim or (dim == 3 and dOut == 2) or (dim > 1 and dOut == 1)):
-        out.append(('error', f"Data reduction {dim}D → {dOut}D is not possible: set Parameters › Dat › Data "
-                             f"Reduction to {dim}D (or 1D for a probe of a field)."))
+        out.append(('error', f"Data reduction {dim}D → {dOut}D is not possible: set *Dimension of the "
+                             f"model* to {dim}D, or to 1D for one point of the field."))
     if m in ('PO', 'PS') and (dim == 1 or dOut == 1):
-        out.append(('error', "PO/PS need 2D or 3D field data (Setup › Data › Dimension) and Data Reduction ≥ 2D."))
+        out.append(('error', "PO/PS need 2D or 3D field data (Setup › Data › Dimension) and *Dimension of the model* 2D or 3D."))
     if m not in ('PO', 'PS') and dim > 1 and dOut == 1:
         out.append(('info', f"The {dim}D field is reduced to the probe (inpX, inpY) → (outX, outY) of the Dat "
                             f"parameters for this 1D model."))
     if m not in ('PO', 'PS') and dOut > 1:
-        out.append(('error', f"The {A.MODES[m]['title']} model works on 1D signals; set Data Reduction to 1D."))
+        out.append(('error', f"The {A.MODES[m]['title']} model works on 1D signals; set *Dimension of the model* to 1D."))
     if m == 'PS' and dim == 3 and int(G.get('selPS') or 1) != 2:
         out.append(('warning', "3D data with the 2D variant: choose the 3D variant under Parameters."))
     names = [n for n in [G.get('teFile')] + list(G.get('trFile') or []) + list(G.get('vlFile') or []) if n]
@@ -246,6 +247,8 @@ def results_view(m):
         return
     lab = {f: f"{os.path.basename(f)} · {meta.get('time', '')}" for f, meta in past}
     lab['session'] = "Latest run of this session"
+    if st.session_state.pop(f"res|latest|{m}", False):
+        st.session_state[f"res|pick|{m}"] = opts[0]
     sel = st.selectbox("Results", opts, format_func=lambda o: lab[o], key=f"res|pick|{m}",
                        help=f"GUI runs of this mode in {os.path.relpath(root, A.ROOT)}/")
     run = st.session_state.runs[m] if sel == 'session' else files.load_run(sel)
